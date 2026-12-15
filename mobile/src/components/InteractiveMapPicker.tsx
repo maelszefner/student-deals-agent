@@ -40,6 +40,9 @@ export function InteractiveMapPicker({
       height: 100%;
       background: #0D0D11;
     }
+    .osm-dark-filter .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
     .leaflet-control-attribution {
       font-size: 9px !important;
       background: rgba(13,13,17,0.75) !important;
@@ -52,11 +55,11 @@ export function InteractiveMapPicker({
       background: #17171F;
       color: #FAFAFA;
       border: 2px solid #000000;
-      border-radius: 6px;
+      border-radius: 999px;
       font-family: sans-serif;
       font-weight: 800;
       font-size: 11px;
-      padding: 2px 6px;
+      padding: 3px 9px;
       box-shadow: 2px 2px 0 #000;
     }
   </style>
@@ -65,11 +68,52 @@ export function InteractiveMapPicker({
   <div id="map"></div>
   <script>
     const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([${center.lat}, ${center.lon}], 13);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; OSM &copy; CARTO'
-    }).addTo(map);
+    const mapEl = document.getElementById('map');
+
+    const providers = [
+      {
+        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        opts: { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OSM &copy; CARTO' },
+        darkFilter: false
+      },
+      {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        opts: { maxZoom: 16, attribution: '&copy; Esri' },
+        darkFilter: false
+      },
+      {
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        opts: { maxZoom: 19, attribution: '&copy; OpenStreetMap' },
+        darkFilter: true
+      }
+    ];
+
+    let providerIdx = 0;
+    let activeTileLayer = null;
+    let errorCount = 0;
+
+    function attachProvider(idx) {
+      if (idx >= providers.length) return;
+      if (activeTileLayer) map.removeLayer(activeTileLayer);
+      errorCount = 0;
+      const p = providers[idx];
+      if (p.darkFilter) {
+        mapEl.classList.add('osm-dark-filter');
+      } else {
+        mapEl.classList.remove('osm-dark-filter');
+      }
+      activeTileLayer = L.tileLayer(p.url, p.opts);
+      activeTileLayer.on('tileerror', function() {
+        errorCount += 1;
+        if (errorCount >= 3 && providerIdx === idx && idx + 1 < providers.length) {
+          providerIdx += 1;
+          attachProvider(providerIdx);
+        }
+      });
+      activeTileLayer.addTo(map);
+    }
+
+    attachProvider(0);
 
     let centerMarker = null;
     let radiusCircle = null;
@@ -89,7 +133,7 @@ export function InteractiveMapPicker({
         color: '#C6FF00',
         weight: 2.5,
         fillColor: '#C6FF00',
-        fillOpacity: 0.11,
+        fillOpacity: 0.12,
       }).addTo(map);
 
       centerMarker = L.circleMarker([lat, lon], {
@@ -104,7 +148,7 @@ export function InteractiveMapPicker({
       (state.pins || []).forEach(function(pin) {
         const isSelected = selectedSet.has(pin.name.toLowerCase());
         const marker = L.circleMarker([pin.lat, pin.lon], {
-          radius: isSelected ? 9 : 7,
+          radius: isSelected ? 10 : 7.5,
           color: '#000000',
           weight: 2.5,
           fillColor: isSelected ? '#C6FF00' : '#38BDF8',
@@ -192,12 +236,13 @@ export function InteractiveMapPicker({
       <WebView<Record<string, unknown>>
         ref={webViewRef}
         originWhitelist={['*']}
-        source={{ html }}
+        source={{ html, baseUrl: 'https://maelszefner.github.io' }}
         style={styles.webview}
         onLoadEnd={handleLoadEnd}
         onMessage={handleMessage}
         javaScriptEnabled
         domStorageEnabled
+        mixedContentMode="compatibility"
         nestedScrollEnabled
       />
       <View style={styles.legendBar}>
@@ -220,8 +265,8 @@ export function InteractiveMapPicker({
 
 const styles = StyleSheet.create({
   wrapper: {
-    height: 255,
-    borderRadius: 14,
+    height: 260,
+    borderRadius: 24,
     overflow: 'hidden',
     backgroundColor: SnitchTheme.surface,
     marginTop: 12,
@@ -237,8 +282,8 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surfaceAlt,
     borderTopWidth: 2,
     borderTopColor: SnitchTheme.hardBorder,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
   },
   legendItem: {
     flexDirection: 'row',
@@ -248,7 +293,7 @@ const styles = StyleSheet.create({
   dot: {
     width: 10,
     height: 10,
-    borderRadius: 5,
+    borderRadius: 999,
     borderWidth: 1.5,
     borderColor: SnitchTheme.hardBorder,
   },

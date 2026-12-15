@@ -17,6 +17,13 @@ export const SnitchTheme = {
   dim: '#6B7280',
 };
 
+export const Radii = {
+  card: 24,
+  box: 20,
+  input: 20,
+  pill: 999,
+};
+
 export const STICKER_CARD: ViewStyle = {
   borderWidth: 2,
   borderBottomWidth: 4,

@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -12,69 +11,49 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  generateCustomRecipe,
-  getSavedGeminiKey,
-  saveGeminiKey,
-} from '@/services/customRecipes';
+import { generateCustomRecipe } from '@/services/customRecipes';
 import { SnitchTheme, STICKER_CARD } from '@/theme';
 import type { Deal, Recipe } from '@/types';
 
 const QUICK_CRAVINGS = [
   'Japanese Teriyaki',
+  'Japanese Ramen',
+  'Korean Spicy',
   'Mexican Bowl',
+  'Italian Pasta',
   'High-Protein',
   '15-Min Dorm',
-  'Spicy Asian',
-  'Mediterranean',
+  'Indian Curry',
   'Vegan',
 ];
 
 interface CustomRecipeModalProps {
   visible: boolean;
   deals: Deal[];
-  currency: string;
-  onCreated: (recipe: Recipe, mode: 'gemini' | 'instant') => void;
+  variantCount: number;
+  onCreated: (recipe: Recipe) => void;
   onClose: () => void;
 }
 
 export function CustomRecipeModal({
   visible,
   deals,
-  currency,
+  variantCount,
   onCreated,
   onClose,
 }: CustomRecipeModalProps) {
   const insets = useSafeAreaInsets();
   const [prompt, setPrompt] = useState('');
-  const [geminiKey, setGeminiKey] = useState('');
-  const [showKeyInput, setShowKeyInput] = useState(false);
-  const [generating, setGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (visible) {
-      getSavedGeminiKey().then(setGeminiKey).catch(() => {});
-    }
-  }, [visible]);
-
-  const handleGenerate = async () => {
-    if (!prompt.trim()) {
-      setErrorMsg('Pick a craving chip or type what you want to eat!');
-      return;
-    }
-
-    setGenerating(true);
-    setErrorMsg(null);
+  const handleGenerate = () => {
     try {
-      await saveGeminiKey(geminiKey);
-      const { recipe, mode } = await generateCustomRecipe(prompt, deals, currency, geminiKey);
+      setErrorMsg(null);
+      const recipe = generateCustomRecipe(prompt, deals, variantCount);
       setPrompt('');
-      onCreated(recipe, mode);
+      onCreated(recipe);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate recipe.');
-    } finally {
-      setGenerating(false);
+      setErrorMsg(err instanceof Error ? err.message : 'Could not build recipe.');
     }
   };
 
@@ -101,7 +80,7 @@ export function CustomRecipeModal({
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
             <Text style={styles.title}>WHAT ARE YOU CRAVING?</Text>
             <Text style={styles.subtitle}>
-              Pick a style or type any idea—we build a cheap student recipe around this week’s active supermarket deals.
+              Tap any cuisine or type your own idea—we instantly remix this week’s supermarket deals into a budget student recipe. No API key needed!
             </Text>
 
             {errorMsg ? (
@@ -110,7 +89,7 @@ export function CustomRecipeModal({
               </View>
             ) : null}
 
-            <Text style={styles.label}>QUICK INSPIRATION</Text>
+            <Text style={styles.label}>PICK A VIBE</Text>
             <View style={styles.chipsWrap}>
               {QUICK_CRAVINGS.map((craving) => {
                 const active = prompt.toLowerCase() === craving.toLowerCase();
@@ -127,7 +106,7 @@ export function CustomRecipeModal({
               })}
             </View>
 
-            <Text style={styles.label}>CUSTOM PROMPT</Text>
+            <Text style={styles.label}>OR TYPE YOUR OWN IDEA</Text>
             <TextInput
               value={prompt}
               onChangeText={setPrompt}
@@ -136,44 +115,11 @@ export function CustomRecipeModal({
               multiline
               style={[styles.promptInput, STICKER_CARD]}
             />
-
-            <Pressable
-              onPress={() => setShowKeyInput((prev) => !prev)}
-              style={styles.keyToggle}>
-              <Ionicons name="sparkles-outline" size={16} color={SnitchTheme.cyan} />
-              <Text style={styles.keyToggleText}>
-                {showKeyInput
-                  ? 'Hide optional Gemini API key'
-                  : 'Optional: Add Gemini API key for full AI chefs'}
-              </Text>
-            </Pressable>
-
-            {showKeyInput ? (
-              <TextInput
-                value={geminiKey}
-                onChangeText={setGeminiKey}
-                placeholder="AIza... (stored locally on your device only)"
-                placeholderTextColor={SnitchTheme.dim}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={[styles.keyInput, STICKER_CARD]}
-              />
-            ) : null}
           </ScrollView>
 
-          <Pressable
-            onPress={handleGenerate}
-            disabled={generating}
-            style={[styles.generateBtn, STICKER_CARD]}>
-            {generating ? (
-              <ActivityIndicator color={SnitchTheme.textDark} />
-            ) : (
-              <>
-                <Ionicons name="flash" size={20} color={SnitchTheme.textDark} />
-                <Text style={styles.generateBtnText}>GENERATE RECIPE FROM DEALS</Text>
-              </>
-            )}
+          <Pressable onPress={handleGenerate} style={[styles.generateBtn, STICKER_CARD]}>
+            <Ionicons name="flash" size={20} color={SnitchTheme.textDark} />
+            <Text style={styles.generateBtnText}>GENERATE RECIPE FROM DEALS</Text>
           </Pressable>
         </View>
       </View>
@@ -199,9 +145,9 @@ const styles = StyleSheet.create({
   },
   badge: {
     backgroundColor: SnitchTheme.pink,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   badgeText: {
     fontSize: 12,
@@ -210,9 +156,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 999,
     backgroundColor: SnitchTheme.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
@@ -234,8 +180,8 @@ const styles = StyleSheet.create({
   },
   errorBox: {
     backgroundColor: SnitchTheme.pink,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 20,
+    padding: 14,
     marginBottom: 12,
   },
   errorText: {
@@ -259,9 +205,9 @@ const styles = StyleSheet.create({
   },
   chip: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
   },
   chipActive: {
     backgroundColor: SnitchTheme.lime,
@@ -276,38 +222,17 @@ const styles = StyleSheet.create({
   },
   promptInput: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 12,
-    padding: 14,
-    minHeight: 96,
+    borderRadius: 22,
+    padding: 16,
+    minHeight: 100,
     fontSize: 15,
     fontWeight: '700',
     color: SnitchTheme.text,
     textAlignVertical: 'top',
   },
-  keyToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 14,
-  },
-  keyToggleText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: SnitchTheme.cyan,
-  },
-  keyInput: {
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    height: 46,
-    fontSize: 14,
-    fontWeight: '700',
-    color: SnitchTheme.text,
-    marginTop: 10,
-  },
   generateBtn: {
     backgroundColor: SnitchTheme.lime,
-    borderRadius: 14,
+    borderRadius: 999,
     height: 54,
     flexDirection: 'row',
     alignItems: 'center',

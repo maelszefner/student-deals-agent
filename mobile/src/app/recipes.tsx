@@ -11,8 +11,14 @@ import {
 } from 'react-native';
 
 import { CustomRecipeModal } from '@/components/CustomRecipeModal';
+import { RecipeSwipeDeck } from '@/components/RecipeSwipeDeck';
 import { DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
-import { getSavedCustomRecipes, saveCustomRecipes } from '@/services/customRecipes';
+import {
+  getLovedRecipes,
+  getSavedCustomRecipes,
+  saveCustomRecipes,
+  saveLovedRecipes,
+} from '@/services/customRecipes';
 import { fetchLatestDeals } from '@/storage';
 import { SnitchTheme, STICKER_CARD } from '@/theme';
 import type { DealsPayload, Recipe } from '@/types';
@@ -20,24 +26,26 @@ import type { DealsPayload, Recipe } from '@/types';
 export default function RecipesScreen() {
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
   const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
+  const [lovedRecipes, setLovedRecipes] = useState<Recipe[]>([]);
+  const [viewMode, setViewMode] = useState<'swipe' | 'loved'>('swipe');
   const [refreshing, setRefreshing] = useState(false);
   const [showGenerator, setShowGenerator] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
-  const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({
-    'recipe-1': true,
-  });
+  const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
 
   const loadRecipes = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
       setRefreshing(true);
     }
     try {
-      const [result, savedCustom] = await Promise.all([
+      const [result, savedCustom, savedLoved] = await Promise.all([
         fetchLatestDeals(),
         getSavedCustomRecipes(),
+        getLovedRecipes(),
       ]);
       setPayload(result.payload);
       setCustomRecipes(savedCustom);
+      setLovedRecipes(savedLoved);
     } finally {
       setRefreshing(false);
     }
@@ -49,134 +57,86 @@ export default function RecipesScreen() {
     }, [loadRecipes])
   );
 
-  const mealStats = useMemo(() => {
-    const recipes = payload.recipes;
-    const totalCost = recipes.reduce((sum, r) => sum + r.totalEstimatedCost, 0);
-    const totalServings = recipes.reduce((sum, r) => sum + r.servings, 0);
-    const avgPerServing = totalServings > 0 ? totalCost / totalServings : 0;
-    return {
-      totalCost,
-      totalServings,
-      avgPerServing,
-    };
-  }, [payload.recipes]);
+  const deckRecipes = useMemo(() => {
+    return [...customRecipes, ...payload.recipes];
+  }, [customRecipes, payload.recipes]);
+
+  const lovedIds = useMemo(() => {
+    return new Set(lovedRecipes.map((r) => r.id));
+  }, [lovedRecipes]);
+
+  const handleCreatedCustom = async (recipe: Recipe) => {
+    const updated = [recipe, ...customRecipes];
+    setCustomRecipes(updated);
+    await saveCustomRecipes(updated);
+    setShowGenerator(false);
+    setViewMode('swipe');
+    setStatusNote(`Added "${recipe.title}" to the top of your swipe deck!`);
+  };
+
+  const handleSwipeRight = async (recipe: Recipe) => {
+    if (lovedIds.has(recipe.id)) return;
+    const updated = [recipe, ...lovedRecipes];
+    setLovedRecipes(updated);
+    await saveLovedRecipes(updated);
+  };
+
+  const handleUndoLast = async (recipe: Recipe, dir: 'left' | 'right') => {
+    if (dir === 'right') {
+      const updated = lovedRecipes.filter((r) => r.id !== recipe.id);
+      setLovedRecipes(updated);
+      await saveLovedRecipes(updated);
+    }
+  };
+
+  const handleRemoveLoved = async (id: string) => {
+    const updated = lovedRecipes.filter((r) => r.id !== id);
+    setLovedRecipes(updated);
+    await saveLovedRecipes(updated);
+  };
 
   const toggleSteps = (id: string) => {
     setExpandedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const handleCreatedCustom = async (recipe: Recipe, mode: 'gemini' | 'instant') => {
-    const updated = [recipe, ...customRecipes];
-    setCustomRecipes(updated);
-    setExpandedSteps((prev) => ({ ...prev, [recipe.id]: true }));
-    await saveCustomRecipes(updated);
-    setShowGenerator(false);
-    setStatusNote(
-      mode === 'gemini'
-        ? `Generated "${recipe.title}" with Gemini AI using this week's deals!`
-        : `Created "${recipe.title}" using your active supermarket deals!`
-    );
-  };
-
-  const handleDeleteCustom = async (id: string) => {
-    const updated = customRecipes.filter((r) => r.id !== id);
-    setCustomRecipes(updated);
-    await saveCustomRecipes(updated);
-  };
-
-  const renderRecipeCard = (recipe: Recipe, index: number, isCustom = false) => {
+  const renderLovedCard = (recipe: Recipe) => {
     const isExpanded = Boolean(expandedSteps[recipe.id]);
 
     return (
-      <View key={recipe.id} style={[styles.recipeCard, STICKER_CARD]}>
-        <View style={styles.recipeHeaderRow}>
-          <View style={styles.headerBadgesLeft}>
-            <View
-              style={[
-                styles.recipeNumberBadge,
-                STICKER_CARD,
-                isCustom && { backgroundColor: SnitchTheme.pink },
-              ]}>
-              <Text style={[styles.recipeNumberText, isCustom && { color: '#FFFFFF' }]}>
-                {isCustom ? 'CUSTOM' : `MEAL #${index + 1}`}
-              </Text>
-            </View>
-            <View style={[styles.costBadge, STICKER_CARD]}>
-              <Text style={styles.costBadgeText}>
-                {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / SERVING
-              </Text>
-            </View>
-          </View>
-
-          {isCustom ? (
-            <Pressable
-              onPress={() => void handleDeleteCustom(recipe.id)}
-              style={styles.deleteBtn}
-              hitSlop={8}>
-              <Ionicons name="trash-outline" size={18} color={SnitchTheme.pink} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <Text style={styles.recipeTitle}>{recipe.title}</Text>
-
-        <View style={styles.metaRow}>
-          <View style={styles.metaItem}>
-            <Ionicons name="time-outline" size={14} color={SnitchTheme.cyan} />
-            <Text style={styles.metaText}>{recipe.prepTimeMinutes}m</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Ionicons name="people-outline" size={14} color={SnitchTheme.cyan} />
-            <Text style={styles.metaText}>{recipe.servings} servings</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Ionicons name="flame-outline" size={14} color={SnitchTheme.pink} />
-            <Text style={styles.metaText}>{recipe.difficulty}</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Ionicons name="wallet-outline" size={14} color={SnitchTheme.lime} />
-            <Text style={styles.metaTextLime}>
-              {formatMoney(recipe.totalEstimatedCost, payload.currency)} total
+      <View key={recipe.id} style={[styles.lovedCard, STICKER_CARD]}>
+        <View style={styles.lovedHeaderRow}>
+          <View style={[styles.costBadge, STICKER_CARD]}>
+            <Text style={styles.costBadgeText}>
+              {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / SERVING
             </Text>
           </View>
+          <Pressable
+            onPress={() => void handleRemoveLoved(recipe.id)}
+            style={styles.removeBtn}
+            hitSlop={8}>
+            <Ionicons name="heart-dislike-outline" size={18} color={SnitchTheme.pink} />
+          </Pressable>
         </View>
 
-        <View style={styles.overlapBox}>
-          <Text style={styles.sectionLabel}>OVERLAPPING DEALS USED</Text>
-          <View style={styles.overlapChips}>
-            {recipe.overlappingDealItems.map((dealName) => (
-              <View key={dealName} style={styles.overlapChip}>
-                <Ionicons name="checkmark-circle" size={13} color={SnitchTheme.lime} />
-                <Text style={styles.overlapChipText}>{dealName}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        <Text style={styles.lovedTitle}>{recipe.title}</Text>
+        <Text style={styles.lovedMeta}>
+          {recipe.prepTimeMinutes}m · {recipe.servings} servings ·{' '}
+          {formatMoney(recipe.totalEstimatedCost, payload.currency)} total
+        </Text>
 
-        <Text style={styles.sectionLabel}>INGREDIENTS</Text>
-        <View style={styles.ingredientsList}>
-          {recipe.ingredients.map((ing, idx) => (
-            <View key={`${recipe.id}-ing-${idx}`} style={styles.ingredientRow}>
-              <View style={styles.ingredientLeft}>
-                <View style={[styles.dot, ing.onSale ? styles.dotSale : styles.dotRegular]} />
-                <View style={styles.ingredientTextWrap}>
-                  <Text style={styles.ingredientName}>{ing.name}</Text>
-                  <Text style={styles.ingredientAmount}>{ing.amount}</Text>
-                </View>
-              </View>
-              {ing.onSale ? (
-                <View style={styles.onSaleTag}>
-                  <Text style={styles.onSaleTagText}>
-                    DEAL{ing.supermarket ? ` · ${ing.supermarket.toUpperCase()}` : ''}
-                  </Text>
-                </View>
-              ) : null}
+        <View style={styles.overlapChips}>
+          {recipe.overlappingDealItems.map((dealName) => (
+            <View key={dealName} style={styles.overlapChip}>
+              <Ionicons name="checkmark-circle" size={13} color={SnitchTheme.lime} />
+              <Text style={styles.overlapChipText}>{dealName}</Text>
             </View>
           ))}
         </View>
 
         <Pressable onPress={() => toggleSteps(recipe.id)} style={styles.stepsToggle}>
-          <Text style={styles.sectionLabel}>STEPS ({recipe.steps.length})</Text>
+          <Text style={styles.sectionLabel}>
+            INGREDIENTS & STEPS ({recipe.steps.length})
+          </Text>
           <Ionicons
             name={isExpanded ? 'chevron-up' : 'chevron-down'}
             size={18}
@@ -185,22 +145,21 @@ export default function RecipesScreen() {
         </Pressable>
 
         {isExpanded ? (
-          <View style={styles.stepsList}>
+          <View style={styles.expandedWrap}>
+            {recipe.ingredients.map((ing, idx) => (
+              <Text key={`${recipe.id}-ing-${idx}`} style={styles.ingText}>
+                • {ing.name} ({ing.amount})
+                {ing.onSale && ing.supermarket ? ` · DEAL @ ${ing.supermarket}` : ''}
+              </Text>
+            ))}
+            <View style={styles.stepsDivider} />
             {recipe.steps.map((step, sIdx) => (
-              <View key={`${recipe.id}-step-${sIdx}`} style={styles.stepRow}>
-                <View style={styles.stepNumberCircle}>
-                  <Text style={styles.stepNumberText}>{sIdx + 1}</Text>
-                </View>
-                <Text style={styles.stepText}>{step}</Text>
-              </View>
+              <Text key={`${recipe.id}-step-${sIdx}`} style={styles.stepText}>
+                {sIdx + 1}. {step}
+              </Text>
             ))}
           </View>
         ) : null}
-
-        <View style={[styles.tipBox, STICKER_CARD]}>
-          <Ionicons name="bulb" size={16} color={SnitchTheme.textDark} />
-          <Text style={styles.tipText}>{recipe.studentTip}</Text>
-        </View>
       </View>
     );
   };
@@ -216,17 +175,49 @@ export default function RecipesScreen() {
             tintColor={SnitchTheme.lime}
           />
         }>
+        <View style={[styles.modeSwitchRow, STICKER_CARD]}>
+          <Pressable
+            onPress={() => setViewMode('swipe')}
+            style={[styles.modeBtn, viewMode === 'swipe' && styles.modeBtnActive]}>
+            <Ionicons
+              name="flame"
+              size={16}
+              color={viewMode === 'swipe' ? SnitchTheme.textDark : SnitchTheme.muted}
+            />
+            <Text style={[styles.modeBtnText, viewMode === 'swipe' && styles.modeBtnTextActive]}>
+              SWIPE DECK ({deckRecipes.length})
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setViewMode('loved')}
+            style={[styles.modeBtn, viewMode === 'loved' && styles.modeBtnLovedActive]}>
+            <Ionicons
+              name="heart"
+              size={16}
+              color={viewMode === 'loved' ? '#FFFFFF' : SnitchTheme.muted}
+            />
+            <Text
+              style={[
+                styles.modeBtnText,
+                viewMode === 'loved' && { color: '#FFFFFF' },
+              ]}>
+              LOVED ({lovedRecipes.length})
+            </Text>
+          </Pressable>
+        </View>
+
         <Pressable
           onPress={() => setShowGenerator(true)}
           style={[styles.customCtaCard, STICKER_CARD]}>
           <View style={styles.customCtaLeft}>
             <Text style={styles.customCtaTitle}>GENERATE CUSTOM RECIPE</Text>
             <Text style={styles.customCtaSub}>
-              Craving Japanese, Mexican, or high-protein? Mix your own dish from this week’s deals.
+              Craving Japanese, Mexican, or high-protein? Build a custom card from this week’s deals.
             </Text>
           </View>
           <View style={styles.customCtaIcon}>
-            <Ionicons name="sparkles" size={22} color={SnitchTheme.lime} />
+            <Ionicons name="sparkles" size={20} color={SnitchTheme.lime} />
           </View>
         </Pressable>
 
@@ -236,46 +227,40 @@ export default function RecipesScreen() {
           </View>
         ) : null}
 
-        {customRecipes.length > 0 ? (
-          <View>
-            <Text style={styles.groupHeading}>YOUR CUSTOM RECIPES ({customRecipes.length})</Text>
-            {customRecipes.map((recipe, idx) => renderRecipeCard(recipe, idx, true))}
+        {viewMode === 'swipe' ? (
+          <RecipeSwipeDeck
+            recipes={deckRecipes}
+            currency={payload.currency}
+            lovedIds={lovedIds}
+            onSwipeRight={(r) => void handleSwipeRight(r)}
+            onSwipeLeft={() => {}}
+            onUndoLast={(r, dir) => void handleUndoLast(r, dir)}
+            onReshuffle={() => setStatusNote(null)}
+            onOpenGenerator={() => setShowGenerator(true)}
+          />
+        ) : lovedRecipes.length > 0 ? (
+          <View>{lovedRecipes.map(renderLovedCard)}</View>
+        ) : (
+          <View style={[styles.emptyLovedBox, STICKER_CARD]}>
+            <Ionicons name="heart-outline" size={40} color={SnitchTheme.pink} />
+            <Text style={styles.emptyLovedTitle}>NO LOVED RECIPES YET</Text>
+            <Text style={styles.emptyLovedSub}>
+              Swipe right on recipes you want to cook this week and they’ll be saved right here.
+            </Text>
+            <Pressable
+              onPress={() => setViewMode('swipe')}
+              style={[styles.backToDeckBtn, STICKER_CARD]}>
+              <Text style={styles.backToDeckText}>START SWIPING</Text>
+            </Pressable>
           </View>
-        ) : null}
-
-        <View style={[styles.bannerCard, STICKER_CARD]}>
-          <Text style={styles.bannerTitle}>WEEKLY 3-MEAL DROP · ZERO WASTE</Text>
-          <Text style={styles.bannerSubtitle}>
-            Built for {payload.location.city} using overlapping discounted packs so you spend less and waste nothing.
-          </Text>
-          <View style={styles.bannerStats}>
-            <View style={styles.bannerStat}>
-              <Text style={styles.bannerStatValue}>
-                {formatMoney(mealStats.totalCost, payload.currency)}
-              </Text>
-              <Text style={styles.bannerStatLabel}>ALL 3 MEALS</Text>
-            </View>
-            <View style={styles.bannerStat}>
-              <Text style={styles.bannerStatValue}>{mealStats.totalServings}</Text>
-              <Text style={styles.bannerStatLabel}>SERVINGS</Text>
-            </View>
-            <View style={styles.bannerStat}>
-              <Text style={styles.bannerStatValue}>
-                {formatMoney(mealStats.avgPerServing, payload.currency)}
-              </Text>
-              <Text style={styles.bannerStatLabel}>AVG / SERVING</Text>
-            </View>
-          </View>
-        </View>
-
-        {payload.recipes.map((recipe, index) => renderRecipeCard(recipe, index, false))}
+        )}
       </ScrollView>
 
       <CustomRecipeModal
         visible={showGenerator}
         deals={payload.deals}
-        currency={payload.currency}
-        onCreated={handleCreatedCustom}
+        variantCount={customRecipes.length}
+        onCreated={(r) => void handleCreatedCustom(r)}
         onClose={() => setShowGenerator(false)}
       />
     </View>
@@ -291,11 +276,42 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 28,
   },
+  modeSwitchRow: {
+    flexDirection: 'row',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    padding: 4,
+    marginBottom: 12,
+    gap: 4,
+  },
+  modeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  modeBtnActive: {
+    backgroundColor: SnitchTheme.lime,
+  },
+  modeBtnLovedActive: {
+    backgroundColor: SnitchTheme.pink,
+  },
+  modeBtnText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: SnitchTheme.muted,
+  },
+  modeBtnTextActive: {
+    color: SnitchTheme.textDark,
+  },
   customCtaCard: {
     backgroundColor: SnitchTheme.yellow,
-    borderRadius: 16,
+    borderRadius: 24,
     padding: 15,
-    marginBottom: 14,
+    marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -305,7 +321,7 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   customCtaTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
     color: SnitchTheme.textDark,
     marginBottom: 2,
@@ -318,159 +334,65 @@ const styles = StyleSheet.create({
   customCtaIcon: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: SnitchTheme.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statusBox: {
     backgroundColor: SnitchTheme.cyan,
-    borderRadius: 12,
+    borderRadius: 18,
     padding: 12,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   statusBoxText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
     color: SnitchTheme.textDark,
   },
-  groupHeading: {
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 1,
-    color: SnitchTheme.pink,
-    marginBottom: 10,
-  },
-  bannerCard: {
-    backgroundColor: SnitchTheme.lime,
-    borderRadius: 16,
+  lovedCard: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 24,
     padding: 16,
-    marginBottom: 16,
-  },
-  bannerTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: SnitchTheme.textDark,
-    marginBottom: 4,
-  },
-  bannerSubtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '700',
-    color: '#1F2937',
     marginBottom: 14,
   },
-  bannerStats: {
-    flexDirection: 'row',
-    backgroundColor: SnitchTheme.bg,
-    borderRadius: 12,
-    paddingVertical: 10,
-    borderWidth: 2,
-    borderColor: SnitchTheme.hardBorder,
-  },
-  bannerStat: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  bannerStatValue: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: SnitchTheme.lime,
-  },
-  bannerStatLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: SnitchTheme.muted,
-    marginTop: 2,
-  },
-  recipeCard: {
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-  recipeHeaderRow: {
+  lovedHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
-  },
-  headerBadgesLeft: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  deleteBtn: {
-    padding: 4,
-  },
-  recipeNumberBadge: {
-    backgroundColor: SnitchTheme.yellow,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  recipeNumberText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: SnitchTheme.textDark,
+    marginBottom: 8,
   },
   costBadge: {
     backgroundColor: SnitchTheme.lime,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   costBadgeText: {
     fontSize: 11,
     fontWeight: '900',
     color: SnitchTheme.textDark,
   },
-  recipeTitle: {
-    fontSize: 19,
+  removeBtn: {
+    padding: 4,
+  },
+  lovedTitle: {
+    fontSize: 18,
     fontWeight: '900',
     color: SnitchTheme.text,
-    marginBottom: 10,
+    marginBottom: 4,
   },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 14,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
+  lovedMeta: {
     fontSize: 12,
-    color: SnitchTheme.muted,
     fontWeight: '700',
-  },
-  metaTextLime: {
-    fontSize: 12,
-    color: SnitchTheme.lime,
-    fontWeight: '900',
-  },
-  overlapBox: {
-    backgroundColor: SnitchTheme.bg,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: SnitchTheme.border,
-    padding: 12,
-    marginBottom: 14,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1,
     color: SnitchTheme.muted,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   overlapChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
+    marginBottom: 10,
   },
   overlapChip: {
     flexDirection: 'row',
@@ -479,66 +401,14 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surfaceAlt,
     borderWidth: 1,
     borderColor: SnitchTheme.lime,
-    borderRadius: 8,
-    paddingHorizontal: 8,
+    borderRadius: 999,
+    paddingHorizontal: 10,
     paddingVertical: 4,
   },
   overlapChipText: {
     fontSize: 11,
     fontWeight: '700',
     color: SnitchTheme.text,
-  },
-  ingredientsList: {
-    gap: 8,
-    marginBottom: 14,
-  },
-  ingredientRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  ingredientLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  dotSale: {
-    backgroundColor: SnitchTheme.lime,
-  },
-  dotRegular: {
-    backgroundColor: SnitchTheme.dim,
-  },
-  ingredientTextWrap: {
-    flex: 1,
-  },
-  ingredientName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: SnitchTheme.text,
-  },
-  ingredientAmount: {
-    fontSize: 12,
-    color: SnitchTheme.muted,
-  },
-  onSaleTag: {
-    backgroundColor: SnitchTheme.surfaceAlt,
-    borderWidth: 1,
-    borderColor: SnitchTheme.lime,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  onSaleTagText: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: SnitchTheme.lime,
   },
   stepsToggle: {
     flexDirection: 'row',
@@ -548,50 +418,60 @@ const styles = StyleSheet.create({
     borderTopWidth: 2,
     borderTopColor: SnitchTheme.border,
   },
-  stepsList: {
-    gap: 10,
-    marginTop: 4,
-    marginBottom: 12,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'flex-start',
-  },
-  stepNumberCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: SnitchTheme.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  stepNumberText: {
-    fontSize: 12,
+  sectionLabel: {
+    fontSize: 11,
     fontWeight: '900',
-    color: SnitchTheme.textDark,
+    letterSpacing: 0.8,
+    color: SnitchTheme.muted,
+  },
+  expandedWrap: {
+    marginTop: 10,
+    gap: 6,
+  },
+  ingText: {
+    fontSize: 13,
+    color: SnitchTheme.text,
+    fontWeight: '600',
+  },
+  stepsDivider: {
+    height: 1,
+    backgroundColor: SnitchTheme.border,
+    marginVertical: 6,
   },
   stepText: {
-    flex: 1,
     fontSize: 13,
     lineHeight: 19,
+    color: SnitchTheme.muted,
+  },
+  emptyLovedBox: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 26,
+    padding: 24,
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+  },
+  emptyLovedTitle: {
+    fontSize: 18,
+    fontWeight: '900',
     color: SnitchTheme.text,
   },
-  tipBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: SnitchTheme.yellow,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 6,
+  emptyLovedSub: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: SnitchTheme.muted,
+    textAlign: 'center',
   },
-  tipText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
+  backToDeckBtn: {
+    marginTop: 6,
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+  },
+  backToDeckText: {
+    fontSize: 13,
+    fontWeight: '900',
     color: SnitchTheme.textDark,
-    fontWeight: '800',
   },
 });

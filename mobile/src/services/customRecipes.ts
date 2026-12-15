@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Deal, Recipe, RecipeIngredient } from '@/types';
 
 const CUSTOM_RECIPES_KEY = 'student_deals_custom_recipes_v1';
-const GEMINI_KEY_STORAGE = 'student_deals_gemini_key_v1';
+const LOVED_RECIPES_KEY = 'student_deals_loved_recipes_v1';
 
 export async function getSavedCustomRecipes(): Promise<Recipe[]> {
   try {
@@ -20,27 +20,25 @@ export async function saveCustomRecipes(recipes: Recipe[]): Promise<void> {
   await AsyncStorage.setItem(CUSTOM_RECIPES_KEY, JSON.stringify(recipes));
 }
 
-export async function getSavedGeminiKey(): Promise<string> {
+export async function getLovedRecipes(): Promise<Recipe[]> {
   try {
-    return (await AsyncStorage.getItem(GEMINI_KEY_STORAGE)) ?? '';
+    const raw = await AsyncStorage.getItem(LOVED_RECIPES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Recipe[]) : [];
   } catch {
-    return '';
+    return [];
   }
 }
 
-export async function saveGeminiKey(key: string): Promise<void> {
-  const trimmed = key.trim();
-  if (!trimmed) {
-    await AsyncStorage.removeItem(GEMINI_KEY_STORAGE);
-    return;
-  }
-  await AsyncStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
+export async function saveLovedRecipes(recipes: Recipe[]): Promise<void> {
+  await AsyncStorage.setItem(LOVED_RECIPES_KEY, JSON.stringify(recipes));
 }
 
 interface CuisineTemplate {
   key: string;
   keywords: string[];
-  titlePrefix: string;
+  titles: string[];
   seasoningName: string;
   seasoningAmount: string;
   prepTimeMinutes: number;
@@ -48,93 +46,194 @@ interface CuisineTemplate {
   methodSummary: string;
   tip: string;
   preferVegan?: boolean;
+  preferCarb?: 'rice' | 'pasta';
 }
 
 const CUISINE_TEMPLATES: CuisineTemplate[] = [
   {
-    key: 'japanese',
-    keywords: ['japanese', 'japan', 'teriyaki', 'ramen', 'donburi', 'katsu', 'miso', 'soy'],
-    titlePrefix: 'Japanese-Style Teriyaki Donburi',
-    seasoningName: 'Soy sauce, garlic, ginger & pinch of sugar (or mirin)',
+    key: 'japanese_teriyaki',
+    keywords: ['japanese', 'japan', 'teriyaki', 'donburi', 'katsu', 'izakaya', 'sushi'],
+    titles: [
+      'Japanese Teriyaki Deal Donburi',
+      'Tokyo-Style Soy Glazed Rice Bowl',
+      'Crispy Pan-Seared Katsu-Style Bowl',
+    ],
+    seasoningName: 'Soy sauce, minced garlic, ginger & 1 tsp honey/sugar',
     seasoningAmount: '2 tbsp soy + 1 tsp garlic/ginger',
     prepTimeMinutes: 20,
     servings: 2,
     methodSummary:
-      'Glaze the seared protein/veggies in soy, garlic, and sugar until glossy, then serve hot over steamed rice or noodles.',
-    tip: 'Use a splash of rice vinegar or lemon juice at the end to brighten the sweet-savory glaze.',
+      'Simmer the seared protein and onions in soy, garlic, and sugar until glossy, then spoon over steamed rice with wilted greens.',
+    tip: 'Add a splash of rice vinegar or lemon juice right before serving for authentic izakaya balance.',
+    preferCarb: 'rice',
+  },
+  {
+    key: 'japanese_ramen',
+    keywords: ['ramen', 'miso', 'udon', 'noodle', 'broth', 'soup'],
+    titles: [
+      '15-Min Student Shoyu Broth Bowl',
+      'Umami Garlic-Soy Noodle Skillet',
+      'Miso-Style Comfort Deal Ramen',
+    ],
+    seasoningName: 'Soy sauce, stock cube, garlic & sesame/cooking oil',
+    seasoningAmount: '1 stock cube + 2 tbsp soy',
+    prepTimeMinutes: 15,
+    servings: 2,
+    methodSummary:
+      'Simmer garlic and stock in 500 ml water with soy sauce, drop in cooked pasta/noodles and protein, and finish with fresh greens.',
+    tip: 'Top with a soft-boiled egg or melted cheese slice to turn it into rich cafe-style ramen.',
+    preferCarb: 'pasta',
+  },
+  {
+    key: 'korean',
+    keywords: ['korean', 'gochujang', 'bibimbap', 'kimchi', 'seoul'],
+    titles: [
+      'Seoul-Style Spicy Rice Bowl',
+      'Korean Sweet-Heat Skillet',
+      'Crispy Bibimbap Student Bowl',
+    ],
+    seasoningName: 'Chili flakes, soy sauce, garlic & pinch of sugar',
+    seasoningAmount: '2 tbsp soy + 1 tsp chili',
+    prepTimeMinutes: 20,
+    servings: 2,
+    methodSummary:
+      'Sear protein until caramelized in spicy-sweet soy glaze, pile over hot rice with greens and crisp onions.',
+    tip: 'Press the rice into the hot oiled pan for 2 minutes untouched for crispy bibimbap edges.',
+    preferCarb: 'rice',
   },
   {
     key: 'mexican',
-    keywords: ['mexican', 'taco', 'burrito', 'tex-mex', 'chili', 'salsa', 'bowl'],
-    titlePrefix: 'Mexican-Spiced Skillet Bowl',
-    seasoningName: 'Cumin, smoked paprika, chili flakes & lime juice',
-    seasoningAmount: '1 tsp each + half lime',
+    keywords: ['mexican', 'taco', 'burrito', 'tex-mex', 'chili', 'salsa', 'fajita'],
+    titles: [
+      'Mexican-Spiced Cheesy Rice Bowl',
+      'Student Burrito Skillet',
+      'Smoky Fiesta Bean & Tomato Pan',
+    ],
+    seasoningName: 'Cumin, smoked paprika, chili flakes & lime/lemon',
+    seasoningAmount: '1 tsp each + citrus squeeze',
     prepTimeMinutes: 20,
     servings: 3,
     methodSummary:
-      'Toast spices with onions, simmer with tomatoes and legumes/protein, and finish with melted cheese.',
-    tip: 'Doubles easily as burrito or quesadilla filling if you have tortillas on hand.',
+      'Toast spices with onions, simmer with tomatoes and beans/protein, then top with melted cheese.',
+    tip: 'Scoop leftovers into toasted wraps or over tortilla chips for zero-effort lunch.',
+    preferCarb: 'rice',
   },
   {
-    key: 'asian',
-    keywords: ['asian', 'spicy', 'stir fry', 'stir-fry', 'korean', 'thai', 'wok', 'curry'],
-    titlePrefix: 'Spicy Asian Wok Stir-Fry',
-    seasoningName: 'Soy sauce, chili flakes, garlic & sesame/cooking oil',
+    key: 'italian',
+    keywords: ['italian', 'pasta', 'carbonara', 'bolognese', 'arrabbiata', 'penne', 'pizza'],
+    titles: [
+      'Trattoria Tomato & Cheese Penne',
+      'Garlicky Tuscan Student Skillet',
+      'Creamy Arrabbiata Deal Pasta',
+    ],
+    seasoningName: 'Olive oil, oregano, garlic, chili flakes & black pepper',
+    seasoningAmount: '1 tbsp oil + 1 tsp herbs',
+    prepTimeMinutes: 22,
+    servings: 3,
+    methodSummary:
+      'Simmer garlic and herbs into crushed tomatoes, toss with al dente pasta and melted cheese.',
+    tip: 'Save 3 tbsp of starchy pasta cooking water to emulsify the sauce so it clings to every piece.',
+    preferCarb: 'pasta',
+  },
+  {
+    key: 'mediterranean',
+    keywords: ['mediterranean', 'greek', 'med', 'herb', 'lemon', 'olive'],
+    titles: [
+      'Mediterranean Herb & Tomato Bowl',
+      'Aegean Chickpea & Greens Pan',
+      'Lemon-Oregano Student Skillet',
+    ],
+    seasoningName: 'Olive oil, dried oregano, garlic & lemon juice',
+    seasoningAmount: '1 tbsp oil + 1 tsp oregano',
+    prepTimeMinutes: 20,
+    servings: 3,
+    methodSummary:
+      'Saute onions and garlic in olive oil, simmer with tomatoes and herbs, then fold in greens and cheese.',
+    tip: 'Finish with cracked black pepper and a drizzle of olive oil right off the heat.',
+  },
+  {
+    key: 'thai',
+    keywords: ['thai', 'curry', 'peanut', 'spicy', 'asian', 'stir fry', 'stir-fry', 'wok'],
+    titles: [
+      'Bangkok Street-Style Wok Bowl',
+      'Spicy Ginger-Soy Rice Stir-Fry',
+      'Crispy Thai-Spiced Deal Skillet',
+    ],
+    seasoningName: 'Soy sauce, chili flakes, garlic & ginger/lime',
     seasoningAmount: '2 tbsp soy + 1 tsp chili',
     prepTimeMinutes: 15,
     servings: 2,
     methodSummary:
-      'Flash-fry aromatics and protein on high heat, toss in greens and carbs, and coat in spicy soy glaze.',
-    tip: 'Keep the pan smoking hot so greens wilt in 45 seconds without turning soggy.',
+      'Flash-fry aromatics and main protein on high heat, toss with greens and rice, and glaze in spicy soy.',
+    tip: 'Stir a spoon of peanut butter into the pan sauce if you have a jar in your dorm cupboard.',
+    preferCarb: 'rice',
   },
   {
-    key: 'mediterranean',
-    keywords: ['mediterranean', 'italian', 'greek', 'pasta', 'garlic', 'herb', 'med'],
-    titlePrefix: 'Mediterranean Herb & Tomato Skillet',
-    seasoningName: 'Olive oil, dried oregano, garlic & black pepper',
-    seasoningAmount: '1 tbsp oil + 1 tsp oregano',
+    key: 'indian',
+    keywords: ['indian', 'masala', 'tikka', 'dal', 'biryani', 'spiced'],
+    titles: [
+      'Student Masala Tomato Rice',
+      'Spiced Chickpea & Spinach Curry',
+      '20-Min Tikka-Style Skillet',
+    ],
+    seasoningName: 'Cumin, curry powder/paprika, garlic & ginger',
+    seasoningAmount: '1.5 tsp spices + garlic',
     prepTimeMinutes: 25,
     servings: 3,
     methodSummary:
-      'Saute onions and garlic in olive oil, simmer with crushed tomatoes and herbs, then fold in greens and cheese.',
-    tip: 'Save a ladle of starchy pasta/rice water to make the tomato sauce silky without cream.',
+      'Bloom spices with onions until fragrant, simmer in crushed tomatoes, and fold in protein/chickpeas and spinach over rice.',
+    tip: 'Tastes even richer on day two after the spices settle overnight.',
+    preferCarb: 'rice',
   },
   {
     key: 'vegan',
     keywords: ['vegan', 'plant', 'vegetarian', 'meatless', 'veggie'],
-    titlePrefix: 'Plant-Powered Student Deal Bowl',
+    titles: [
+      'Plant-Powered Deal Crunch Bowl',
+      'Vegan Crispy Chickpea Skillet',
+      'Green Goddess Student Rice Pan',
+    ],
     seasoningName: 'Smoked paprika, garlic powder, cumin & olive oil',
     seasoningAmount: '1 tsp spices + 1 tbsp oil',
     prepTimeMinutes: 20,
     servings: 3,
     methodSummary:
-      'Crisp chickpeas or plant protein with onions and spices, simmer with tomatoes, and serve over grains and greens.',
-    tip: 'Roasting or pan-searing chickpeas first gives them a crispy, meaty bite.',
+      'Crisp chickpeas and onions with spices, simmer with crushed tomatoes, and serve over grains and fresh greens.',
+    tip: 'Pat chickpeas dry before searing so they turn crunchy on the outside.',
     preferVegan: true,
+    preferCarb: 'rice',
   },
   {
     key: 'protein',
-    keywords: ['protein', 'gym', 'bulk', 'muscle', 'macro', 'high-protein', 'high protein'],
-    titlePrefix: 'High-Protein Macro Saver Plate',
-    seasoningName: 'Garlic powder, smoked paprika, salt & pepper',
+    keywords: ['protein', 'gym', 'bulk', 'muscle', 'macro', 'high-protein', 'fitness'],
+    titles: [
+      'High-Protein Macro Saver Plate',
+      'Gym-Prep Power Skillet',
+      'Double-Protein Student Meal Prep',
+    ],
+    seasoningName: 'Garlic powder, smoked paprika, salt & black pepper',
     seasoningAmount: '1 tsp each',
     prepTimeMinutes: 22,
     servings: 2,
     methodSummary:
-      'Sear high-protein discounted cuts, pair with slow-digesting carbs, greens, and cheese for maximum macros per euro.',
-    tip: 'Cook double portions right away so tomorrow’s post-class meal is ready in 90 seconds.',
+      'Sear high-protein discounted cuts, pair with slow-digesting carbs, greens, and cheese for max protein per euro.',
+    tip: 'Split immediately into 2 meal-prep boxes so tomorrow’s post-gym dinner takes 90 seconds.',
   },
   {
     key: 'quick',
-    keywords: ['15-min', '15 min', 'quick', 'dorm', 'fast', 'lazy', 'microwave', 'easy'],
-    titlePrefix: '15-Minute Dorm Pan Fix',
+    keywords: ['15-min', '15 min', 'quick', 'dorm', 'fast', 'lazy', 'easy', 'microwave'],
+    titles: [
+      '15-Min One-Pan Dorm Fix',
+      'Late-Night Study Rescue Bowl',
+      'Zero-Effort Deal Skillet',
+    ],
     seasoningName: 'Garlic salt, black pepper & olive oil',
     seasoningAmount: 'pantry pinch',
     prepTimeMinutes: 15,
     servings: 2,
     methodSummary:
-      'Dump-and-simmer everything in one pan or pot with minimal chopping and zero fancy equipment.',
-    tip: 'One pan + one wooden spoon = 2 minutes of washing up.',
+      'Toss chopped deal ingredients into one hot pan, simmer for 8 minutes, and serve straight away.',
+    tip: 'One pan + one spoon = under 2 minutes of dishes.',
   },
 ];
 
@@ -149,7 +248,10 @@ function pickMatchingTemplate(prompt: string): CuisineTemplate {
   return {
     key: 'custom',
     keywords: [],
-    titlePrefix: cleanTopic ? `${cleanTopic} Deal Bowl` : 'Custom Student Deal Bowl',
+    titles: [
+      cleanTopic ? `${cleanTopic} Deal Bowl` : 'Custom Student Deal Bowl',
+      cleanTopic ? `${cleanTopic} One-Pan Skillet` : 'Custom One-Pan Skillet',
+    ],
     seasoningName: 'Garlic, olive oil, paprika, salt & pepper',
     seasoningAmount: 'pantry staples',
     prepTimeMinutes: 20,
@@ -160,26 +262,37 @@ function pickMatchingTemplate(prompt: string): CuisineTemplate {
   };
 }
 
-function buildLocalRecipeFromDeals(prompt: string, deals: Deal[]): Recipe {
-  const tpl = pickMatchingTemplate(prompt);
+export function generateCustomRecipe(
+  prompt: string,
+  deals: Deal[],
+  variantSeed = 0
+): Recipe {
+  const cleanPrompt = prompt.trim();
+  if (!cleanPrompt) {
+    throw new Error('Pick a vibe or type what you are craving first.');
+  }
+
+  const tpl = pickMatchingTemplate(cleanPrompt);
 
   const usableDeals = deals.filter((d) => {
     if (!tpl.preferVegan) return true;
     const cat = d.category.toLowerCase();
     const item = d.item.toLowerCase();
-    return !cat.includes('meat') && !cat.includes('dairy') && !item.includes('chicken') && !item.includes('cheese');
+    return (
+      !cat.includes('meat') &&
+      !cat.includes('dairy') &&
+      !item.includes('chicken') &&
+      !item.includes('cheese')
+    );
   });
 
   const pool = usableDeals.length >= 2 ? usableDeals : deals;
-
-  // Prefer rice for Japanese/Asian, pasta for Mediterranean/Italian, otherwise pick top 4 deals
-  const lower = prompt.toLowerCase();
   const prioritized = [...pool].sort((a, b) => {
     const score = (d: Deal) => {
       const name = d.item.toLowerCase();
       let s = d.discountPercent;
-      if ((lower.includes('japanese') || lower.includes('asian')) && name.includes('rice')) s += 40;
-      if ((lower.includes('italian') || lower.includes('pasta')) && name.includes('pasta')) s += 40;
+      if (tpl.preferCarb === 'rice' && name.includes('rice')) s += 45;
+      if (tpl.preferCarb === 'pasta' && name.includes('pasta')) s += 45;
       if (d.category.toLowerCase().includes('meat') || name.includes('chickpea')) s += 15;
       return s;
     };
@@ -209,14 +322,11 @@ function buildLocalRecipeFromDeals(prompt: string, deals: Deal[]): Recipe {
   const secondItem = chosen[1]?.item ?? 'carb base';
   const thirdItem = chosen[2]?.item ?? 'fresh veggies/sauce';
 
-  const title =
-    prompt.trim().length > 3 && tpl.key !== 'custom'
-      ? `${tpl.titlePrefix} (${prompt.trim().slice(0, 28)})`
-      : tpl.titlePrefix;
+  const baseTitle = tpl.titles[variantSeed % tpl.titles.length];
 
   return {
-    id: `custom-${Date.now()}`,
-    title,
+    id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    title: baseTitle,
     prepTimeMinutes: tpl.prepTimeMinutes,
     servings: tpl.servings,
     estimatedCostPerServing: perServing,
@@ -225,98 +335,11 @@ function buildLocalRecipeFromDeals(prompt: string, deals: Deal[]): Recipe {
     overlappingDealItems: chosen.map((d) => d.item),
     ingredients,
     steps: [
-      `Prep half packs of ${firstItem} and ${secondItem} while heating 1 tbsp oil in a deep skillet.`,
+      `Prep half packs of ${firstItem} and ${secondItem} while heating 1 tbsp oil in a deep pan.`,
       `Cook ${firstItem} for 5-7 minutes until browned or tender.`,
-      `Add ${thirdItem} and ${tpl.seasoningName}; ${tpl.methodSummary}`,
-      `Serve hot in ${tpl.servings} bowls and refrigerate any leftovers for tomorrow.`,
+      `Add ${thirdItem} and ${tpl.seasoningName}. ${tpl.methodSummary}`,
+      `Divide into ${tpl.servings} bowls and refrigerate leftovers for up to 3 days.`,
     ],
     studentTip: tpl.tip,
-  };
-}
-
-function extractJson(text: string): unknown {
-  const cleaned = text.trim();
-  const match = cleaned.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/);
-  if (match) return JSON.parse(match[1]);
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start !== -1 && end > start) {
-    return JSON.parse(cleaned.slice(start, end + 1));
-  }
-  return JSON.parse(cleaned);
-}
-
-export async function generateCustomRecipe(
-  prompt: string,
-  deals: Deal[],
-  currency: string,
-  geminiApiKey?: string
-): Promise<{ recipe: Recipe; mode: 'gemini' | 'instant' }> {
-  const cleanPrompt = prompt.trim();
-  if (!cleanPrompt) {
-    throw new Error('Describe what kind of recipe you want first (e.g. "Japanese chicken bowl").');
-  }
-
-  const key = (geminiApiKey ?? '').trim();
-  if (key) {
-    try {
-      const dealsSummary = deals.map((d) => ({
-        item: d.item,
-        supermarket: d.supermarket,
-        salePrice: d.salePrice,
-        unit: d.unit,
-      }));
-      const sysPrompt = `Create 1 budget student recipe matching the user's request "${cleanPrompt}" using as many of these discounted supermarket items as fit naturally: ${JSON.stringify(dealsSummary)}. Currency: ${currency}. Return ONLY valid JSON matching: {"title": string, "prepTimeMinutes": number, "servings": number, "estimatedCostPerServing": number, "totalEstimatedCost": number, "difficulty": "Easy" | "Medium", "overlappingDealItems": string[], "ingredients": [{"name": string, "amount": string, "onSale": boolean, "supermarket": string | null}], "steps": string[], "studentTip": string}.`;
-
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: sysPrompt }] }],
-          }),
-        }
-      );
-
-      if (resp.ok) {
-        const data = (await resp.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-        if (text) {
-          const parsed = extractJson(text) as Partial<Recipe>;
-          if (parsed.title && Array.isArray(parsed.ingredients) && Array.isArray(parsed.steps)) {
-            return {
-              mode: 'gemini',
-              recipe: {
-                id: `custom-${Date.now()}`,
-                title: parsed.title,
-                prepTimeMinutes: Number(parsed.prepTimeMinutes) || 20,
-                servings: Number(parsed.servings) || 2,
-                estimatedCostPerServing: Number(parsed.estimatedCostPerServing) || 1.5,
-                totalEstimatedCost: Number(parsed.totalEstimatedCost) || 3.0,
-                difficulty: parsed.difficulty === 'Medium' ? 'Medium' : 'Easy',
-                overlappingDealItems: Array.isArray(parsed.overlappingDealItems)
-                  ? parsed.overlappingDealItems
-                  : [],
-                ingredients: parsed.ingredients,
-                steps: parsed.steps,
-                studentTip:
-                  parsed.studentTip ||
-                  'Use discounted ingredients across multiple meals this week to save extra.',
-              },
-            };
-          }
-        }
-      }
-    } catch {
-      // Fall back cleanly to instant local recipe generator.
-    }
-  }
-
-  return {
-    mode: 'instant',
-    recipe: buildLocalRecipeFromDeals(cleanPrompt, deals),
   };
 }

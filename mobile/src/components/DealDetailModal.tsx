@@ -250,9 +250,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   stickerPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   stickerPillText: {
     fontSize: 12,
@@ -260,9 +260,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 999,
     backgroundColor: SnitchTheme.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   },
   priceCard: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 14,
+    borderRadius: 24,
     padding: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -316,9 +316,9 @@ const styles = StyleSheet.create({
   },
   saveStamp: {
     backgroundColor: SnitchTheme.yellow,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 2,
     borderColor: SnitchTheme.hardBorder,
   },
@@ -343,8 +343,8 @@ const styles = StyleSheet.create({
   specBox: {
     width: '48%',
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 20,
+    padding: 14,
   },
   specLabel: {
     fontSize: 10,
@@ -363,8 +363,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
     backgroundColor: SnitchTheme.surfaceAlt,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 20,
+    padding: 14,
     marginBottom: 20,
   },
   notesText: {
@@ -384,9 +384,9 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surfaceAlt,
     borderWidth: 2,
     borderColor: SnitchTheme.lime,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
   kcalBadgeText: {
     fontSize: 11,
@@ -395,8 +395,8 @@ const styles = StyleSheet.create({
   },
   macrosCard: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 24,
+    padding: 16,
     gap: 12,
   },
   macroRow: {
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   },
   flyerBtn: {
     backgroundColor: SnitchTheme.lime,
-    borderRadius: 14,
+    borderRadius: 999,
     height: 54,
     flexDirection: 'row',
     alignItems: 'center',

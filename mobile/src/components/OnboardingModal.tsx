@@ -524,9 +524,9 @@ const styles = StyleSheet.create({
   },
   brandBadge: {
     backgroundColor: SnitchTheme.yellow,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   brandBadgeText: {
     fontSize: 12,
@@ -535,9 +535,9 @@ const styles = StyleSheet.create({
     color: SnitchTheme.textDark,
   },
   closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 999,
     backgroundColor: SnitchTheme.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
@@ -558,8 +558,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   alertBox: {
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 20,
+    padding: 14,
     marginBottom: 12,
   },
   alertError: {
@@ -580,8 +580,8 @@ const styles = StyleSheet.create({
   },
   gpsBtn: {
     backgroundColor: SnitchTheme.lime,
-    borderRadius: 14,
-    height: 50,
+    borderRadius: 999,
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -609,8 +609,8 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderRadius: 20,
+    paddingHorizontal: 16,
     height: 48,
     fontSize: 15,
     fontWeight: '700',
@@ -621,7 +621,7 @@ const styles = StyleSheet.create({
   },
   searchBtn: {
     backgroundColor: SnitchTheme.yellow,
-    borderRadius: 12,
+    borderRadius: 999,
     width: 52,
     height: 48,
     alignItems: 'center',
@@ -634,8 +634,8 @@ const styles = StyleSheet.create({
   radiusPill: {
     flex: 1,
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 10,
-    paddingVertical: 9,
+    borderRadius: 999,
+    paddingVertical: 10,
     alignItems: 'center',
   },
   radiusPillActive: {
@@ -665,8 +665,8 @@ const styles = StyleSheet.create({
   currencyPill: {
     flex: 1,
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 10,
-    paddingVertical: 10,
+    borderRadius: 999,
+    paddingVertical: 11,
     alignItems: 'center',
   },
   currencyPillActive: {
@@ -682,8 +682,8 @@ const styles = StyleSheet.create({
   },
   storeRow: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 22,
+    padding: 13,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -699,9 +699,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   storeTag: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
   },
   addBtn: {
     backgroundColor: SnitchTheme.surfaceAlt,
-    borderRadius: 12,
+    borderRadius: 999,
     paddingHorizontal: 18,
     justifyContent: 'center',
     alignItems: 'center',
@@ -763,7 +763,7 @@ const styles = StyleSheet.create({
   },
   confirmBtn: {
     backgroundColor: SnitchTheme.lime,
-    borderRadius: 14,
+    borderRadius: 999,
     height: 54,
     flexDirection: 'row',
     alignItems: 'center',
