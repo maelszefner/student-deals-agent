@@ -1,0 +1,327 @@
+"""Proactive Student Deals & Budget Recipe Cloud Agent.
+
+Uses google-adk with gemini-4-hydrogen, google_search, and url_context tools
+to discover weekly supermarket offers for the configured city/postal code,
+generate 3 overlapping-ingredient budget student recipes, persist data/latest.json,
+and notify the mobile app via the Expo Push API.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+import requests
+
+# Map GEMINI_API_KEY -> GOOGLE_API_KEY so google-adk/google-genai works with either env var.
+if not os.environ.get("GOOGLE_API_KEY") and os.environ.get("GEMINI_API_KEY"):
+    os.environ["GOOGLE_API_KEY"] = os.environ["GEMINI_API_KEY"]
+
+from google.adk.agents import LlmAgent  # noqa: E402
+from google.adk.runners import InMemoryRunner  # noqa: E402
+from google.adk.tools import google_search  # noqa: E402
+
+try:  # noqa: E402
+    from google.adk.tools import url_context
+except ImportError:  # pragma: no cover - compatibility fallback
+    from google.adk.tools.url_context_tool import url_context  # type: ignore
+
+from google.genai import types  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = REPO_ROOT / "data"
+CONFIG_PATH = DATA_DIR / "config.json"
+OUTPUT_PATH = DATA_DIR / "latest.json"
+EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
+MODEL_NAME = "gemini-4-hydrogen"
+
+
+class Deal(BaseModel):
+    id: str
+    supermarket: str
+    item: str
+    originalPrice: float = Field(ge=0)
+    salePrice: float = Field(ge=0)
+    discountPercent: int = Field(ge=0, le=99)
+    unit: str
+    validUntil: str
+    category: str
+    sourceUrl: Optional[str] = None
+
+
+class RecipeIngredient(BaseModel):
+    name: str
+    amount: str
+    onSale: bool
+    supermarket: Optional[str] = None
+
+
+class Recipe(BaseModel):
+    id: str
+    title: str
+    prepTimeMinutes: int = Field(gt=0)
+    servings: int = Field(gt=0)
+    estimatedCostPerServing: float = Field(ge=0)
+    totalEstimatedCost: float = Field(ge=0)
+    difficulty: Literal["Easy", "Medium"]
+    overlappingDealItems: list[str]
+    ingredients: list[RecipeIngredient]
+    steps: list[str]
+    studentTip: str
+
+
+class LocationInfo(BaseModel):
+    city: str
+    postalCode: str
+
+
+class DealsPayload(BaseModel):
+    generatedAt: str
+    location: LocationInfo
+    currency: str
+    summary: str
+    deals: list[Deal] = Field(min_length=1)
+    recipes: list[Recipe] = Field(min_length=3, max_length=3)
+
+
+def load_config() -> dict:
+    if not CONFIG_PATH.exists():
+        raise FileNotFoundError(f"Missing config file at {CONFIG_PATH}")
+    with CONFIG_PATH.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def should_run_today(frequency: str) -> bool:
+    """Honor user frequency on cron runs; always run on manual or local invocations."""
+    force_run = os.environ.get("FORCE_RUN", "").strip().lower() == "true"
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip().lower()
+    if force_run or event_name != "schedule":
+        return True
+
+    weekday = datetime.now(timezone.utc).weekday()  # 0=Mon ... 6=Sun
+    freq = (frequency or "weekly").strip().lower()
+    if freq == "daily":
+        return True
+    if freq == "twice_weekly":
+        return weekday in (0, 3)  # Monday & Thursday
+    return weekday == 0  # Weekly on Monday
+
+
+def extract_json_object(raw_text: str) -> dict:
+    """Extract the top-level JSON object from model output (handles markdown fences)."""
+    cleaned = raw_text.strip()
+    fence_match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL)
+    if fence_match:
+        cleaned = fence_match.group(1)
+    else:
+        first_brace = cleaned.find("{")
+        last_brace = cleaned.rfind("}")
+        if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
+            cleaned = cleaned[first_brace : last_brace + 1]
+    return json.loads(cleaned)
+
+
+def build_agent() -> LlmAgent:
+    instruction = """
+You are a proactive student grocery savings & meal-planning agent.
+You have access to two built-in tools:
+1. google_search: Search for current weekly supermarket brochures, flyers, and discounts.
+2. url_context: Read and verify offer pages/brochures discovered from search.
+
+Your task:
+1. Use google_search to look up THIS WEEK'S active supermarket discounts and weekly offers
+   for the requested city, postal code, country, and list of supermarkets.
+2. Use url_context on the most relevant supermarket flyer/offer URLs you find to verify
+   exact items, sale prices, original prices, units, and valid dates.
+3. Select 6 to 12 student-friendly discounted food ingredients (proteins, carbs, vegetables,
+   canned/dry staples, dairy) across the chosen supermarkets.
+4. Design EXACTLY 3 low-cost, dorm/student-friendly recipes (under 35 minutes prep) that
+   HEAVILY REUSE OVERLAPPING discounted ingredients across the 3 recipes so a student
+   buys fewer packs and wastes nothing.
+5. Output ONLY a single valid JSON object (no surrounding commentary) matching this schema:
+{
+  "generatedAt": "<ISO-8601 UTC timestamp>",
+  "location": { "city": "<city>", "postalCode": "<postalCode>" },
+  "currency": "<currency code>",
+  "summary": "<1 concise sentence summarizing this week's savings>",
+  "deals": [
+    {
+      "id": "deal-1",
+      "supermarket": "<name>",
+      "item": "<product name>",
+      "originalPrice": 3.99,
+      "salePrice": 2.49,
+      "discountPercent": 38,
+      "unit": "<pack weight or volume>",
+      "validUntil": "YYYY-MM-DD",
+      "category": "<Produce|Meat & Poultry|Dairy|Pantry|Bakery|Frozen>",
+      "sourceUrl": "<verified URL or null>"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "recipe-1",
+      "title": "<recipe title>",
+      "prepTimeMinutes": 25,
+      "servings": 4,
+      "estimatedCostPerServing": 1.35,
+      "totalEstimatedCost": 5.40,
+      "difficulty": "Easy",
+      "overlappingDealItems": ["<exact deal item name>", "..."],
+      "ingredients": [
+        { "name": "<ingredient>", "amount": "<qty>", "onSale": true, "supermarket": "<name or null>" }
+      ],
+      "steps": ["<step 1>", "<step 2>", "..."],
+      "studentTip": "<practical leftover/budget tip>"
+    }
+  ]
+}
+Ensure all prices are realistic numbers in the user's currency, discountPercent is an integer,
+and recipes strictly contain 3 entries.
+""".strip()
+
+    return LlmAgent(
+        name="student_deals_agent",
+        model=MODEL_NAME,
+        description=(
+            "Searches local weekly supermarket flyers and creates 3 overlapping-ingredient "
+            "student budget recipes."
+        ),
+        instruction=instruction,
+        tools=[google_search, url_context],
+    )
+
+
+async def run_agent(config: dict) -> DealsPayload:
+    agent = build_agent()
+    app_name = "student_deals_app"
+    user_id = "github-actions"
+    session_id = f"run-{int(datetime.now(timezone.utc).timestamp())}"
+
+    runner = InMemoryRunner(agent=agent, app_name=app_name)
+    await runner.session_service.create_session(
+        app_name=app_name,
+        user_id=user_id,
+        session_id=session_id,
+    )
+
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    supermarkets_str = ", ".join(config.get("supermarkets", [])) or "Lidl, Aldi"
+    prompt = (
+        f"Today's date (UTC) is {today_str}.\n"
+        f"User location: {config.get('city', 'Madrid')}, postal code {config.get('postalCode', '28015')}, "
+        f"country {config.get('country', 'Spain')}.\n"
+        f"Preferred currency: {config.get('currency', 'EUR')}.\n"
+        f"Selected nearby supermarkets: {supermarkets_str}.\n\n"
+        "Find current weekly supermarket deals in this area using google_search and inspect "
+        "relevant offer URLs with url_context. Then generate 3 overlapping budget student "
+        "recipes and return ONLY the valid JSON object."
+    )
+
+    message = types.Content(role="user", parts=[types.Part(text=prompt)])
+    final_chunks: list[str] = []
+
+    async for event in runner.run_async(
+        user_id=user_id,
+        session_id=session_id,
+        new_message=message,
+    ):
+        if event.is_final_response() and event.content and event.content.parts:
+            for part in event.content.parts:
+                if getattr(part, "text", None):
+                    final_chunks.append(part.text)
+
+    raw_response = "\n".join(final_chunks).strip()
+    if not raw_response:
+        raise RuntimeError("Agent returned an empty response.")
+
+    parsed = extract_json_object(raw_response)
+    parsed["generatedAt"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    parsed["location"] = {
+        "city": str(config.get("city", parsed.get("location", {}).get("city", ""))),
+        "postalCode": str(config.get("postalCode", parsed.get("location", {}).get("postalCode", ""))),
+    }
+    parsed["currency"] = str(config.get("currency", parsed.get("currency", "EUR")))
+
+    return DealsPayload.model_validate(parsed)
+
+
+def send_expo_push_notification(token: str, payload: DealsPayload) -> None:
+    if not token or not token.startswith("ExponentPushToken["):
+        print("No valid Expo Push Token configured; skipping push notification.")
+        return
+
+    top_discount = max((d.discountPercent for d in payload.deals), default=0)
+    body = (
+        f"{len(payload.deals)} deals up to -{top_discount}% in {payload.location.city} "
+        f"+ {len(payload.recipes)} overlapping student recipes are ready!"
+    )
+    message = {
+        "to": token,
+        "sound": "default",
+        "title": "New Weekly Student Deals & Recipes",
+        "body": body,
+        "data": {
+            "generatedAt": payload.generatedAt,
+            "dealCount": len(payload.deals),
+            "recipeCount": len(payload.recipes),
+        },
+    }
+
+    resp = requests.post(
+        EXPO_PUSH_URL,
+        json=message,
+        headers={
+            "Accept": "application/json",
+            "Accept-Encoding": "gzip, deflate",
+            "Content-Type": "application/json",
+        },
+        timeout=15,
+    )
+    resp.raise_for_status()
+    print(f"Expo push response ({resp.status_code}): {resp.text}")
+
+
+def main() -> int:
+    config = load_config()
+    frequency = str(config.get("frequency", "weekly"))
+
+    if not should_run_today(frequency):
+        print(f"Skipping scheduled run today for frequency='{frequency}'.")
+        return 0
+
+    if not os.environ.get("GOOGLE_API_KEY"):
+        print("ERROR: GEMINI_API_KEY / GOOGLE_API_KEY environment variable is not set.", file=sys.stderr)
+        return 1
+
+    print(
+        f"Running proactive agent ({MODEL_NAME}) for {config.get('city')} "
+        f"({config.get('postalCode')}) across {config.get('supermarkets')}..."
+    )
+    payload = asyncio.run(run_agent(config))
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with OUTPUT_PATH.open("w", encoding="utf-8") as fh:
+        json.dump(payload.model_dump(), fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
+    print(f"Wrote {len(payload.deals)} deals and {len(payload.recipes)} recipes to {OUTPUT_PATH}.")
+
+    push_token = os.environ.get("EXPO_PUSH_TOKEN") or str(config.get("expoPushToken", "")).strip()
+    try:
+        send_expo_push_notification(push_token, payload)
+    except Exception as exc:  # pragma: no cover - don't fail data commit on push error
+        print(f"WARNING: Failed to send Expo push notification: {exc}", file=sys.stderr)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

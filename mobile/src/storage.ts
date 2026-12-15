@@ -1,0 +1,298 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import * as Updates from 'expo-updates';
+import { Platform } from 'react-native';
+
+import {
+  DEFAULT_CONFIG,
+  DEFAULT_DEALS_PAYLOAD,
+  GITHUB_BRANCH,
+  GITHUB_CONTENTS_CONFIG_URL,
+  GITHUB_WORKFLOW_DISPATCH_URL,
+  RAW_CONFIG_URL,
+  RAW_LATEST_URL,
+} from '@/config';
+import type { DealsPayload, SaveConfigResult, UserConfig } from '@/types';
+
+const CONFIG_STORAGE_KEY = 'student_deals_config_v1';
+const DEALS_STORAGE_KEY = 'student_deals_latest_v1';
+const GITHUB_TOKEN_STORAGE_KEY = 'student_deals_github_pat_v1';
+
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/**
+ * Pure-JS UTF-8 safe base64 encoder (avoids btoa failures on accented city names).
+ */
+export function encodeUtf8ToBase64(input: string): string {
+  const utf8Bytes: number[] = [];
+  for (let i = 0; i < input.length; i += 1) {
+    let codePoint = input.charCodeAt(i);
+    if (codePoint < 0x80) {
+      utf8Bytes.push(codePoint);
+    } else if (codePoint < 0x800) {
+      utf8Bytes.push(0xc0 | (codePoint >> 6), 0x80 | (codePoint & 0x3f));
+    } else if (codePoint >= 0xd800 && codePoint <= 0xdbff && i + 1 < input.length) {
+      const next = input.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        codePoint = 0x10000 + ((codePoint - 0xd800) << 10) + (next - 0xdc00);
+        i += 1;
+        utf8Bytes.push(
+          0xf0 | (codePoint >> 18),
+          0x80 | ((codePoint >> 12) & 0x3f),
+          0x80 | ((codePoint >> 6) & 0x3f),
+          0x80 | (codePoint & 0x3f)
+        );
+      }
+    } else {
+      utf8Bytes.push(
+        0xe0 | (codePoint >> 12),
+        0x80 | ((codePoint >> 6) & 0x3f),
+        0x80 | (codePoint & 0x3f)
+      );
+    }
+  }
+
+  let output = '';
+  for (let i = 0; i < utf8Bytes.length; i += 3) {
+    const b1 = utf8Bytes[i];
+    const hasB2 = i + 1 < utf8Bytes.length;
+    const hasB3 = i + 2 < utf8Bytes.length;
+    const b2 = hasB2 ? utf8Bytes[i + 1] : 0;
+    const b3 = hasB3 ? utf8Bytes[i + 2] : 0;
+    const triplet = (b1 << 16) | (b2 << 8) | b3;
+
+    output += BASE64_CHARS[(triplet >> 18) & 0x3f];
+    output += BASE64_CHARS[(triplet >> 12) & 0x3f];
+    output += hasB2 ? BASE64_CHARS[(triplet >> 6) & 0x3f] : '=';
+    output += hasB3 ? BASE64_CHARS[triplet & 0x3f] : '=';
+  }
+  return output;
+}
+
+export async function fetchLatestDeals(): Promise<{ payload: DealsPayload; source: 'remote' | 'cache' | 'bundled' }> {
+  try {
+    const res = await fetch(`${RAW_LATEST_URL}?t=${Date.now()}`);
+    if (res.ok) {
+      const data = (await res.json()) as DealsPayload;
+      if (Array.isArray(data.deals) && Array.isArray(data.recipes)) {
+        await AsyncStorage.setItem(DEALS_STORAGE_KEY, JSON.stringify(data));
+        return { payload: data, source: 'remote' };
+      }
+    }
+  } catch {
+    // Fall back to local cache or bundled sample data.
+  }
+
+  try {
+    const cached = await AsyncStorage.getItem(DEALS_STORAGE_KEY);
+    if (cached) {
+      return { payload: JSON.parse(cached) as DealsPayload, source: 'cache' };
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+
+  return { payload: DEFAULT_DEALS_PAYLOAD, source: 'bundled' };
+}
+
+export async function fetchConfig(): Promise<UserConfig> {
+  let localConfig: Partial<UserConfig> | null = null;
+  try {
+    const raw = await AsyncStorage.getItem(CONFIG_STORAGE_KEY);
+    if (raw) {
+      localConfig = JSON.parse(raw) as Partial<UserConfig>;
+    }
+  } catch {
+    // Ignore local read error.
+  }
+
+  try {
+    const res = await fetch(`${RAW_CONFIG_URL}?t=${Date.now()}`);
+    if (res.ok) {
+      const remoteConfig = (await res.json()) as UserConfig;
+      const merged: UserConfig = {
+        ...DEFAULT_CONFIG,
+        ...remoteConfig,
+        ...(localConfig ?? {}),
+        // Preserve remote expoPushToken only if local doesn't have one yet
+        expoPushToken: localConfig?.expoPushToken || remoteConfig.expoPushToken || '',
+      };
+      await AsyncStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(merged));
+      return merged;
+    }
+  } catch {
+    // Fall back to local cache or default.
+  }
+
+  return {
+    ...DEFAULT_CONFIG,
+    ...(localConfig ?? {}),
+  };
+}
+
+export async function getSavedGitHubToken(): Promise<string> {
+  try {
+    return (await AsyncStorage.getItem(GITHUB_TOKEN_STORAGE_KEY)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export async function saveGitHubToken(token: string): Promise<void> {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    await AsyncStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
+    return;
+  }
+  await AsyncStorage.setItem(GITHUB_TOKEN_STORAGE_KEY, trimmed);
+}
+
+export async function saveConfig(config: UserConfig, githubToken?: string): Promise<SaveConfigResult> {
+  const nextConfig: UserConfig = {
+    ...config,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await AsyncStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(nextConfig));
+
+  const token = (githubToken ?? '').trim();
+  if (!token) {
+    return {
+      savedLocally: true,
+      syncedToGitHub: false,
+      message: 'Saved locally on device. Add a GitHub token below to sync directly to data/config.json.',
+    };
+  }
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+
+  let existingSha: string | undefined;
+  const getResp = await fetch(`${GITHUB_CONTENTS_CONFIG_URL}?ref=${GITHUB_BRANCH}`, { headers });
+  if (getResp.ok) {
+    const existing = (await getResp.json()) as { sha?: string };
+    existingSha = existing.sha;
+  } else if (getResp.status !== 404) {
+    const errText = await getResp.text();
+    throw new Error(`GitHub read failed (${getResp.status}): ${errText}`);
+  }
+
+  const serialized = `${JSON.stringify(nextConfig, null, 2)}\n`;
+  const putBody: Record<string, string> = {
+    message: 'chore(config): update student deals settings from mobile app',
+    content: encodeUtf8ToBase64(serialized),
+    branch: GITHUB_BRANCH,
+  };
+  if (existingSha) {
+    putBody.sha = existingSha;
+  }
+
+  const putResp = await fetch(GITHUB_CONTENTS_CONFIG_URL, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(putBody),
+  });
+
+  if (!putResp.ok) {
+    const errText = await putResp.text();
+    throw new Error(`GitHub sync failed (${putResp.status}): ${errText}`);
+  }
+
+  return {
+    savedLocally: true,
+    syncedToGitHub: true,
+    message: 'Saved locally and synced to data/config.json on GitHub!',
+  };
+}
+
+export async function triggerWorkflowRun(githubToken: string): Promise<void> {
+  const token = githubToken.trim();
+  if (!token) {
+    throw new Error('A GitHub token with Actions write permission is required to trigger the cloud agent.');
+  }
+
+  const resp = await fetch(GITHUB_WORKFLOW_DISPATCH_URL, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    body: JSON.stringify({ ref: GITHUB_BRANCH }),
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Workflow dispatch failed (${resp.status}): ${errText}`);
+  }
+}
+
+export async function registerForPushNotificationsAsync(): Promise<{
+  token: string | null;
+  message: string;
+}> {
+  if (Platform.OS === 'web') {
+    return { token: null, message: 'Expo push tokens are only supported on iOS and Android devices.' };
+  }
+
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('deals-alerts', {
+      name: 'Weekly Deal Alerts',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#059669',
+    });
+  }
+
+  if (!Device.isDevice) {
+    return {
+      token: null,
+      message: 'Physical Android/iOS device required for push notifications (emulator cannot receive FCM/APNs).',
+    };
+  }
+
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+
+  if (finalStatus !== 'granted') {
+    return { token: null, message: 'Notification permission was denied.' };
+  }
+
+  const projectId =
+    Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
+  if (!projectId) {
+    return { token: null, message: 'Missing EAS projectId in app configuration.' };
+  }
+
+  const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
+  return {
+    token: tokenData.data,
+    message: 'Push notifications enabled! Save & Sync to send alerts here.',
+  };
+}
+
+export async function checkOtaUpdateAsync(): Promise<string> {
+  if (__DEV__) {
+    return 'OTA updates are disabled in local development mode; available in EAS preview/production builds.';
+  }
+
+  const result = await Updates.checkForUpdateAsync();
+  if (!result.isAvailable) {
+    return 'You are already running the latest over-the-air update.';
+  }
+
+  await Updates.fetchUpdateAsync();
+  await Updates.reloadAsync();
+  return 'Update downloaded and restarting app...';
+}

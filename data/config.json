@@ -1,0 +1,15 @@
+{
+  "city": "Madrid",
+  "postalCode": "28015",
+  "country": "Spain",
+  "currency": "EUR",
+  "supermarkets": [
+    "Lidl",
+    "Aldi",
+    "Mercadona",
+    "Carrefour"
+  ],
+  "frequency": "weekly",
+  "expoPushToken": "",
+  "updatedAt": "2026-12-15T00:00:00Z"
+}
