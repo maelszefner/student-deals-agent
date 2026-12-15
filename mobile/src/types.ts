@@ -5,10 +5,28 @@ export interface UserConfig {
   postalCode: string;
   country: string;
   currency: 'EUR' | 'USD' | 'GBP';
+  radiusKm: number;
+  latitude?: number | null;
+  longitude?: number | null;
   supermarkets: string[];
   frequency: ScheduleFrequency;
   expoPushToken: string;
   updatedAt: string;
+}
+
+export interface DealSpecs {
+  brand: string;
+  pricePerUnit: string;
+  storage: string;
+  notes: string;
+}
+
+export interface DealMacros {
+  caloriesPer100g: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
 }
 
 export interface Deal {
@@ -22,6 +40,8 @@ export interface Deal {
   validUntil: string;
   category: string;
   sourceUrl?: string | null;
+  specs?: DealSpecs;
+  macros?: DealMacros;
 }
 
 export interface RecipeIngredient {
@@ -61,4 +81,14 @@ export interface SaveConfigResult {
   savedLocally: boolean;
   syncedToGitHub: boolean;
   message: string;
+}
+
+export interface NearbySupermarket {
+  id: string;
+  name: string;
+  distanceKm: number;
+  branchCount: number;
+  address?: string;
+  lat: number;
+  lon: number;
 }

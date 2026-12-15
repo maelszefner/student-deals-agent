@@ -4,7 +4,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,38 +13,33 @@ import {
   View,
 } from 'react-native';
 
-import { DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
-import { fetchLatestDeals } from '@/storage';
-import type { Deal, DealsPayload } from '@/types';
-
-const SUPERMARKET_COLORS: Record<string, { bg: string; text: string }> = {
-  Lidl: { bg: '#FEF3C7', text: '#B45309' },
-  Aldi: { bg: '#DBEAFE', text: '#1D4ED8' },
-  Mercadona: { bg: '#DCFCE7', text: '#15803D' },
-  Carrefour: { bg: '#E0E7FF', text: '#4338CA' },
-  Dia: { bg: '#FFE4E6', text: '#BE123C' },
-};
-
-function getBadgeStyle(supermarket: string) {
-  return SUPERMARKET_COLORS[supermarket] ?? { bg: '#F1F5F9', text: '#334155' };
-}
+import { DealDetailModal } from '@/components/DealDetailModal';
+import { OnboardingModal } from '@/components/OnboardingModal';
+import { DEFAULT_CONFIG, DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
+import { fetchConfig, fetchLatestDeals } from '@/storage';
+import { getStoreStickerStyle, SnitchTheme, STICKER_CARD } from '@/theme';
+import type { Deal, DealsPayload, UserConfig } from '@/types';
 
 export default function DealsScreen() {
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
+  const [userConfig, setUserConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [sourceLabel, setSourceLabel] = useState<'remote' | 'cache' | 'bundled'>('bundled');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedStore, setSelectedStore] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
+  const [showRadarModal, setShowRadarModal] = useState(false);
 
-  const loadDeals = useCallback(async (isRefresh = false) => {
+  const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
       setRefreshing(true);
     }
     try {
-      const result = await fetchLatestDeals();
-      setPayload(result.payload);
-      setSourceLabel(result.source);
+      const [dealsRes, cfg] = await Promise.all([fetchLatestDeals(), fetchConfig()]);
+      setPayload(dealsRes.payload);
+      setSourceLabel(dealsRes.source);
+      setUserConfig(cfg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -54,8 +48,8 @@ export default function DealsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadDeals(false);
-    }, [loadDeals])
+      loadData(false);
+    }, [loadData])
   );
 
   const supermarkets = useMemo(() => {
@@ -85,19 +79,40 @@ export default function DealsScreen() {
   const formattedDate = useMemo(() => {
     const parsed = new Date(payload.generatedAt);
     if (Number.isNaN(parsed.getTime())) return payload.generatedAt;
-    return parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }, [payload.generatedAt]);
 
   const renderDeal = ({ item }: { item: Deal }) => {
-    const badge = getBadgeStyle(item.supermarket);
+    const storeSticker = getStoreStickerStyle(item.supermarket);
+    const isHot = item.discountPercent >= 40;
+
     return (
-      <View style={styles.card}>
+      <Pressable
+        onPress={() => setSelectedDeal(item)}
+        style={({ pressed }) => [
+          styles.dealCard,
+          STICKER_CARD,
+          pressed && styles.dealCardPressed,
+        ]}>
         <View style={styles.cardTopRow}>
-          <View style={[styles.storeBadge, { backgroundColor: badge.bg }]}>
-            <Text style={[styles.storeBadgeText, { color: badge.text }]}>{item.supermarket}</Text>
+          <View style={[styles.storeSticker, { backgroundColor: storeSticker.bg }]}>
+            <Text style={[styles.storeStickerText, { color: storeSticker.text }]}>
+              {item.supermarket.toUpperCase()}
+            </Text>
           </View>
-          <View style={styles.discountPill}>
-            <Text style={styles.discountText}>-{item.discountPercent}%</Text>
+
+          <View
+            style={[
+              styles.discountStamp,
+              { backgroundColor: isHot ? SnitchTheme.pink : SnitchTheme.lime },
+            ]}>
+            <Text
+              style={[
+                styles.discountStampText,
+                { color: isHot ? '#FFFFFF' : SnitchTheme.textDark },
+              ]}>
+              -{item.discountPercent}% OFF
+            </Text>
           </View>
         </View>
 
@@ -109,23 +124,30 @@ export default function DealsScreen() {
         <View style={styles.priceRow}>
           <View style={styles.priceGroup}>
             <Text style={styles.salePrice}>{formatMoney(item.salePrice, payload.currency)}</Text>
-            <Text style={styles.originalPrice}>{formatMoney(item.originalPrice, payload.currency)}</Text>
+            <Text style={styles.originalPrice}>
+              {formatMoney(item.originalPrice, payload.currency)}
+            </Text>
           </View>
 
-          <View style={styles.rightMeta}>
-            <Text style={styles.validUntil}>Until {item.validUntil}</Text>
-            {item.sourceUrl ? (
-              <Pressable
-                onPress={() => Linking.openURL(item.sourceUrl!)}
-                style={styles.sourceLinkBtn}
-                hitSlop={8}>
-                <Text style={styles.sourceLinkText}>Flyer</Text>
-                <Ionicons name="open-outline" size={13} color="#059669" />
-              </Pressable>
+          <View style={styles.macroPreviewRow}>
+            {item.macros ? (
+              <View style={styles.macroChip}>
+                <Text style={styles.macroChipText}>
+                  {item.macros.proteinG}g P · {item.macros.caloriesPer100g} kcal
+                </Text>
+              </View>
             ) : null}
           </View>
         </View>
-      </View>
+
+        <View style={styles.cardFooter}>
+          <Text style={styles.validUntil}>Ends {item.validUntil}</Text>
+          <View style={styles.inspectRow}>
+            <Text style={styles.inspectText}>SPECS, MACROS & FLYER</Text>
+            <Ionicons name="arrow-forward" size={14} color={SnitchTheme.lime} />
+          </View>
+        </View>
+      </Pressable>
     );
   };
 
@@ -137,52 +159,69 @@ export default function DealsScreen() {
         renderItem={renderDeal}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => loadDeals(true)} tintColor="#059669" />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadData(true)}
+            tintColor={SnitchTheme.lime}
+          />
         }
         ListHeaderComponent={
           <View style={styles.headerWrapper}>
-            <View style={styles.heroCard}>
+            <View style={[styles.heroCard, STICKER_CARD]}>
               <View style={styles.heroTopRow}>
-                <View style={styles.locationRow}>
-                  <Ionicons name="location" size={16} color="#059669" />
-                  <Text style={styles.locationText}>
-                    {payload.location.city} ({payload.location.postalCode})
+                <Pressable
+                  onPress={() => setShowRadarModal(true)}
+                  style={[styles.locationSticker, STICKER_CARD]}>
+                  <Ionicons name="radio" size={14} color={SnitchTheme.textDark} />
+                  <Text style={styles.locationStickerText}>
+                    {userConfig.city.toUpperCase()} · {userConfig.radiusKm || 5} KM
                   </Text>
-                </View>
+                  <Ionicons name="chevron-down" size={14} color={SnitchTheme.textDark} />
+                </Pressable>
+
                 <View style={styles.sourceBadge}>
                   <Text style={styles.sourceBadgeText}>
-                    {sourceLabel === 'remote' ? 'Live Repo' : sourceLabel === 'cache' ? 'Cached' : 'Sample'}
+                    {sourceLabel === 'remote'
+                      ? 'LIVE REPO'
+                      : sourceLabel === 'cache'
+                        ? 'CACHED'
+                        : 'STARTER'}
                   </Text>
                 </View>
               </View>
 
+              <Text style={styles.heroTitle}>THIS WEEK'S DROP</Text>
               <Text style={styles.heroSummary}>{payload.summary}</Text>
 
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>
                   <Text style={styles.statValue}>{payload.deals.length}</Text>
-                  <Text style={styles.statLabel}>Active Deals</Text>
+                  <Text style={styles.statLabel}>DEALS</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>
-                  <Text style={styles.statValue}>-{averageDiscount}%</Text>
-                  <Text style={styles.statLabel}>Avg. Savings</Text>
+                  <Text style={[styles.statValue, { color: SnitchTheme.pink }]}>
+                    -{averageDiscount}%
+                  </Text>
+                  <Text style={styles.statLabel}>AVG CUT</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>
-                  <Text style={styles.statValueSmall}>{formattedDate}</Text>
-                  <Text style={styles.statLabel}>Updated</Text>
+                  <Text style={[styles.statValue, { color: SnitchTheme.cyan }]}>
+                    {formattedDate}
+                  </Text>
+                  <Text style={styles.statLabel}>UPDATED</Text>
                 </View>
               </View>
             </View>
 
-            <View style={styles.searchContainer}>
-              <Ionicons name="search-outline" size={18} color="#64748B" />
+            <View style={[styles.searchContainer, STICKER_CARD]}>
+              <Ionicons name="search" size={18} color={SnitchTheme.lime} />
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 placeholder="Search deals, stores, categories..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={SnitchTheme.dim}
                 style={styles.searchInput}
                 clearButtonMode="while-editing"
               />
@@ -198,9 +237,17 @@ export default function DealsScreen() {
                   <Pressable
                     key={store}
                     onPress={() => setSelectedStore(store)}
-                    style={[styles.filterPill, active && styles.filterPillActive]}>
-                    <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
-                      {store}
+                    style={[
+                      styles.filterPill,
+                      STICKER_CARD,
+                      active && styles.filterPillActive,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        active && styles.filterPillTextActive,
+                      ]}>
+                      {store.toUpperCase()}
                     </Text>
                   </Pressable>
                 );
@@ -209,7 +256,7 @@ export default function DealsScreen() {
 
             {loading ? (
               <View style={styles.loadingBanner}>
-                <ActivityIndicator size="small" color="#059669" />
+                <ActivityIndicator size="small" color={SnitchTheme.lime} />
                 <Text style={styles.loadingText}>Syncing latest supermarket deals...</Text>
               </View>
             ) : null}
@@ -217,11 +264,27 @@ export default function DealsScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Ionicons name="basket-outline" size={36} color="#94A3B8" />
-            <Text style={styles.emptyTitle}>No matching deals</Text>
-            <Text style={styles.emptySub}>Try clearing your search or selecting All stores.</Text>
+            <Ionicons name="basket-outline" size={38} color={SnitchTheme.dim} />
+            <Text style={styles.emptyTitle}>NOTHING SNITCHED HERE</Text>
+            <Text style={styles.emptySub}>Clear your search or switch to ALL stores.</Text>
           </View>
         }
+      />
+
+      <DealDetailModal
+        deal={selectedDeal}
+        currency={payload.currency}
+        onClose={() => setSelectedDeal(null)}
+      />
+
+      <OnboardingModal
+        visible={showRadarModal}
+        initialConfig={userConfig}
+        onComplete={(saved) => {
+          setUserConfig(saved);
+          setShowRadarModal(false);
+        }}
+        onDismiss={() => setShowRadarModal(false)}
       />
     </View>
   );
@@ -230,61 +293,75 @@ export default function DealsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: SnitchTheme.bg,
   },
   listContent: {
     padding: 16,
-    paddingBottom: 28,
+    paddingBottom: 24,
   },
   headerWrapper: {
-    marginBottom: 12,
+    marginBottom: 14,
   },
   heroCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: SnitchTheme.surface,
     borderRadius: 16,
     padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     marginBottom: 12,
   },
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 12,
   },
-  locationRow: {
+  locationSticker: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    backgroundColor: SnitchTheme.yellow,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
-  locationText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
+  locationStickerText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.textDark,
+    letterSpacing: 0.4,
   },
   sourceBadge: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: SnitchTheme.surfaceAlt,
+    borderWidth: 2,
+    borderColor: SnitchTheme.lime,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: 8,
   },
   sourceBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#059669',
+    fontSize: 10,
+    fontWeight: '900',
+    color: SnitchTheme.lime,
+    letterSpacing: 0.6,
+  },
+  heroTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: SnitchTheme.text,
+    marginBottom: 4,
   },
   heroSummary: {
     fontSize: 13,
     lineHeight: 19,
-    color: '#475569',
+    color: SnitchTheme.muted,
     marginBottom: 14,
   },
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: SnitchTheme.bg,
     borderRadius: 12,
+    borderWidth: 2,
+    borderColor: SnitchTheme.border,
     paddingVertical: 10,
     paddingHorizontal: 8,
   },
@@ -293,41 +370,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statDivider: {
-    width: 1,
+    width: 2,
     height: 28,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: SnitchTheme.border,
   },
   statValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#059669',
-  },
-  statValueSmall: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: 16,
+    fontWeight: '900',
+    color: SnitchTheme.lime,
   },
   statLabel: {
-    fontSize: 11,
-    color: '#64748B',
+    fontSize: 10,
+    fontWeight: '800',
+    color: SnitchTheme.dim,
     marginTop: 2,
+    letterSpacing: 0.6,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: SnitchTheme.surface,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     paddingHorizontal: 12,
-    height: 44,
+    height: 46,
     gap: 8,
     marginBottom: 12,
   },
   searchInput: {
     flex: 1,
     fontSize: 14,
-    color: '#0F172A',
+    fontWeight: '700',
+    color: SnitchTheme.text,
   },
   filterRow: {
     gap: 8,
@@ -336,22 +409,20 @@ const styles = StyleSheet.create({
   filterPill: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    backgroundColor: SnitchTheme.surface,
   },
   filterPillActive: {
-    backgroundColor: '#059669',
-    borderColor: '#059669',
+    backgroundColor: SnitchTheme.lime,
   },
   filterPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
+    fontSize: 12,
+    fontWeight: '900',
+    color: SnitchTheme.muted,
+    letterSpacing: 0.5,
   },
   filterPillTextActive: {
-    color: '#FFFFFF',
+    color: SnitchTheme.textDark,
   },
   loadingBanner: {
     flexDirection: 'row',
@@ -361,60 +432,66 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 13,
-    color: '#64748B',
+    fontWeight: '700',
+    color: SnitchTheme.muted,
   },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+  dealCard: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 16,
     padding: 15,
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  },
+  dealCardPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.99 }],
   },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  storeBadge: {
+  storeSticker: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
+    borderWidth: 2,
+    borderColor: SnitchTheme.hardBorder,
   },
-  storeBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
+  storeStickerText: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.5,
   },
-  discountPill: {
-    backgroundColor: '#ECFDF5',
+  discountStamp: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: SnitchTheme.hardBorder,
   },
-  discountText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#059669',
+  discountStampText: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.4,
   },
   itemTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: 17,
+    fontWeight: '900',
+    color: SnitchTheme.text,
     marginBottom: 4,
   },
   itemMeta: {
-    fontSize: 13,
-    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
     marginBottom: 12,
   },
   priceRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    paddingTop: 10,
+    marginBottom: 10,
   },
   priceGroup: {
     flexDirection: 'row',
@@ -422,32 +499,56 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   salePrice: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#059669',
+    fontSize: 22,
+    fontWeight: '900',
+    color: SnitchTheme.lime,
   },
   originalPrice: {
     fontSize: 14,
-    color: '#94A3B8',
+    fontWeight: '700',
+    color: SnitchTheme.dim,
     textDecorationLine: 'line-through',
   },
-  rightMeta: {
-    alignItems: 'flex-end',
-    gap: 4,
+  macroPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  macroChip: {
+    backgroundColor: SnitchTheme.surfaceAlt,
+    borderWidth: 1,
+    borderColor: SnitchTheme.border,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  macroChipText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: SnitchTheme.cyan,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 2,
+    borderTopColor: SnitchTheme.border,
+    paddingTop: 10,
   },
   validUntil: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 11,
+    fontWeight: '700',
+    color: SnitchTheme.dim,
   },
-  sourceLinkBtn: {
+  inspectRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  sourceLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#059669',
+  inspectText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.lime,
+    letterSpacing: 0.4,
   },
   emptyBox: {
     alignItems: 'center',
@@ -455,12 +556,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#334155',
+    fontSize: 15,
+    fontWeight: '900',
+    color: SnitchTheme.text,
   },
   emptySub: {
     fontSize: 13,
-    color: '#64748B',
+    color: SnitchTheme.muted,
   },
 });

@@ -23,6 +23,14 @@ export const PRESET_SUPERMARKETS = [
   "Trader Joe's",
 ];
 
+export const RADIUS_OPTIONS: Array<{ km: number; label: string; hint: string }> = [
+  { km: 1, label: '1 km', hint: 'Walk' },
+  { km: 2, label: '2 km', hint: 'Quick walk' },
+  { km: 5, label: '5 km', hint: 'Bike / Bus' },
+  { km: 10, label: '10 km', hint: 'Transit' },
+  { km: 15, label: '15 km', hint: 'City-wide' },
+];
+
 export const CURRENCY_OPTIONS: Array<{ code: UserConfig['currency']; symbol: string; label: string }> = [
   { code: 'EUR', symbol: '€', label: 'EUR (€)' },
   { code: 'USD', symbol: '$', label: 'USD ($)' },
@@ -39,6 +47,9 @@ export const DEFAULT_CONFIG: UserConfig = {
   postalCode: '28015',
   country: 'Spain',
   currency: 'EUR',
+  radiusKm: 5,
+  latitude: 40.4289,
+  longitude: -3.7089,
   supermarkets: ['Lidl', 'Aldi', 'Mercadona', 'Carrefour'],
   frequency: 'weekly',
   expoPushToken: '',
@@ -66,6 +77,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-22',
       category: 'Meat & Poultry',
       sourceUrl: 'https://www.lidl.es',
+      specs: {
+        brand: 'Lidl Fresh Butcher',
+        pricePerUnit: '€2.99 / kg',
+        storage: 'Chilled (0-4°C)',
+        notes: 'Family value tray, skin-on bone-in thighs ideal for batch cooking.',
+      },
+      macros: {
+        caloriesPer100g: 179,
+        proteinG: 18.6,
+        carbsG: 0.0,
+        fatG: 11.4,
+        fiberG: 0.0,
+      },
     },
     {
       id: 'deal-2',
@@ -78,6 +102,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-21',
       category: 'Pantry',
       sourceUrl: 'https://www.aldi.es',
+      specs: {
+        brand: 'Cucina Nobile',
+        pricePerUnit: '€1.58 / kg',
+        storage: 'Dry Pantry',
+        notes: '100% durum wheat semolina, cooks al dente in 8-10 minutes.',
+      },
+      macros: {
+        caloriesPer100g: 355,
+        proteinG: 12.0,
+        carbsG: 71.0,
+        fatG: 1.5,
+        fiberG: 3.2,
+      },
     },
     {
       id: 'deal-3',
@@ -90,6 +127,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-23',
       category: 'Pantry',
       sourceUrl: 'https://www.mercadona.es',
+      specs: {
+        brand: 'Hacendado',
+        pricePerUnit: '€0.94 / kg',
+        storage: 'Pantry (refrigerate 4 days once opened)',
+        notes: 'Natural crushed tomatoes with no added sugar.',
+      },
+      macros: {
+        caloriesPer100g: 26,
+        proteinG: 1.3,
+        carbsG: 4.2,
+        fatG: 0.2,
+        fiberG: 1.4,
+      },
     },
     {
       id: 'deal-4',
@@ -102,6 +152,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-22',
       category: 'Produce',
       sourceUrl: 'https://www.lidl.es',
+      specs: {
+        brand: 'Lidl Bio',
+        pricePerUnit: '€4.95 / kg',
+        storage: 'Chilled (2-5°C)',
+        notes: 'Pre-washed tender baby spinach ready for pans or bowls.',
+      },
+      macros: {
+        caloriesPer100g: 23,
+        proteinG: 2.9,
+        carbsG: 3.6,
+        fatG: 0.4,
+        fiberG: 2.2,
+      },
     },
     {
       id: 'deal-5',
@@ -114,6 +177,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-22',
       category: 'Pantry',
       sourceUrl: 'https://www.carrefour.es',
+      specs: {
+        brand: 'Carrefour Classic',
+        pricePerUnit: '€1.73 / kg drained (400 g)',
+        storage: 'Dry Pantry',
+        notes: 'Pre-cooked in water & salt; drain and use straight in curries or bowls.',
+      },
+      macros: {
+        caloriesPer100g: 120,
+        proteinG: 6.5,
+        carbsG: 17.5,
+        fatG: 2.0,
+        fiberG: 5.4,
+      },
     },
     {
       id: 'deal-6',
@@ -126,6 +202,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-21',
       category: 'Dairy',
       sourceUrl: 'https://www.aldi.es',
+      specs: {
+        brand: 'Milfina',
+        pricePerUnit: '€7.95 / kg',
+        storage: 'Chilled (2-6°C)',
+        notes: 'Resealable pouch, aged 9 months for strong melt flavor.',
+      },
+      macros: {
+        caloriesPer100g: 402,
+        proteinG: 25.0,
+        carbsG: 1.3,
+        fatG: 33.0,
+        fiberG: 0.0,
+      },
     },
     {
       id: 'deal-7',
@@ -138,6 +227,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-23',
       category: 'Produce',
       sourceUrl: 'https://www.mercadona.es',
+      specs: {
+        brand: 'Mercadona Huerta',
+        pricePerUnit: '€0.58 / kg',
+        storage: 'Cool, dark dry place',
+        notes: 'Spanish sweet-yellow cooking onions, long pantry shelf life.',
+      },
+      macros: {
+        caloriesPer100g: 40,
+        proteinG: 1.1,
+        carbsG: 9.3,
+        fatG: 0.1,
+        fiberG: 1.7,
+      },
     },
     {
       id: 'deal-8',
@@ -150,6 +252,19 @@ export const DEFAULT_DEALS_PAYLOAD: DealsPayload = {
       validUntil: '2026-12-22',
       category: 'Pantry',
       sourceUrl: 'https://www.carrefour.es',
+      specs: {
+        brand: 'Carrefour Original',
+        pricePerUnit: '€1.49 / kg',
+        storage: 'Dry Pantry',
+        notes: 'Aromatic long-grain white basmati rice, 12-minute boil.',
+      },
+      macros: {
+        caloriesPer100g: 350,
+        proteinG: 7.5,
+        carbsG: 77.0,
+        fatG: 0.8,
+        fiberG: 1.3,
+      },
     },
   ],
   recipes: [

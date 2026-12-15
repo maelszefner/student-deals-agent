@@ -43,6 +43,21 @@ EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 MODEL_NAME = "gemini-4-hydrogen"
 
 
+class DealSpecs(BaseModel):
+    brand: str = ""
+    pricePerUnit: str = ""
+    storage: str = ""
+    notes: str = ""
+
+
+class DealMacros(BaseModel):
+    caloriesPer100g: float = Field(ge=0)
+    proteinG: float = Field(ge=0)
+    carbsG: float = Field(ge=0)
+    fatG: float = Field(ge=0)
+    fiberG: float = Field(ge=0)
+
+
 class Deal(BaseModel):
     id: str
     supermarket: str
@@ -54,6 +69,8 @@ class Deal(BaseModel):
     validUntil: str
     category: str
     sourceUrl: Optional[str] = None
+    specs: Optional[DealSpecs] = None
+    macros: Optional[DealMacros] = None
 
 
 class RecipeIngredient(BaseModel):
@@ -162,7 +179,20 @@ Your task:
       "unit": "<pack weight or volume>",
       "validUntil": "YYYY-MM-DD",
       "category": "<Produce|Meat & Poultry|Dairy|Pantry|Bakery|Frozen>",
-      "sourceUrl": "<verified URL or null>"
+      "sourceUrl": "<verified URL or null>",
+      "specs": {
+        "brand": "<brand or store label>",
+        "pricePerUnit": "<e.g. €2.99 / kg>",
+        "storage": "<Chilled | Dry Pantry | Frozen>",
+        "notes": "<1 short practical note>"
+      },
+      "macros": {
+        "caloriesPer100g": 179,
+        "proteinG": 18.6,
+        "carbsG": 0.0,
+        "fatG": 11.4,
+        "fiberG": 0.0
+      }
     }
   ],
   "recipes": [
@@ -214,15 +244,16 @@ async def run_agent(config: dict) -> DealsPayload:
 
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     supermarkets_str = ", ".join(config.get("supermarkets", [])) or "Lidl, Aldi"
+    radius_km = config.get("radiusKm", 5)
     prompt = (
         f"Today's date (UTC) is {today_str}.\n"
         f"User location: {config.get('city', 'Madrid')}, postal code {config.get('postalCode', '28015')}, "
-        f"country {config.get('country', 'Spain')}.\n"
+        f"country {config.get('country', 'Spain')} (search radius: {radius_km} km).\n"
         f"Preferred currency: {config.get('currency', 'EUR')}.\n"
         f"Selected nearby supermarkets: {supermarkets_str}.\n\n"
         "Find current weekly supermarket deals in this area using google_search and inspect "
-        "relevant offer URLs with url_context. Then generate 3 overlapping budget student "
-        "recipes and return ONLY the valid JSON object."
+        "relevant offer URLs with url_context. Populate specs and macros per 100g for every deal, "
+        "then generate 3 overlapping budget student recipes and return ONLY the valid JSON object."
     )
 
     message = types.Content(role="user", parts=[types.Part(text=prompt)])

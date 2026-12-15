@@ -3,6 +3,9 @@
   "postalCode": "28015",
   "country": "Spain",
   "currency": "EUR",
+  "radiusKm": 5,
+  "latitude": 40.4289,
+  "longitude": -3.7089,
   "supermarkets": [
     "Lidl",
     "Aldi",

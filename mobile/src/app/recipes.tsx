@@ -12,6 +12,7 @@ import {
 
 import { DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
 import { fetchLatestDeals } from '@/storage';
+import { SnitchTheme, STICKER_CARD } from '@/theme';
 import type { DealsPayload, Recipe } from '@/types';
 
 export default function RecipesScreen() {
@@ -59,14 +60,14 @@ export default function RecipesScreen() {
     const isExpanded = Boolean(expandedSteps[recipe.id]);
 
     return (
-      <View key={recipe.id} style={styles.recipeCard}>
+      <View key={recipe.id} style={[styles.recipeCard, STICKER_CARD]}>
         <View style={styles.recipeHeaderRow}>
-          <View style={styles.recipeNumberBadge}>
-            <Text style={styles.recipeNumberText}>Meal #{index + 1}</Text>
+          <View style={[styles.recipeNumberBadge, STICKER_CARD]}>
+            <Text style={styles.recipeNumberText}>MEAL #{index + 1}</Text>
           </View>
-          <View style={styles.costBadge}>
+          <View style={[styles.costBadge, STICKER_CARD]}>
             <Text style={styles.costBadgeText}>
-              {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / serving
+              {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / SERVING
             </Text>
           </View>
         </View>
@@ -75,38 +76,38 @@ export default function RecipesScreen() {
 
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
-            <Ionicons name="time-outline" size={14} color="#64748B" />
-            <Text style={styles.metaText}>{recipe.prepTimeMinutes} min</Text>
+            <Ionicons name="time-outline" size={14} color={SnitchTheme.cyan} />
+            <Text style={styles.metaText}>{recipe.prepTimeMinutes}m</Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="people-outline" size={14} color="#64748B" />
+            <Ionicons name="people-outline" size={14} color={SnitchTheme.cyan} />
             <Text style={styles.metaText}>{recipe.servings} servings</Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="flame-outline" size={14} color="#64748B" />
+            <Ionicons name="flame-outline" size={14} color={SnitchTheme.pink} />
             <Text style={styles.metaText}>{recipe.difficulty}</Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="wallet-outline" size={14} color="#059669" />
-            <Text style={styles.metaTextGreen}>
+            <Ionicons name="wallet-outline" size={14} color={SnitchTheme.lime} />
+            <Text style={styles.metaTextLime}>
               {formatMoney(recipe.totalEstimatedCost, payload.currency)} total
             </Text>
           </View>
         </View>
 
         <View style={styles.overlapBox}>
-          <Text style={styles.sectionLabel}>Overlapping Deals Used</Text>
+          <Text style={styles.sectionLabel}>OVERLAPPING DEALS USED</Text>
           <View style={styles.overlapChips}>
             {recipe.overlappingDealItems.map((dealName) => (
               <View key={dealName} style={styles.overlapChip}>
-                <Ionicons name="checkmark-circle" size={13} color="#059669" />
+                <Ionicons name="checkmark-circle" size={13} color={SnitchTheme.lime} />
                 <Text style={styles.overlapChipText}>{dealName}</Text>
               </View>
             ))}
           </View>
         </View>
 
-        <Text style={styles.sectionLabel}>Ingredients</Text>
+        <Text style={styles.sectionLabel}>INGREDIENTS</Text>
         <View style={styles.ingredientsList}>
           {recipe.ingredients.map((ing, idx) => (
             <View key={`${recipe.id}-ing-${idx}`} style={styles.ingredientRow}>
@@ -120,7 +121,7 @@ export default function RecipesScreen() {
               {ing.onSale ? (
                 <View style={styles.onSaleTag}>
                   <Text style={styles.onSaleTagText}>
-                    ON SALE{ing.supermarket ? ` · ${ing.supermarket}` : ''}
+                    DEAL{ing.supermarket ? ` · ${ing.supermarket.toUpperCase()}` : ''}
                   </Text>
                 </View>
               ) : null}
@@ -129,11 +130,11 @@ export default function RecipesScreen() {
         </View>
 
         <Pressable onPress={() => toggleSteps(recipe.id)} style={styles.stepsToggle}>
-          <Text style={styles.sectionLabel}>Preparation Steps ({recipe.steps.length})</Text>
+          <Text style={styles.sectionLabel}>STEPS ({recipe.steps.length})</Text>
           <Ionicons
             name={isExpanded ? 'chevron-up' : 'chevron-down'}
             size={18}
-            color="#475569"
+            color={SnitchTheme.lime}
           />
         </Pressable>
 
@@ -150,8 +151,8 @@ export default function RecipesScreen() {
           </View>
         ) : null}
 
-        <View style={styles.tipBox}>
-          <Ionicons name="bulb-outline" size={16} color="#B45309" />
+        <View style={[styles.tipBox, STICKER_CARD]}>
+          <Ionicons name="bulb" size={16} color={SnitchTheme.textDark} />
           <Text style={styles.tipText}>{recipe.studentTip}</Text>
         </View>
       </View>
@@ -163,29 +164,33 @@ export default function RecipesScreen() {
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => loadRecipes(true)} tintColor="#059669" />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => loadRecipes(true)}
+          tintColor={SnitchTheme.lime}
+        />
       }>
-      <View style={styles.bannerCard}>
-        <Text style={styles.bannerTitle}>3 Budget Recipes · Shared Deals</Text>
+      <View style={[styles.bannerCard, STICKER_CARD]}>
+        <Text style={styles.bannerTitle}>3 BUDGET RECIPES · ZERO WASTE</Text>
         <Text style={styles.bannerSubtitle}>
-          Built for {payload.location.city} using overlapping weekly supermarket discounts so you buy fewer packs and waste less.
+          Built for {payload.location.city} using overlapping discounted packs so you spend less and waste nothing.
         </Text>
         <View style={styles.bannerStats}>
           <View style={styles.bannerStat}>
             <Text style={styles.bannerStatValue}>
               {formatMoney(mealStats.totalCost, payload.currency)}
             </Text>
-            <Text style={styles.bannerStatLabel}>All 3 Meals</Text>
+            <Text style={styles.bannerStatLabel}>ALL 3 MEALS</Text>
           </View>
           <View style={styles.bannerStat}>
             <Text style={styles.bannerStatValue}>{mealStats.totalServings}</Text>
-            <Text style={styles.bannerStatLabel}>Total Servings</Text>
+            <Text style={styles.bannerStatLabel}>SERVINGS</Text>
           </View>
           <View style={styles.bannerStat}>
             <Text style={styles.bannerStatValue}>
               {formatMoney(mealStats.avgPerServing, payload.currency)}
             </Text>
-            <Text style={styles.bannerStatLabel}>Avg / Serving</Text>
+            <Text style={styles.bannerStatLabel}>AVG / SERVING</Text>
           </View>
         </View>
       </View>
@@ -198,35 +203,38 @@ export default function RecipesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: SnitchTheme.bg,
   },
   content: {
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 28,
   },
   bannerCard: {
-    backgroundColor: '#059669',
+    backgroundColor: SnitchTheme.lime,
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
   },
   bannerTitle: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontWeight: '900',
+    color: SnitchTheme.textDark,
     marginBottom: 4,
   },
   bannerSubtitle: {
     fontSize: 13,
     lineHeight: 19,
-    color: '#D1FAE5',
+    fontWeight: '700',
+    color: '#1F2937',
     marginBottom: 14,
   },
   bannerStats: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: SnitchTheme.bg,
     borderRadius: 12,
     paddingVertical: 10,
+    borderWidth: 2,
+    borderColor: SnitchTheme.hardBorder,
   },
   bannerStat: {
     flex: 1,
@@ -234,54 +242,53 @@ const styles = StyleSheet.create({
   },
   bannerStatValue: {
     fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontWeight: '900',
+    color: SnitchTheme.lime,
   },
   bannerStatLabel: {
-    fontSize: 11,
-    color: '#ECFDF5',
+    fontSize: 10,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
     marginTop: 2,
   },
   recipeCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: SnitchTheme.surface,
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   recipeHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   recipeNumberBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: SnitchTheme.yellow,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
   recipeNumberText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.textDark,
   },
   costBadge: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: SnitchTheme.lime,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: 8,
   },
   costBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#059669',
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.textDark,
   },
   recipeTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontSize: 19,
+    fontWeight: '900',
+    color: SnitchTheme.text,
     marginBottom: 10,
   },
   metaRow: {
@@ -297,24 +304,27 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 12,
-    color: '#475569',
-    fontWeight: '600',
-  },
-  metaTextGreen: {
-    fontSize: 12,
-    color: '#059669',
+    color: SnitchTheme.muted,
     fontWeight: '700',
   },
+  metaTextLime: {
+    fontSize: 12,
+    color: SnitchTheme.lime,
+    fontWeight: '900',
+  },
   overlapBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: SnitchTheme.bg,
     borderRadius: 12,
+    borderWidth: 2,
+    borderColor: SnitchTheme.border,
     padding: 12,
     marginBottom: 14,
   },
   sectionLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+    color: SnitchTheme.muted,
     marginBottom: 8,
   },
   overlapChips: {
@@ -326,17 +336,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: SnitchTheme.surfaceAlt,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 999,
-    paddingHorizontal: 10,
+    borderColor: SnitchTheme.lime,
+    borderRadius: 8,
+    paddingHorizontal: 8,
     paddingVertical: 4,
   },
   overlapChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#065F46',
+    fontSize: 11,
+    fontWeight: '700',
+    color: SnitchTheme.text,
   },
   ingredientsList: {
     gap: 8,
@@ -360,41 +370,43 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   dotSale: {
-    backgroundColor: '#059669',
+    backgroundColor: SnitchTheme.lime,
   },
   dotRegular: {
-    backgroundColor: '#CBD5E1',
+    backgroundColor: SnitchTheme.dim,
   },
   ingredientTextWrap: {
     flex: 1,
   },
   ingredientName: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1E293B',
+    fontWeight: '700',
+    color: SnitchTheme.text,
   },
   ingredientAmount: {
     fontSize: 12,
-    color: '#64748B',
+    color: SnitchTheme.muted,
   },
   onSaleTag: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: SnitchTheme.surfaceAlt,
+    borderWidth: 1,
+    borderColor: SnitchTheme.lime,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
   onSaleTagText: {
     fontSize: 10,
-    fontWeight: '800',
-    color: '#15803D',
+    fontWeight: '900',
+    color: SnitchTheme.lime,
   },
   stepsToggle: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopWidth: 2,
+    borderTopColor: SnitchTheme.border,
   },
   stepsList: {
     gap: 10,
@@ -407,41 +419,39 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   stepNumberCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#ECFDF5',
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: SnitchTheme.lime,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
   },
   stepNumberText: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#059669',
+    fontWeight: '900',
+    color: SnitchTheme.textDark,
   },
   stepText: {
     flex: 1,
     fontSize: 13,
     lineHeight: 19,
-    color: '#334155',
+    color: SnitchTheme.text,
   },
   tipBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#FFFBEB',
-    borderRadius: 10,
-    padding: 10,
+    backgroundColor: SnitchTheme.yellow,
+    borderRadius: 12,
+    padding: 12,
     marginTop: 6,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
   },
   tipText: {
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    color: '#92400E',
-    fontWeight: '500',
+    color: SnitchTheme.textDark,
+    fontWeight: '800',
   },
 });

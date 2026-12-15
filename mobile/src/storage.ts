@@ -19,6 +19,7 @@ import type { DealsPayload, SaveConfigResult, UserConfig } from '@/types';
 const CONFIG_STORAGE_KEY = 'student_deals_config_v1';
 const DEALS_STORAGE_KEY = 'student_deals_latest_v1';
 const GITHUB_TOKEN_STORAGE_KEY = 'student_deals_github_pat_v1';
+const ONBOARDED_STORAGE_KEY = 'student_deals_onboarded_v1';
 
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -295,4 +296,21 @@ export async function checkOtaUpdateAsync(): Promise<string> {
   await Updates.fetchUpdateAsync();
   await Updates.reloadAsync();
   return 'Update downloaded and restarting app...';
+}
+
+export async function hasCompletedOnboarding(): Promise<boolean> {
+  try {
+    const val = await AsyncStorage.getItem(ONBOARDED_STORAGE_KEY);
+    return val === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function setOnboardingCompleted(done: boolean): Promise<void> {
+  if (done) {
+    await AsyncStorage.setItem(ONBOARDED_STORAGE_KEY, 'true');
+  } else {
+    await AsyncStorage.removeItem(ONBOARDED_STORAGE_KEY);
+  }
 }
