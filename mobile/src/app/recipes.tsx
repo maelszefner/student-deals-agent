@@ -10,14 +10,19 @@ import {
   View,
 } from 'react-native';
 
+import { CustomRecipeModal } from '@/components/CustomRecipeModal';
 import { DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
+import { getSavedCustomRecipes, saveCustomRecipes } from '@/services/customRecipes';
 import { fetchLatestDeals } from '@/storage';
 import { SnitchTheme, STICKER_CARD } from '@/theme';
 import type { DealsPayload, Recipe } from '@/types';
 
 export default function RecipesScreen() {
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
+  const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [showGenerator, setShowGenerator] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({
     'recipe-1': true,
   });
@@ -27,8 +32,12 @@ export default function RecipesScreen() {
       setRefreshing(true);
     }
     try {
-      const result = await fetchLatestDeals();
+      const [result, savedCustom] = await Promise.all([
+        fetchLatestDeals(),
+        getSavedCustomRecipes(),
+      ]);
       setPayload(result.payload);
+      setCustomRecipes(savedCustom);
     } finally {
       setRefreshing(false);
     }
@@ -56,20 +65,57 @@ export default function RecipesScreen() {
     setExpandedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const renderRecipeCard = (recipe: Recipe, index: number) => {
+  const handleCreatedCustom = async (recipe: Recipe, mode: 'gemini' | 'instant') => {
+    const updated = [recipe, ...customRecipes];
+    setCustomRecipes(updated);
+    setExpandedSteps((prev) => ({ ...prev, [recipe.id]: true }));
+    await saveCustomRecipes(updated);
+    setShowGenerator(false);
+    setStatusNote(
+      mode === 'gemini'
+        ? `Generated "${recipe.title}" with Gemini AI using this week's deals!`
+        : `Created "${recipe.title}" using your active supermarket deals!`
+    );
+  };
+
+  const handleDeleteCustom = async (id: string) => {
+    const updated = customRecipes.filter((r) => r.id !== id);
+    setCustomRecipes(updated);
+    await saveCustomRecipes(updated);
+  };
+
+  const renderRecipeCard = (recipe: Recipe, index: number, isCustom = false) => {
     const isExpanded = Boolean(expandedSteps[recipe.id]);
 
     return (
       <View key={recipe.id} style={[styles.recipeCard, STICKER_CARD]}>
         <View style={styles.recipeHeaderRow}>
-          <View style={[styles.recipeNumberBadge, STICKER_CARD]}>
-            <Text style={styles.recipeNumberText}>MEAL #{index + 1}</Text>
+          <View style={styles.headerBadgesLeft}>
+            <View
+              style={[
+                styles.recipeNumberBadge,
+                STICKER_CARD,
+                isCustom && { backgroundColor: SnitchTheme.pink },
+              ]}>
+              <Text style={[styles.recipeNumberText, isCustom && { color: '#FFFFFF' }]}>
+                {isCustom ? 'CUSTOM' : `MEAL #${index + 1}`}
+              </Text>
+            </View>
+            <View style={[styles.costBadge, STICKER_CARD]}>
+              <Text style={styles.costBadgeText}>
+                {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / SERVING
+              </Text>
+            </View>
           </View>
-          <View style={[styles.costBadge, STICKER_CARD]}>
-            <Text style={styles.costBadgeText}>
-              {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / SERVING
-            </Text>
-          </View>
+
+          {isCustom ? (
+            <Pressable
+              onPress={() => void handleDeleteCustom(recipe.id)}
+              style={styles.deleteBtn}
+              hitSlop={8}>
+              <Ionicons name="trash-outline" size={18} color={SnitchTheme.pink} />
+            </Pressable>
+          ) : null}
         </View>
 
         <Text style={styles.recipeTitle}>{recipe.title}</Text>
@@ -160,43 +206,79 @@ export default function RecipesScreen() {
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => loadRecipes(true)}
-          tintColor={SnitchTheme.lime}
-        />
-      }>
-      <View style={[styles.bannerCard, STICKER_CARD]}>
-        <Text style={styles.bannerTitle}>3 BUDGET RECIPES · ZERO WASTE</Text>
-        <Text style={styles.bannerSubtitle}>
-          Built for {payload.location.city} using overlapping discounted packs so you spend less and waste nothing.
-        </Text>
-        <View style={styles.bannerStats}>
-          <View style={styles.bannerStat}>
-            <Text style={styles.bannerStatValue}>
-              {formatMoney(mealStats.totalCost, payload.currency)}
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadRecipes(true)}
+            tintColor={SnitchTheme.lime}
+          />
+        }>
+        <Pressable
+          onPress={() => setShowGenerator(true)}
+          style={[styles.customCtaCard, STICKER_CARD]}>
+          <View style={styles.customCtaLeft}>
+            <Text style={styles.customCtaTitle}>GENERATE CUSTOM RECIPE</Text>
+            <Text style={styles.customCtaSub}>
+              Craving Japanese, Mexican, or high-protein? Mix your own dish from this week’s deals.
             </Text>
-            <Text style={styles.bannerStatLabel}>ALL 3 MEALS</Text>
           </View>
-          <View style={styles.bannerStat}>
-            <Text style={styles.bannerStatValue}>{mealStats.totalServings}</Text>
-            <Text style={styles.bannerStatLabel}>SERVINGS</Text>
+          <View style={styles.customCtaIcon}>
+            <Ionicons name="sparkles" size={22} color={SnitchTheme.lime} />
           </View>
-          <View style={styles.bannerStat}>
-            <Text style={styles.bannerStatValue}>
-              {formatMoney(mealStats.avgPerServing, payload.currency)}
-            </Text>
-            <Text style={styles.bannerStatLabel}>AVG / SERVING</Text>
+        </Pressable>
+
+        {statusNote ? (
+          <View style={[styles.statusBox, STICKER_CARD]}>
+            <Text style={styles.statusBoxText}>{statusNote}</Text>
+          </View>
+        ) : null}
+
+        {customRecipes.length > 0 ? (
+          <View>
+            <Text style={styles.groupHeading}>YOUR CUSTOM RECIPES ({customRecipes.length})</Text>
+            {customRecipes.map((recipe, idx) => renderRecipeCard(recipe, idx, true))}
+          </View>
+        ) : null}
+
+        <View style={[styles.bannerCard, STICKER_CARD]}>
+          <Text style={styles.bannerTitle}>WEEKLY 3-MEAL DROP · ZERO WASTE</Text>
+          <Text style={styles.bannerSubtitle}>
+            Built for {payload.location.city} using overlapping discounted packs so you spend less and waste nothing.
+          </Text>
+          <View style={styles.bannerStats}>
+            <View style={styles.bannerStat}>
+              <Text style={styles.bannerStatValue}>
+                {formatMoney(mealStats.totalCost, payload.currency)}
+              </Text>
+              <Text style={styles.bannerStatLabel}>ALL 3 MEALS</Text>
+            </View>
+            <View style={styles.bannerStat}>
+              <Text style={styles.bannerStatValue}>{mealStats.totalServings}</Text>
+              <Text style={styles.bannerStatLabel}>SERVINGS</Text>
+            </View>
+            <View style={styles.bannerStat}>
+              <Text style={styles.bannerStatValue}>
+                {formatMoney(mealStats.avgPerServing, payload.currency)}
+              </Text>
+              <Text style={styles.bannerStatLabel}>AVG / SERVING</Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      {payload.recipes.map((recipe, index) => renderRecipeCard(recipe, index))}
-    </ScrollView>
+        {payload.recipes.map((recipe, index) => renderRecipeCard(recipe, index, false))}
+      </ScrollView>
+
+      <CustomRecipeModal
+        visible={showGenerator}
+        deals={payload.deals}
+        currency={payload.currency}
+        onCreated={handleCreatedCustom}
+        onClose={() => setShowGenerator(false)}
+      />
+    </View>
   );
 }
 
@@ -208,6 +290,56 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 28,
+  },
+  customCtaCard: {
+    backgroundColor: SnitchTheme.yellow,
+    borderRadius: 16,
+    padding: 15,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  customCtaLeft: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  customCtaTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: SnitchTheme.textDark,
+    marginBottom: 2,
+  },
+  customCtaSub: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1F2937',
+  },
+  customCtaIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: SnitchTheme.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusBox: {
+    backgroundColor: SnitchTheme.cyan,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  statusBoxText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: SnitchTheme.textDark,
+  },
+  groupHeading: {
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 1,
+    color: SnitchTheme.pink,
+    marginBottom: 10,
   },
   bannerCard: {
     backgroundColor: SnitchTheme.lime,
@@ -262,6 +394,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
+  },
+  headerBadgesLeft: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  deleteBtn: {
+    padding: 4,
   },
   recipeNumberBadge: {
     backgroundColor: SnitchTheme.yellow,

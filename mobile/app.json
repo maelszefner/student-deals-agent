@@ -37,7 +37,13 @@
           "imageWidth": 76
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Student Deals to use your location to find nearby supermarkets on the map."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

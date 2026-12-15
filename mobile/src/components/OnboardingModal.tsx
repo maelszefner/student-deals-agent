@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,11 +13,23 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InteractiveMapPicker } from '@/components/InteractiveMapPicker';
 import { CURRENCY_OPTIONS, DEFAULT_CONFIG, RADIUS_OPTIONS } from '@/config';
-import { findNearbySupermarkets } from '@/services/places';
+import {
+  findNearbySupermarkets,
+  findNearbySupermarketsByCoords,
+  reverseGeocodeCoords,
+  type MapSupermarketPin,
+} from '@/services/places';
 import { getSavedGitHubToken, saveConfig, setOnboardingCompleted } from '@/storage';
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD } from '@/theme';
-import type { NearbySupermarket, UserConfig } from '@/types';
+import type { NearbySupermarket, ScheduleFrequency, UserConfig } from '@/types';
+
+const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: string }> = [
+  { value: 'daily', label: 'DAILY', hint: 'Every day' },
+  { value: 'twice_weekly', label: '2X / WK', hint: 'Mon & Thu' },
+  { value: 'weekly', label: 'WEEKLY', hint: 'Mondays' },
+];
 
 interface OnboardingModalProps {
   visible: boolean;
@@ -39,17 +52,22 @@ export function OnboardingModal({
   );
   const [radiusKm, setRadiusKm] = useState<number>(seed.radiusKm || 5);
   const [currency, setCurrency] = useState<UserConfig['currency']>(seed.currency || 'EUR');
+  const [frequency, setFrequency] = useState<ScheduleFrequency>(seed.frequency || 'weekly');
+  const [center, setCenter] = useState<{ lat: number; lon: number }>({
+    lat: seed.latitude ?? 40.4289,
+    lon: seed.longitude ?? -3.7089,
+  });
   const [resolvedLocation, setResolvedLocation] = useState({
     city: seed.city,
     postalCode: seed.postalCode,
     country: seed.country,
-    latitude: seed.latitude ?? null,
-    longitude: seed.longitude ?? null,
   });
+  const [mapPins, setMapPins] = useState<MapSupermarketPin[]>([]);
   const [detectedStores, setDetectedStores] = useState<NearbySupermarket[]>([]);
   const [selectedStores, setSelectedStores] = useState<string[]>(seed.supermarkets);
   const [customStore, setCustomStore] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
   const [saving, setSaving] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -59,18 +77,103 @@ export function OnboardingModal({
       setLocationQuery([initialConfig.city, initialConfig.postalCode].filter(Boolean).join(' '));
       setRadiusKm(initialConfig.radiusKm || 5);
       setCurrency(initialConfig.currency || 'EUR');
+      setFrequency(initialConfig.frequency || 'weekly');
       setSelectedStores(initialConfig.supermarkets);
+      setCenter({
+        lat: initialConfig.latitude ?? 40.4289,
+        lon: initialConfig.longitude ?? -3.7089,
+      });
       setResolvedLocation({
         city: initialConfig.city,
         postalCode: initialConfig.postalCode,
         country: initialConfig.country,
-        latitude: initialConfig.latitude ?? null,
-        longitude: initialConfig.longitude ?? null,
       });
     }
   }, [visible, initialConfig]);
 
-  const handleScan = async () => {
+  const applyScanResult = (
+    lat: number,
+    lon: number,
+    city: string,
+    postalCode: string,
+    country: string,
+    pins: MapSupermarketPin[],
+    supermarkets: NearbySupermarket[],
+    fallbackUsed: boolean,
+    km: number
+  ) => {
+    setCenter({ lat, lon });
+    setResolvedLocation({ city, postalCode, country });
+    setMapPins(pins);
+    setDetectedStores(supermarkets);
+    if (supermarkets.length > 0 && !fallbackUsed) {
+      setSelectedStores(supermarkets.slice(0, 4).map((s) => s.name));
+    }
+    setScanMessage(
+      fallbackUsed
+        ? `Centered on ${city}. Live OSM returned 0 pins—loaded common chains or tap the map to adjust.`
+        : `Found ${supermarkets.length} supermarkets (${pins.length} pins) within ${km} km of ${city}! Tap dots on the map or list below.`
+    );
+  };
+
+  const scanAtCoordinates = async (lat: number, lon: number, km: number, autoSelect = true) => {
+    setScanning(true);
+    setErrorMsg(null);
+    try {
+      const [rev, scan] = await Promise.all([
+        reverseGeocodeCoords(lat, lon),
+        findNearbySupermarketsByCoords(lat, lon, km),
+      ]);
+      setLocationQuery([rev.city, rev.postalCode].filter(Boolean).join(' '));
+      setCenter({ lat, lon });
+      setResolvedLocation({
+        city: rev.city,
+        postalCode: rev.postalCode || seed.postalCode,
+        country: rev.country || seed.country,
+      });
+      setMapPins(scan.pins);
+      setDetectedStores(scan.supermarkets);
+      if (autoSelect && scan.supermarkets.length > 0 && !scan.fallbackUsed) {
+        setSelectedStores(scan.supermarkets.slice(0, 4).map((s) => s.name));
+      }
+      setScanMessage(
+        scan.fallbackUsed
+          ? `Centered on ${rev.city}. No live OSM pins found here—select from common chains or tap another spot.`
+          : `Found ${scan.supermarkets.length} supermarkets within ${km} km of ${rev.city}!`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Scan failed. Try again.');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleUseMyLocation = async () => {
+    setLocatingGps(true);
+    setErrorMsg(null);
+    setScanMessage(null);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setErrorMsg('Location permission denied. Type your city or tap anywhere on the map instead.');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      await scanAtCoordinates(pos.coords.latitude, pos.coords.longitude, radiusKm, true);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Could not read GPS location. Type your city or tap the map.'
+      );
+    } finally {
+      setLocatingGps(false);
+    }
+  };
+
+  const handleSearchAddress = async () => {
     if (!locationQuery.trim()) {
       setErrorMsg('Type your city, neighborhood, or postal code first.');
       return;
@@ -80,31 +183,27 @@ export function OnboardingModal({
     setScanMessage(null);
     try {
       const result = await findNearbySupermarkets(locationQuery, radiusKm);
-      setResolvedLocation({
-        city: result.location.city,
-        postalCode: result.location.postalCode || seed.postalCode,
-        country: result.location.country || seed.country,
-        latitude: result.location.lat,
-        longitude: result.location.lon,
-      });
-      setDetectedStores(result.supermarkets);
-
-      // Auto-select top 4 closest stores when scanning fresh
-      const topDefaults = result.supermarkets.slice(0, 4).map((s) => s.name);
-      if (topDefaults.length > 0) {
-        setSelectedStores(topDefaults);
-      }
-
-      setScanMessage(
-        result.fallbackUsed
-          ? `Found ${result.location.city}. Live map returned no branches—loaded common chains to tap.`
-          : `Detected ${result.supermarkets.length} supermarkets within ${radiusKm} km of ${result.location.city}!`
+      applyScanResult(
+        result.location.lat,
+        result.location.lon,
+        result.location.city,
+        result.location.postalCode || seed.postalCode,
+        result.location.country || seed.country,
+        result.pins,
+        result.supermarkets,
+        result.fallbackUsed,
+        radiusKm
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Scan failed. Try again.');
     } finally {
       setScanning(false);
     }
+  };
+
+  const handleRadiusChange = (km: number) => {
+    setRadiusKm(km);
+    void scanAtCoordinates(center.lat, center.lon, km, false);
   };
 
   const toggleStore = (name: string) => {
@@ -126,8 +225,8 @@ export function OnboardingModal({
           name: clean,
           distanceKm: 0,
           branchCount: 1,
-          lat: resolvedLocation.latitude ?? 0,
-          lon: resolvedLocation.longitude ?? 0,
+          lat: center.lat,
+          lon: center.lon,
         },
         ...prev,
       ]);
@@ -137,7 +236,7 @@ export function OnboardingModal({
 
   const handleConfirm = async () => {
     if (selectedStores.length === 0) {
-      setErrorMsg('Tap at least one supermarket to track deals.');
+      setErrorMsg('Tap at least one supermarket on the map or list.');
       return;
     }
 
@@ -146,13 +245,14 @@ export function OnboardingModal({
     try {
       const nextConfig: UserConfig = {
         ...seed,
-        city: resolvedLocation.city || locationQuery.trim(),
+        city: resolvedLocation.city || locationQuery.trim() || seed.city,
         postalCode: resolvedLocation.postalCode || seed.postalCode,
         country: resolvedLocation.country || seed.country,
         currency,
+        frequency,
         radiusKm,
-        latitude: resolvedLocation.latitude,
-        longitude: resolvedLocation.longitude,
+        latitude: center.lat,
+        longitude: center.lon,
         supermarkets: selectedStores,
         updatedAt: new Date().toISOString(),
       };
@@ -176,8 +276,8 @@ export function OnboardingModal({
           name,
           distanceKm: 0,
           branchCount: 1,
-          lat: 0,
-          lon: 0,
+          lat: center.lat,
+          lon: center.lon,
         }));
 
   return (
@@ -192,7 +292,7 @@ export function OnboardingModal({
         ]}>
         <View style={styles.headerRow}>
           <View style={[styles.brandBadge, STICKER_CARD]}>
-            <Text style={styles.brandBadgeText}>DEAL SNITCH · RADAR</Text>
+            <Text style={styles.brandBadgeText}>DEAL SNITCH · MAP RADAR</Text>
           </View>
           {onDismiss ? (
             <Pressable onPress={onDismiss} style={[styles.closeBtn, STICKER_CARD]} hitSlop={10}>
@@ -202,9 +302,9 @@ export function OnboardingModal({
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
-          <Text style={styles.heroTitle}>WHERE DO YOU LIVE?</Text>
+          <Text style={styles.heroTitle}>WHERE DO YOU SHOP?</Text>
           <Text style={styles.heroSub}>
-            Drop your neighborhood & search radius. We scan nearby supermarkets so you only track deals you can actually walk or bike to.
+            Share your phone location or type an address, pick your radius, and tap the supermarkets right on the map.
           </Text>
 
           {errorMsg ? (
@@ -219,28 +319,50 @@ export function OnboardingModal({
             </View>
           ) : null}
 
-          <Text style={styles.label}>CITY / POSTAL CODE / AREA</Text>
-          <TextInput
-            value={locationQuery}
-            onChangeText={setLocationQuery}
-            placeholder="e.g. Madrid 28015, Spain"
-            placeholderTextColor={SnitchTheme.dim}
-            style={[styles.input, STICKER_CARD]}
-          />
+          <Pressable
+            onPress={handleUseMyLocation}
+            disabled={locatingGps || scanning}
+            style={[styles.gpsBtn, STICKER_CARD]}>
+            {locatingGps ? (
+              <ActivityIndicator color={SnitchTheme.textDark} />
+            ) : (
+              <>
+                <Ionicons name="locate" size={20} color={SnitchTheme.textDark} />
+                <Text style={styles.gpsBtnText}>USE MY CURRENT LOCATION</Text>
+              </>
+            )}
+          </Pressable>
 
-          <Text style={styles.label}>SEARCH RADIUS</Text>
+          <Text style={styles.label}>OR SEARCH CITY / POSTAL CODE</Text>
+          <View style={styles.searchRow}>
+            <TextInput
+              value={locationQuery}
+              onChangeText={setLocationQuery}
+              placeholder="e.g. Madrid 28015, Spain"
+              placeholderTextColor={SnitchTheme.dim}
+              style={[styles.input, styles.searchInput, STICKER_CARD]}
+            />
+            <Pressable
+              onPress={handleSearchAddress}
+              disabled={scanning}
+              style={[styles.searchBtn, STICKER_CARD]}>
+              {scanning ? (
+                <ActivityIndicator size="small" color={SnitchTheme.textDark} />
+              ) : (
+                <Ionicons name="search" size={20} color={SnitchTheme.textDark} />
+              )}
+            </Pressable>
+          </View>
+
+          <Text style={styles.label}>RADIUS ({radiusKm} KM)</Text>
           <View style={styles.radiusRow}>
             {RADIUS_OPTIONS.map((opt) => {
               const active = radiusKm === opt.km;
               return (
                 <Pressable
                   key={opt.km}
-                  onPress={() => setRadiusKm(opt.km)}
-                  style={[
-                    styles.radiusPill,
-                    STICKER_CARD,
-                    active && styles.radiusPillActive,
-                  ]}>
+                  onPress={() => handleRadiusChange(opt.km)}
+                  style={[styles.radiusPill, STICKER_CARD, active && styles.radiusPillActive]}>
                   <Text style={[styles.radiusKm, active && styles.radiusTextActive]}>
                     {opt.label}
                   </Text>
@@ -252,46 +374,18 @@ export function OnboardingModal({
             })}
           </View>
 
-          <Text style={styles.label}>CURRENCY</Text>
-          <View style={styles.currencyRow}>
-            {CURRENCY_OPTIONS.map((opt) => {
-              const active = currency === opt.code;
-              return (
-                <Pressable
-                  key={opt.code}
-                  onPress={() => setCurrency(opt.code)}
-                  style={[
-                    styles.currencyPill,
-                    STICKER_CARD,
-                    active && styles.currencyPillActive,
-                  ]}>
-                  <Text style={[styles.currencyText, active && styles.radiusTextActive]}>
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <InteractiveMapPicker
+            center={center}
+            radiusKm={radiusKm}
+            pins={mapPins}
+            selectedNames={selectedStores}
+            onToggleStore={toggleStore}
+            onMoveCenter={(lat, lon) => void scanAtCoordinates(lat, lon, radiusKm, false)}
+          />
 
-          <Pressable
-            onPress={handleScan}
-            disabled={scanning}
-            style={[styles.scanBtn, STICKER_CARD]}>
-            {scanning ? (
-              <ActivityIndicator color={SnitchTheme.textDark} />
-            ) : (
-              <>
-                <Ionicons name="radio" size={20} color={SnitchTheme.textDark} />
-                <Text style={styles.scanBtnText}>SCAN SUPERMARKETS IN {radiusKm} KM</Text>
-              </>
-            )}
-          </Pressable>
-
-          <View style={styles.storesHeader}>
-            <Text style={styles.label}>
-              TAP SUPERMARKETS TO TRACK ({selectedStores.length} SELECTED)
-            </Text>
-          </View>
+          <Text style={styles.label}>
+            NEARBY SUPERMARKETS ({selectedStores.length} SELECTED)
+          </Text>
 
           <View style={styles.storesList}>
             {storeNamesToRender.map((store) => {
@@ -319,7 +413,7 @@ export function OnboardingModal({
                           ? `${store.distanceKm} km away · ${store.branchCount} ${
                               store.branchCount === 1 ? 'branch' : 'branches'
                             }${store.address ? ` · ${store.address}` : ''}`
-                          : 'Selected chain'}
+                          : 'Selected store'}
                       </Text>
                     </View>
                   </View>
@@ -348,6 +442,50 @@ export function OnboardingModal({
               <Text style={styles.addBtnText}>ADD</Text>
             </Pressable>
           </View>
+
+          <Text style={styles.label}>CURRENCY & CHECK SCHEDULE</Text>
+          <View style={styles.currencyRow}>
+            {CURRENCY_OPTIONS.map((opt) => {
+              const active = currency === opt.code;
+              return (
+                <Pressable
+                  key={opt.code}
+                  onPress={() => setCurrency(opt.code)}
+                  style={[
+                    styles.currencyPill,
+                    STICKER_CARD,
+                    active && styles.currencyPillActive,
+                  ]}>
+                  <Text style={[styles.currencyText, active && styles.radiusTextActive]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={[styles.currencyRow, { marginTop: 8 }]}>
+            {FREQUENCY_OPTIONS.map((opt) => {
+              const active = frequency === opt.value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  onPress={() => setFrequency(opt.value)}
+                  style={[
+                    styles.currencyPill,
+                    STICKER_CARD,
+                    active && styles.radiusPillActive,
+                  ]}>
+                  <Text style={[styles.currencyText, active && styles.radiusTextActive]}>
+                    {opt.label}
+                  </Text>
+                  <Text style={[styles.radiusHint, active && styles.radiusHintActive]}>
+                    {opt.hint}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </ScrollView>
 
         <View style={styles.footer}>
@@ -360,7 +498,7 @@ export function OnboardingModal({
             ) : (
               <>
                 <Text style={styles.confirmBtnText}>
-                  START SNITCHING DEALS ({selectedStores.length})
+                  SAVE & START SNITCHING ({selectedStores.length})
                 </Text>
                 <Ionicons name="arrow-forward" size={20} color={SnitchTheme.textDark} />
               </>
@@ -382,7 +520,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   brandBadge: {
     backgroundColor: SnitchTheme.yellow,
@@ -408,16 +546,16 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   heroTitle: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '900',
     color: SnitchTheme.text,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   heroSub: {
     fontSize: 13,
     lineHeight: 19,
     color: SnitchTheme.muted,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   alertBox: {
     borderRadius: 12,
@@ -440,13 +578,34 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: SnitchTheme.textDark,
   },
+  gpsBtn: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 14,
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  gpsBtnText: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: SnitchTheme.textDark,
+    letterSpacing: 0.4,
+  },
   label: {
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1,
     color: SnitchTheme.muted,
     marginBottom: 8,
-    marginTop: 10,
+    marginTop: 12,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
   },
   input: {
     backgroundColor: SnitchTheme.surface,
@@ -457,6 +616,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: SnitchTheme.text,
   },
+  searchInput: {
+    flex: 1,
+  },
+  searchBtn: {
+    backgroundColor: SnitchTheme.yellow,
+    borderRadius: 12,
+    width: 52,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   radiusRow: {
     flexDirection: 'row',
     gap: 6,
@@ -465,7 +635,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: SnitchTheme.surface,
     borderRadius: 10,
-    paddingVertical: 10,
+    paddingVertical: 9,
     alignItems: 'center',
   },
   radiusPillActive: {
@@ -503,28 +673,9 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.cyan,
   },
   currencyText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '900',
     color: SnitchTheme.text,
-  },
-  scanBtn: {
-    backgroundColor: SnitchTheme.yellow,
-    borderRadius: 14,
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 16,
-  },
-  scanBtnText: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: SnitchTheme.textDark,
-    letterSpacing: 0.4,
-  },
-  storesHeader: {
-    marginTop: 8,
   },
   storesList: {
     gap: 8,
