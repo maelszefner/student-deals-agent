@@ -1408,12 +1408,12 @@ export function AuthOnboardingFlow({
                         value={otpCode}
                         onChangeText={(txt) => {
                           setErrorMsg(null);
-                          setOtpCode(txt.replace(/[^0-9]/g, '').slice(0, 6));
+                          setOtpCode(txt.replace(/[^0-9]/g, '').slice(0, 8));
                         }}
                         placeholder="6-digit code"
                         placeholderTextColor={SnitchTheme.muted}
                         keyboardType="number-pad"
-                        maxLength={6}
+                        maxLength={8}
                         autoFocus
                         style={[
                           styles.lavenderInput,
