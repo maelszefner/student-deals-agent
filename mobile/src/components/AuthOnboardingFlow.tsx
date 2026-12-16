@@ -1219,12 +1219,12 @@ export function AuthOnboardingFlow({
               opacity: fadeAnim,
               transform: [{ translateX: slideAnim }],
             }}>
-            {/* STEP 0: CENTERED SNATCH LOGO + SURROUNDING STICKER COLLAGE */}
+            {/* STEP 0: HERO STICKER COLLAGE + PROMINENT CTA DOCK */}
             {step === 'splash' ? (
               <View style={styles.splashWrap}>
-                <View style={styles.splashUpperCluster}>
+                <View style={styles.splashHeroZone}>
                   <View style={styles.splashStickerRow}>
-                    <View style={[styles.splashDishSticker, STICKER_SM, { transform: [{ rotate: '-5deg' }] }]}>
+                    <View style={[styles.splashDishSticker, STICKER_SM, { transform: [{ rotate: '-4deg' }] }]}>
                       <Image
                         source={SPLASH_RAMEN_IMG}
                         style={styles.splashMiniThumb}
@@ -1245,7 +1245,7 @@ export function AuthOnboardingFlow({
                       style={[
                         styles.splashDishSticker,
                         STICKER_SM,
-                        { marginTop: 14, transform: [{ rotate: '5deg' }] },
+                        { marginTop: 10, transform: [{ rotate: '4deg' }] },
                       ]}>
                       <Image
                         source={SPLASH_TACOS_IMG}
@@ -1264,44 +1264,33 @@ export function AuthOnboardingFlow({
                     </View>
                   </View>
 
-                  <View style={styles.splashTagStickersRow}>
-                    <View style={[styles.splashAccentPillYellow, STICKER_SM]}>
-                      <Text style={styles.splashAccentText}>🔥 -45% FLYERS</Text>
-                    </View>
-                    <View style={[styles.splashAccentPillLavender, STICKER_SM]}>
-                      <Text style={styles.splashAccentText}>🛒 1-STOP MEALS</Text>
-                    </View>
-                  </View>
-                </View>
-
-                <View style={styles.splashCenterLogo}>
-                  <View style={styles.brandLockupRow}>
-                    <View style={styles.brandEmblemWrap}>
-                      <View style={[styles.brandEmblemBox, STICKER_SM]}>
-                        <Ionicons name="flash" size={28} color={SnitchTheme.ink} />
+                  <View style={styles.splashCenterLogo}>
+                    <View style={styles.brandLockupRow}>
+                      <View style={styles.brandEmblemWrap}>
+                        <View style={[styles.brandEmblemBox, STICKER_SM]}>
+                          <Ionicons name="flash" size={28} color={SnitchTheme.ink} />
+                        </View>
+                        <View style={[styles.brandEmblemBadge, STICKER_SM]}>
+                          <Text style={styles.brandEmblemBadgeText}>-40%</Text>
+                        </View>
                       </View>
-                      <View style={[styles.brandEmblemBadge, STICKER_SM]}>
-                        <Text style={styles.brandEmblemBadgeText}>-40%</Text>
+
+                      <View>
+                        <Text style={styles.brandWordmark}>SNATCH</Text>
+                        <View style={styles.brandUnderline} />
                       </View>
                     </View>
 
-                    <View>
-                      <Text style={styles.brandWordmark}>SNATCH</Text>
-                      <View style={styles.brandUnderline} />
+                    <View style={styles.taglineRow}>
+                      <Text style={styles.taglinePlain}>Beat grocery prices</Text>
+                      <View style={styles.lavenderHighlight}>
+                        <Text style={styles.taglineBold}>on autopilot</Text>
+                      </View>
                     </View>
                   </View>
 
-                  <View style={styles.taglineRow}>
-                    <Text style={styles.taglinePlain}>Beat grocery prices</Text>
-                    <View style={styles.lavenderHighlight}>
-                      <Text style={styles.taglineBold}>on autopilot</Text>
-                    </View>
-                  </View>
-                </View>
-
-                <View style={styles.splashLowerCluster}>
                   <View style={styles.splashStickerRow}>
-                    <View style={[styles.splashDishSticker, STICKER_SM, { transform: [{ rotate: '4deg' }] }]}>
+                    <View style={[styles.splashDishSticker, STICKER_SM, { transform: [{ rotate: '3deg' }] }]}>
                       <Image
                         source={SPLASH_PASTA_IMG}
                         style={styles.splashMiniThumb}
@@ -1322,7 +1311,7 @@ export function AuthOnboardingFlow({
                       style={[
                         styles.splashDishSticker,
                         STICKER_SM,
-                        { marginTop: 10, transform: [{ rotate: '-5deg' }] },
+                        { marginTop: 8, transform: [{ rotate: '-4deg' }] },
                       ]}>
                       <Image
                         source={SPLASH_BOWL_IMG}
@@ -1340,33 +1329,36 @@ export function AuthOnboardingFlow({
                       </View>
                     </View>
                   </View>
-
-                  <View style={styles.splashSavingsPill}>
-                    <Text style={styles.splashSavingsPillText}>
-                      💸 Avg. student saves {currencySymbol}1,000+/yr
-                    </Text>
-                  </View>
                 </View>
 
-                <View style={styles.splashBottom}>
-                  <View style={styles.splashBtnsRow}>
-                    <Pressable
-                      onPress={() => {
-                        setLoginIntent('signin');
-                        navigateStep('login', 1);
-                      }}
-                      style={[styles.btnWhitePill, STICKER_CARD, { flex: 1 }]}>
-                      <Text style={styles.btnPillText}>Sign in</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => {
-                        setLoginIntent('signup');
-                        navigateStep('name', 1);
-                      }}
-                      style={[styles.btnLimePill, STICKER_CARD, { flex: 1 }]}>
-                      <Text style={styles.btnPillText}>Get started</Text>
-                    </Pressable>
+                <View style={[styles.splashActionCard, STICKER_CARD]}>
+                  <View style={styles.splashActionHeaderRow}>
+                    <View style={styles.splashSavingsPill}>
+                      <Text style={styles.splashSavingsPillText}>
+                        💸 Save {currencySymbol}1,000+/yr on groceries
+                      </Text>
+                    </View>
                   </View>
+
+                  <Pressable
+                    onPress={() => {
+                      setLoginIntent('signup');
+                      navigateStep('name', 1);
+                    }}
+                    style={[styles.splashPrimaryCta, STICKER_CARD]}>
+                    <Text style={styles.splashPrimaryCtaText}>Get started — it’s free</Text>
+                    <Ionicons name="arrow-forward" size={20} color={SnitchTheme.ink} />
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      setLoginIntent('signin');
+                      navigateStep('login', 1);
+                    }}
+                    style={[styles.splashSecondaryCta, STICKER_SM]}>
+                    <Ionicons name="log-in-outline" size={18} color={SnitchTheme.ink} />
+                    <Text style={styles.splashSecondaryCtaText}>Sign in to my account</Text>
+                  </Pressable>
                 </View>
               </View>
             ) : null}
@@ -2637,17 +2629,59 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 6,
-    paddingBottom: 4,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
-  splashUpperCluster: {
+  splashHeroZone: {
     width: '100%',
+    flex: 1,
+    justifyContent: 'space-evenly',
+    alignItems: 'center',
+    paddingBottom: 10,
+  },
+  splashActionCard: {
+    width: '100%',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 28,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 14,
     gap: 10,
   },
-  splashLowerCluster: {
-    width: '100%',
-    gap: 12,
+  splashActionHeaderRow: {
     alignItems: 'center',
+    marginBottom: 2,
+  },
+  splashPrimaryCta: {
+    width: '100%',
+    height: 58,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lime,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  splashPrimaryCtaText: {
+    fontSize: 17.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    letterSpacing: -0.2,
+  },
+  splashSecondaryCta: {
+    width: '100%',
+    height: 50,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lavender,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  splashSecondaryCtaText: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   splashStickerRow: {
     flexDirection: 'row',
