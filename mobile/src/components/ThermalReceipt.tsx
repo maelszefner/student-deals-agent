@@ -203,106 +203,121 @@ export function ThermalReceipt({
     if (!line2.done || hasShakenRef.current) return;
     hasShakenRef.current = true;
 
-    Animated.parallel([
-      Animated.sequence([
-        Animated.timing(paperShakeX, { toValue: -6, duration: 45, useNativeDriver: true }),
-        Animated.timing(paperShakeX, { toValue: 6, duration: 45, useNativeDriver: true }),
-        Animated.timing(paperShakeX, { toValue: -4, duration: 40, useNativeDriver: true }),
-        Animated.timing(paperShakeX, { toValue: 4, duration: 40, useNativeDriver: true }),
-        Animated.timing(paperShakeX, { toValue: 0, duration: 35, useNativeDriver: true }),
-      ]),
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(ouchOpacity, { toValue: 1, duration: 90, useNativeDriver: true }),
-          Animated.timing(ouchScale, { toValue: 2.2, duration: 1, useNativeDriver: true }),
+    scrollRef.current?.scrollToEnd({ animated: true });
+    const delayTimer = setTimeout(() => {
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(paperShakeX, { toValue: -6, duration: 45, useNativeDriver: true }),
+          Animated.timing(paperShakeX, { toValue: 6, duration: 45, useNativeDriver: true }),
+          Animated.timing(paperShakeX, { toValue: -4, duration: 40, useNativeDriver: true }),
+          Animated.timing(paperShakeX, { toValue: 4, duration: 40, useNativeDriver: true }),
+          Animated.timing(paperShakeX, { toValue: 0, duration: 35, useNativeDriver: true }),
         ]),
-        Animated.spring(ouchScale, {
-          toValue: 1,
-          friction: 5,
-          tension: 140,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
+        Animated.sequence([
+          Animated.parallel([
+            Animated.timing(ouchOpacity, { toValue: 1, duration: 90, useNativeDriver: true }),
+            Animated.timing(ouchScale, { toValue: 2.2, duration: 1, useNativeDriver: true }),
+          ]),
+          Animated.spring(ouchScale, {
+            toValue: 1,
+            friction: 5,
+            tension: 140,
+            useNativeDriver: true,
+          }),
+        ]),
+      ]).start();
+    }, 120);
+
+    return () => clearTimeout(delayTimer);
   }, [line2.done, ouchOpacity, ouchScale, paperShakeX]);
 
-  // Keep scrolling cleanly as savings block types out
+  // Keep scrolling cleanly right away as savings reveal begins and types out
   useEffect(() => {
-    if (revealedSavings) {
-      const t = setTimeout(() => {
-        scrollRef.current?.scrollToEnd({ animated: true });
-      }, 120);
-      return () => clearTimeout(t);
-    }
+    if (!revealedSavings) return;
+    const rafId = requestAnimationFrame(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
+    const t = setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 60);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(t);
+    };
   }, [revealedSavings, line3.text, line3.done]);
 
-  // High-energy savings slam + 6-particle burst + living pulse
+  // High-energy savings slam + 6-particle burst + living pulse (after scrolling down)
   useEffect(() => {
     if (!revealedSavings || !line3.done || hasSlammedRef.current) return;
     hasSlammedRef.current = true;
 
     let pulseLoop: Animated.CompositeAnimation | null = null;
+    scrollRef.current?.scrollToEnd({ animated: true });
 
-    savedStampScale.setValue(2.3);
-    savedStampRotate.setValue(-1);
-    burstProgress.setValue(0);
-    burstOpacity.setValue(1);
+    const slamTimer = setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+      savedStampScale.setValue(2.3);
+      savedStampRotate.setValue(-1);
+      burstProgress.setValue(0);
+      burstOpacity.setValue(1);
 
-    Animated.parallel([
-      Animated.spring(savedStampScale, {
-        toValue: 0.94,
-        friction: 5,
-        tension: 160,
-        useNativeDriver: true,
-      }),
-      Animated.timing(savedStampRotate, {
-        toValue: 0,
-        duration: 240,
-        easing: Easing.out(Easing.back(1.6)),
-        useNativeDriver: true,
-      }),
-      Animated.timing(burstProgress, {
-        toValue: 1,
-        duration: 650,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.delay(280),
-        Animated.timing(burstOpacity, {
-          toValue: 0,
-          duration: 380,
+      Animated.parallel([
+        Animated.spring(savedStampScale, {
+          toValue: 0.94,
+          friction: 5,
+          tension: 160,
           useNativeDriver: true,
         }),
-      ]),
-    ]).start(() => {
-      Animated.spring(savedStampScale, {
-        toValue: 1,
-        friction: 6,
-        tension: 120,
-        useNativeDriver: true,
-      }).start(() => {
-        pulseLoop = Animated.loop(
-          Animated.sequence([
-            Animated.timing(savedPulse, {
-              toValue: 1.028,
-              duration: 700,
-              easing: Easing.inOut(Easing.ease),
-              useNativeDriver: true,
-            }),
-            Animated.timing(savedPulse, {
-              toValue: 1,
-              duration: 700,
-              easing: Easing.inOut(Easing.ease),
-              useNativeDriver: true,
-            }),
-          ])
-        );
-        pulseLoop.start();
+        Animated.timing(savedStampRotate, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.out(Easing.back(1.6)),
+          useNativeDriver: true,
+        }),
+        Animated.timing(burstProgress, {
+          toValue: 1,
+          duration: 650,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.sequence([
+          Animated.delay(280),
+          Animated.timing(burstOpacity, {
+            toValue: 0,
+            duration: 380,
+            useNativeDriver: true,
+          }),
+        ]),
+      ]).start(() => {
+        Animated.spring(savedStampScale, {
+          toValue: 1,
+          friction: 6,
+          tension: 120,
+          useNativeDriver: true,
+        }).start(() => {
+          pulseLoop = Animated.loop(
+            Animated.sequence([
+              Animated.timing(savedPulse, {
+                toValue: 1.028,
+                duration: 700,
+                easing: Easing.inOut(Easing.ease),
+                useNativeDriver: true,
+              }),
+              Animated.timing(savedPulse, {
+                toValue: 1,
+                duration: 700,
+                easing: Easing.inOut(Easing.ease),
+                useNativeDriver: true,
+              }),
+            ])
+          );
+          pulseLoop.start();
+        });
       });
-    });
+    }, 240);
 
     return () => {
+      clearTimeout(slamTimer);
       pulseLoop?.stop();
     };
   }, [
@@ -345,6 +360,7 @@ export function ThermalReceipt({
         <ScrollView
           ref={scrollRef}
           showsVerticalScrollIndicator={false}
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
           contentContainerStyle={styles.scrollBody}>
           <View style={styles.logoWrap}>
             <Animated.View
@@ -554,15 +570,16 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingTop: 14,
+    paddingBottom: 24,
   },
   logoWrap: {
     alignItems: 'center',
     marginBottom: 8,
   },
   utensilCircle: {
-    width: 50,
-    height: 50,
+    width: 44,
+    height: 44,
     borderRadius: 999,
     borderWidth: 2.5,
     borderColor: SnitchTheme.ink,

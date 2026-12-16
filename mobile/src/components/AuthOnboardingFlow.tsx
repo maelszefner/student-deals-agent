@@ -112,6 +112,7 @@ interface AuthOnboardingFlowProps {
   initialProfile?: UserProfile;
   initialConfig?: UserConfig;
   startStep?: FlowStep;
+  mode?: 'onboarding' | 'radarOnly';
   onComplete: (profile: UserProfile, config: UserConfig) => void;
   onDismiss?: () => void;
 }
@@ -121,12 +122,14 @@ export function AuthOnboardingFlow({
   initialProfile,
   initialConfig,
   startStep = 'splash',
+  mode = 'onboarding',
   onComplete,
   onDismiss,
 }: AuthOnboardingFlowProps) {
   const insets = useSafeAreaInsets();
   const seedProfile = initialProfile ?? DEFAULT_USER_PROFILE;
   const seedConfig = initialConfig ?? DEFAULT_CONFIG;
+  const isRadarOnly = mode === 'radarOnly' || (startStep === 'radarMap' && Boolean(onDismiss));
 
   const [step, setStep] = useState<FlowStep>(startStep);
   const [loginIntent, setLoginIntent] = useState<'signin' | 'signup'>('signup');
@@ -198,6 +201,20 @@ export function AuthOnboardingFlow({
       setShowGoogleChooser(false);
       setReceiptRevealed(false);
       hasAutoScannedMapRef.current = false;
+      setLocationQuery([seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' '));
+      setRadiusKm(seedConfig.radiusKm || 5);
+      setCurrency(seedConfig.currency || 'EUR');
+      setFrequency(seedConfig.frequency || 'weekly');
+      setCenter({
+        lat: seedConfig.latitude ?? 40.4289,
+        lon: seedConfig.longitude ?? -3.7089,
+      });
+      setResolvedLocation({
+        city: seedConfig.city,
+        postalCode: seedConfig.postalCode,
+        country: seedConfig.country,
+      });
+      setSelectedStores(seedConfig.supermarkets);
     }
   }, [visible, startStep]);
 
@@ -246,6 +263,14 @@ export function AuthOnboardingFlow({
 
   const goBack = () => {
     setErrorMsg(null);
+    if (isRadarOnly) {
+      if (step === 'radarStores') {
+        navigateStep('radarMap', -1);
+      } else {
+        onDismiss?.();
+      }
+      return;
+    }
     const order: FlowStep[] = [
       'splash',
       'login',
@@ -438,19 +463,24 @@ export function AuthOnboardingFlow({
     setSaving(true);
     setErrorMsg(null);
     try {
-      const nextProfile: UserProfile = {
-        isSignedIn: true,
-        authProvider,
-        email: emailInput.trim() || googleEmailDraft || 'student@gmail.com',
-        name: name.trim() || 'Student Chef',
-        birthDay,
-        birthMonth,
-        birthYear,
-        alcoholOffersUnlocked: isAdult,
-        weeklySpend,
-        goals,
-        foodLikes,
-      };
+      const nextProfile: UserProfile = isRadarOnly
+        ? {
+            ...seedProfile,
+            isSignedIn: true,
+          }
+        : {
+            isSignedIn: true,
+            authProvider,
+            email: emailInput.trim() || googleEmailDraft || 'student@gmail.com',
+            name: name.trim() || 'Student Chef',
+            birthDay,
+            birthMonth,
+            birthYear,
+            alcoholOffersUnlocked: isAdult,
+            weeklySpend,
+            goals,
+            foodLikes,
+          };
 
       const nextConfig: UserConfig = {
         ...seedConfig,
@@ -478,27 +508,62 @@ export function AuthOnboardingFlow({
     }
   };
 
-  const topHeader = (showProgress: boolean) => (
-    <View style={styles.topNavRow}>
-      <Pressable onPress={goBack} style={[styles.circleBackBtn, STICKER_SM]} hitSlop={10}>
-        <Ionicons name="chevron-back" size={22} color={SnitchTheme.ink} />
-      </Pressable>
+  const topHeader = (showProgress: boolean) => {
+    if (isRadarOnly) {
+      return (
+        <View style={styles.topNavRow}>
+          {step === 'radarStores' ? (
+            <Pressable onPress={goBack} style={[styles.circleBackBtn, STICKER_SM]} hitSlop={10}>
+              <Ionicons name="chevron-back" size={22} color={SnitchTheme.ink} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => onDismiss?.()}
+              style={[styles.circleBackBtn, STICKER_SM]}
+              hitSlop={10}>
+              <Ionicons name="close" size={20} color={SnitchTheme.ink} />
+            </Pressable>
+          )}
 
-      {showProgress ? (
-        <View style={[styles.progressTrack, STICKER_SM]}>
-          <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+          <View style={[styles.radarHeaderPill, STICKER_SM]}>
+            <Text style={styles.radarHeaderPillText}>
+              {step === 'radarMap' ? 'Live Store Map' : 'Supermarkets & Currency'}
+            </Text>
+          </View>
+
+          {step === 'radarStores' && onDismiss ? (
+            <Pressable onPress={onDismiss} style={[styles.circleBackBtn, STICKER_SM]} hitSlop={10}>
+              <Ionicons name="close" size={20} color={SnitchTheme.ink} />
+            </Pressable>
+          ) : (
+            <View style={{ width: 40 }} />
+          )}
         </View>
-      ) : (
-        <View style={{ flex: 1 }} />
-      )}
+      );
+    }
 
-      {onDismiss ? (
-        <Pressable onPress={onDismiss} style={[styles.circleBackBtn, STICKER_SM]} hitSlop={10}>
-          <Ionicons name="close" size={20} color={SnitchTheme.ink} />
+    return (
+      <View style={styles.topNavRow}>
+        <Pressable onPress={goBack} style={[styles.circleBackBtn, STICKER_SM]} hitSlop={10}>
+          <Ionicons name="chevron-back" size={22} color={SnitchTheme.ink} />
         </Pressable>
-      ) : null}
-    </View>
-  );
+
+        {showProgress ? (
+          <View style={[styles.progressTrack, STICKER_SM]}>
+            <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+          </View>
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
+
+        {onDismiss ? (
+          <Pressable onPress={onDismiss} style={[styles.circleBackBtn, STICKER_SM]} hitSlop={10}>
+            <Ionicons name="close" size={20} color={SnitchTheme.ink} />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
 
   const storeListToRender: NearbySupermarket[] =
     detectedStores.length > 0
@@ -1124,13 +1189,36 @@ export function AuthOnboardingFlow({
                   />
                 </View>
 
-                <Pressable
-                  onPress={() => navigateStep('radarStores', 1)}
-                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
-                  <Text style={styles.btnPillText}>
-                    Next: Pick supermarkets ({detectedStores.length || selectedStores.length})
-                  </Text>
-                </Pressable>
+                {isRadarOnly ? (
+                  <View style={[styles.splashBtnsRow, { marginTop: 10 }]}>
+                    <Pressable
+                      onPress={() => navigateStep('radarStores', 1)}
+                      style={[styles.btnWhitePill, STICKER_CARD, { flex: 1 }]}>
+                      <Text style={styles.btnPillText}>
+                        Pick stores ({detectedStores.length || selectedStores.length})
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => void handleFinishAll()}
+                      disabled={saving}
+                      style={[styles.btnLimePill, STICKER_CARD, { flex: 1 }]}>
+                      {saving ? (
+                        <ActivityIndicator color={SnitchTheme.ink} />
+                      ) : (
+                        <Text style={styles.btnPillText}>Save map</Text>
+                      )}
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={() => navigateStep('radarStores', 1)}
+                    style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
+                    <Text style={styles.btnPillText}>
+                      Next: Pick supermarkets ({detectedStores.length || selectedStores.length})
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             ) : null}
 
@@ -1235,17 +1323,28 @@ export function AuthOnboardingFlow({
                       setErrorMsg('Pick at least 1 supermarket before continuing.');
                       return;
                     }
-                    navigateStep('frequency', 1);
+                    if (isRadarOnly) {
+                      void handleFinishAll();
+                    } else {
+                      navigateStep('frequency', 1);
+                    }
                   }}
+                  disabled={saving}
                   style={[
                     styles.btnLimeFull,
                     STICKER_CARD,
                     selectedStores.length === 0 && styles.btnDisabled,
                     { marginTop: 8 },
                   ]}>
-                  <Text style={styles.btnPillText}>
-                    Next: Update schedule ({selectedStores.length})
-                  </Text>
+                  {saving ? (
+                    <ActivityIndicator color={SnitchTheme.ink} />
+                  ) : (
+                    <Text style={styles.btnPillText}>
+                      {isRadarOnly
+                        ? `Save changes (${selectedStores.length})`
+                        : `Next: Update schedule (${selectedStores.length})`}
+                    </Text>
+                  )}
                 </Pressable>
               </View>
             ) : null}
@@ -1344,6 +1443,20 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: SnitchTheme.surface,
     overflow: 'hidden',
+  },
+  radarHeaderPill: {
+    flex: 1,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  radarHeaderPillText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   progressFill: {
     height: '100%',

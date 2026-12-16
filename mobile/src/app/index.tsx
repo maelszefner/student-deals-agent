@@ -295,6 +295,7 @@ export default function DealsScreen() {
         initialProfile={userProfile}
         initialConfig={userConfig}
         startStep="radarMap"
+        mode="radarOnly"
         onComplete={(prof, cfg) => {
           setUserProfile(prof);
           setUserConfig(cfg);

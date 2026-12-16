@@ -474,6 +474,7 @@ export default function SetupScreen() {
         initialProfile={profile}
         initialConfig={config}
         startStep={flowModal.startStep}
+        mode={flowModal.startStep === 'radarMap' ? 'radarOnly' : 'onboarding'}
         onComplete={(prof, cfg) => {
           setProfile(prof);
           setConfig(cfg);
