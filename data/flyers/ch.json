@@ -2,7 +2,7 @@
   "region": "ch",
   "country": "Switzerland",
   "currency": "CHF",
-  "generatedAt": "2026-12-16T18:29:38Z",
+  "generatedAt": "2026-12-16T20:14:00Z",
   "flyers": [
     {
       "id": "flyer-ch-migros-1",
@@ -490,6 +490,38 @@
   ],
   "deals": [
     {
+      "id": "live-ch-migros-8",
+      "supermarket": "Migros",
+      "chainKey": "migros",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Schweinsbraten vom Hals, IP-SUISSE",
+      "originalPrice": 2.25,
+      "salePrice": 1.2,
+      "discountPercent": 46,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-22",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/schweinsbraten-vom-hals-ip-suisse-59",
+      "flyerUrl": "https://www.kimbino.ch/migros/migros-aktionen-ab-10-12-2026-9499135/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/migros-0bacc480--91447.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Migros",
+        "pricePerUnit": "CHF 1.20 / pack",
+        "storage": "Chilled 0–4°C",
+        "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
+      },
+      "macros": {
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
+      }
+    },
+    {
       "id": "live-ch-migros-9",
       "supermarket": "Migros",
       "chainKey": "migros",
@@ -778,38 +810,6 @@
       }
     },
     {
-      "id": "live-ch-migros-25",
-      "supermarket": "Migros",
-      "chainKey": "migros",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Paper & Co. Kopierpapier A4, FSC®, 3er-Pack",
-      "originalPrice": 29.85,
-      "salePrice": 19.95,
-      "discountPercent": 33,
-      "unit": "3er-Pack",
-      "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/paper-co-kopierpapier-a4-fscr-3er-pack-50",
-      "flyerUrl": "https://www.kimbino.ch/migros/migros-aktionen-ab-10-12-2026-9499135/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/migros-0bacc480--91447.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Migros",
-        "pricePerUnit": "CHF 19.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
       "id": "live-ch-migros-35",
       "supermarket": "Migros",
       "chainKey": "migros",
@@ -885,7 +885,7 @@
       "discountPercent": 30,
       "unit": "3er-Pack",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/party-mini-turtles-3er-pack-43",
       "flyerUrl": "https://www.kimbino.ch/migros/migros-aktionen-ab-10-12-2026-9499135/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/migros-0bacc480--91447.webp",
@@ -894,15 +894,15 @@
       "specs": {
         "brand": "Migros",
         "pricePerUnit": "CHF 5.65 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -1077,7 +1077,7 @@
       "discountPercent": 26,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
+      "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/kaki-179",
       "flyerUrl": "https://www.kimbino.ch/migros/migros-aktionen-ab-10-12-2026-9499135/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/migros-0bacc480--91447.webp",
@@ -1086,15 +1086,15 @@
       "specs": {
         "brand": "Migros",
         "pricePerUnit": "CHF 2.20 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Fresh / Cool crisper",
         "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 48,
+        "proteinG": 1.3,
+        "carbsG": 9.8,
+        "fatG": 0.4,
+        "fiberG": 2.6
       }
     },
     {
@@ -1126,38 +1126,6 @@
         "proteinG": 20.5,
         "carbsG": 0.0,
         "fatG": 11.0,
-        "fiberG": 0.0
-      }
-    },
-    {
-      "id": "live-ch-migros-8",
-      "supermarket": "Migros",
-      "chainKey": "migros",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Schweinsbraten vom Hals, IP-SUISSE",
-      "originalPrice": 2.25,
-      "salePrice": 1.2,
-      "discountPercent": 46,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-22",
-      "category": "Alcohol",
-      "sourceUrl": "https://www.aktionis.ch/deals/schweinsbraten-vom-hals-ip-suisse-59",
-      "flyerUrl": "https://www.kimbino.ch/migros/migros-aktionen-ab-10-12-2026-9499135/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/migros-0bacc480--91447.webp",
-      "isLiveScraped": true,
-      "isAlcohol": true,
-      "specs": {
-        "brand": "Migros",
-        "pricePerUnit": "CHF 1.20 / pack",
-        "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
-      },
-      "macros": {
-        "caloriesPer100g": 72,
-        "proteinG": 0.1,
-        "carbsG": 2.6,
-        "fatG": 0.0,
         "fiberG": 0.0
       }
     },
@@ -1205,7 +1173,7 @@
       "discountPercent": 50,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/mout-de-raisin-de-romandie-38",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
@@ -1214,15 +1182,15 @@
       "specs": {
         "brand": "Coop",
         "pricePerUnit": "CHF 2.95 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
@@ -1237,7 +1205,7 @@
       "discountPercent": 50,
       "unit": "6x50cl",
       "validUntil": "2026-12-16",
-      "category": "Protein",
+      "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/ramseier-sauser-ohne-alkohol-6x50cl-16",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
@@ -1246,14 +1214,14 @@
       "specs": {
         "brand": "Coop",
         "pricePerUnit": "CHF 5.85 / pack",
-        "storage": "Chilled 0–4°C",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 143,
-        "proteinG": 12.6,
-        "carbsG": 0.7,
-        "fatG": 9.5,
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
         "fiberG": 0.0
       }
     },
@@ -1269,7 +1237,7 @@
       "discountPercent": 50,
       "unit": "6x50cl",
       "validUntil": "2026-12-16",
-      "category": "Protein",
+      "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/ramseier-sauser-6x50cl-56",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
@@ -1278,14 +1246,14 @@
       "specs": {
         "brand": "Coop",
         "pricePerUnit": "CHF 5.85 / pack",
-        "storage": "Chilled 0–4°C",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 143,
-        "proteinG": 12.6,
-        "carbsG": 0.7,
-        "fatG": 9.5,
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
         "fiberG": 0.0
       }
     },
@@ -1342,15 +1310,15 @@
       "specs": {
         "brand": "Coop",
         "pricePerUnit": "CHF 9.95 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 348,
+        "proteinG": 11.0,
+        "carbsG": 68.0,
+        "fatG": 2.4,
+        "fiberG": 4.0
       }
     },
     {
@@ -1365,7 +1333,7 @@
       "discountPercent": 50,
       "unit": "6x1l",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/sauser-6x1l-17",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
@@ -1374,47 +1342,47 @@
       "specs": {
         "brand": "Coop",
         "pricePerUnit": "CHF 10.20 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-coop-11",
+      "id": "live-ch-coop-12",
       "supermarket": "Coop",
       "chainKey": "coop",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Plenty Smart Haushaltstücher ohne Hülse 6 Rollen",
-      "originalPrice": 21.75,
-      "salePrice": 10.85,
+      "item": "Betty Bossi Naturafarm Schweinshals Cordonbleu ca. 680g",
+      "originalPrice": 21.4,
+      "salePrice": 10.5,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "680g",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/plenty-smart-haushaltstucher-ohne-hulse-6-rollen-51",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/betty-bossi-naturafarm-schweinshals-cordonbleu-ca-680g-20",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 10.85 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 10.50 / pack",
+        "storage": "Chilled 0–4°C",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
       }
     },
     {
@@ -1482,6 +1450,38 @@
       }
     },
     {
+      "id": "live-ch-coop-18",
+      "supermarket": "Coop",
+      "chainKey": "coop",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Bell CNf Quick Schweinshals ca.860g",
+      "originalPrice": 30.95,
+      "salePrice": 15.45,
+      "discountPercent": 50,
+      "unit": "860g",
+      "validUntil": "2026-12-16",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/bell-cnf-quick-schweinshals-ca860g-47",
+      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Coop",
+        "pricePerUnit": "CHF 15.45 / pack",
+        "storage": "Chilled 0–4°C",
+        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
+      }
+    },
+    {
       "id": "live-ch-coop-22",
       "supermarket": "Coop",
       "chainKey": "coop",
@@ -1525,7 +1525,7 @@
       "discountPercent": 50,
       "unit": "1.09kg",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/nussli-gerauchert-ca-109kg-1",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
@@ -1534,47 +1534,15 @@
       "specs": {
         "brand": "Coop",
         "pricePerUnit": "CHF 18.50 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-coop-24",
-      "supermarket": "Coop",
-      "chainKey": "coop",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Tassimo Style Tas1104Ch weiss",
-      "originalPrice": 39.95,
-      "salePrice": 19.95,
-      "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/tassimo-style-tas1104ch-weiss-61",
-      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Coop",
-        "pricePerUnit": "CHF 19.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -1610,134 +1578,6 @@
       }
     },
     {
-      "id": "live-ch-coop-37",
-      "supermarket": "Coop",
-      "chainKey": "coop",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Haier Toaster S5",
-      "originalPrice": 89.95,
-      "salePrice": 44.95,
-      "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Bakery",
-      "sourceUrl": "https://www.aktionis.ch/deals/haier-toaster-s5-26",
-      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Coop",
-        "pricePerUnit": "CHF 44.95 / pack",
-        "storage": "Cool bread box",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 265,
-        "proteinG": 8.5,
-        "carbsG": 49.0,
-        "fatG": 3.4,
-        "fiberG": 3.2
-      }
-    },
-    {
-      "id": "live-ch-coop-40",
-      "supermarket": "Coop",
-      "chainKey": "coop",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Sony Bluetooth-Speaker Ult Field 1 Blau",
-      "originalPrice": 119.0,
-      "salePrice": 59.5,
-      "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/sony-bluetooth-speaker-ult-field-1-blau-31",
-      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Coop",
-        "pricePerUnit": "CHF 59.50 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-coop-44",
-      "supermarket": "Coop",
-      "chainKey": "coop",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Trisa Küchenmaschine Sweet Home Bakery",
-      "originalPrice": 149.0,
-      "salePrice": 74.5,
-      "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/trisa-kuchenmaschine-sweet-home-bakery",
-      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Coop",
-        "pricePerUnit": "CHF 74.50 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-coop-47",
-      "supermarket": "Coop",
-      "chainKey": "coop",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Schneider Multifunktionaler Roboter",
-      "originalPrice": 539.0,
-      "salePrice": 269.5,
-      "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/schneider-multifunktionaler-roboter-59",
-      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Coop",
-        "pricePerUnit": "CHF 269.50 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
       "id": "live-ch-coop-53",
       "supermarket": "Coop",
       "chainKey": "coop",
@@ -1749,7 +1589,7 @@
       "discountPercent": 43,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-22",
-      "category": "Produce",
+      "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/saftorangen-23",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
@@ -1758,47 +1598,175 @@
       "specs": {
         "brand": "Coop",
         "pricePerUnit": "CHF 4.95 / pack",
-        "storage": "Fresh / Cool crisper",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 48,
-        "proteinG": 1.3,
-        "carbsG": 9.8,
-        "fatG": 0.4,
-        "fiberG": 2.6
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-coop-54",
+      "id": "live-ch-coop-57",
       "supermarket": "Coop",
       "chainKey": "coop",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Tchibo Cafissimo now weiss",
-      "originalPrice": 69.0,
-      "salePrice": 39.0,
-      "discountPercent": 43,
+      "item": "Baumnüsse Grenoble",
+      "originalPrice": 6.9,
+      "salePrice": 3.95,
+      "discountPercent": 42,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/tchibo-cafissimo-now-weiss-17",
+      "category": "Snacks",
+      "sourceUrl": "https://www.aktionis.ch/deals/baumnusse-grenoble-99",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 39.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 3.95 / pack",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
+      }
+    },
+    {
+      "id": "live-ch-coop-67",
+      "supermarket": "Coop",
+      "chainKey": "coop",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Labeyrie Rauchlachs ASC",
+      "originalPrice": 25.4,
+      "salePrice": 14.95,
+      "discountPercent": 41,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/labeyrie-rauchlachs-asc-50",
+      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Coop",
+        "pricePerUnit": "CHF 14.95 / pack",
+        "storage": "Chilled 0–4°C",
+        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 185,
+        "proteinG": 20.5,
+        "carbsG": 0.0,
+        "fatG": 11.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-coop-72",
+      "supermarket": "Coop",
+      "chainKey": "coop",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Naturafarm Rollschinkli Stotzen ca. 900g",
+      "originalPrice": 35.1,
+      "salePrice": 20.7,
+      "discountPercent": 41,
+      "unit": "900g",
+      "validUntil": "2026-12-16",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/naturafarm-rollschinkli-stotzen-ca-900g-6",
+      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Coop",
+        "pricePerUnit": "CHF 20.70 / pack",
+        "storage": "Chilled 0–4°C",
+        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-coop-84",
+      "supermarket": "Coop",
+      "chainKey": "coop",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Rivella Grüntee 6x1,5l",
+      "originalPrice": 14.95,
+      "salePrice": 8.95,
+      "discountPercent": 40,
+      "unit": "6x1,5l",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/rivella-gruntee-6x15l-39",
+      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Coop",
+        "pricePerUnit": "CHF 8.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-coop-85",
+      "supermarket": "Coop",
+      "chainKey": "coop",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Rivella Gelb Refresh 6x1.5 Liter",
+      "originalPrice": 14.95,
+      "salePrice": 8.95,
+      "discountPercent": 40,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/rivella-gelb-refresh-6x15-liter-10",
+      "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Coop",
+        "pricePerUnit": "CHF 8.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
@@ -1898,26 +1866,26 @@
       }
     },
     {
-      "id": "live-ch-coop-12",
+      "id": "live-ch-coop-32",
       "supermarket": "Coop",
       "chainKey": "coop",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Betty Bossi Naturafarm Schweinshals Cordonbleu ca. 680g",
-      "originalPrice": 21.4,
-      "salePrice": 10.5,
+      "item": "Valdepeñas DO Reserva Pata Negra 6x 75cl (2019) – Rotwein, Spanien (0.75l)",
+      "originalPrice": 59.7,
+      "salePrice": 29.7,
       "discountPercent": 50,
-      "unit": "680g",
+      "unit": "6x 75cl",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
-      "sourceUrl": "https://www.aktionis.ch/deals/betty-bossi-naturafarm-schweinshals-cordonbleu-ca-680g-20",
+      "sourceUrl": "https://www.aktionis.ch/deals/valdepenas-do-reserva-pata-negra-6x-75cl-2019-rotwein-spanien-075l-61",
       "flyerUrl": "https://www.kimbino.ch/coop/coop-aktionen-ab-10-12-2026-9499148/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/coop-c7d8e420--238.webp",
       "isLiveScraped": true,
       "isAlcohol": true,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 10.50 / pack",
+        "pricePerUnit": "CHF 29.70 / pack",
         "storage": "Cellar / Chilled",
         "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
       },
@@ -1927,38 +1895,6 @@
         "carbsG": 2.6,
         "fatG": 0.0,
         "fiberG": 0.0
-      }
-    },
-    {
-      "id": "live-ch-denner-5",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "L’Oréal Age Perfect Stärkende Pflege Tag",
-      "originalPrice": 23.95,
-      "salePrice": 9.95,
-      "discountPercent": 58,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-23",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/l-oreal-age-perfect-starkende-pflege-tag-29",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 9.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-23)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
       }
     },
     {
@@ -1991,38 +1927,6 @@
         "carbsG": 0.2,
         "fatG": 8.4,
         "fiberG": 0.0
-      }
-    },
-    {
-      "id": "live-ch-denner-20",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "L’Oréal Elseve Glycolic Gloss Spülung",
-      "originalPrice": 11.9,
-      "salePrice": 5.85,
-      "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-23",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/l-oreal-elseve-glycolic-gloss-spulung-35",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 5.85 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-23)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
       }
     },
     {
@@ -2101,7 +2005,7 @@
       "discountPercent": 50,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/cailler-napolitains-579",
       "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
@@ -2110,15 +2014,15 @@
       "specs": {
         "brand": "Denner",
         "pricePerUnit": "CHF 19.95 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -2133,7 +2037,7 @@
       "discountPercent": 50,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Dairy",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/cailler-branches-original-milch-239",
       "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
@@ -2142,15 +2046,15 @@
       "specs": {
         "brand": "Denner",
         "pricePerUnit": "CHF 24.95 / pack",
-        "storage": "Chilled 2–6°C",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 68,
-        "proteinG": 5.2,
-        "carbsG": 4.8,
-        "fatG": 3.0,
-        "fiberG": 0.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -2215,262 +2119,6 @@
         "carbsG": 0.0,
         "fatG": 11.0,
         "fiberG": 0.0
-      }
-    },
-    {
-      "id": "live-ch-denner-36",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "L’Oréal Men Expert Power Age Feuchtigkeitspflege",
-      "originalPrice": 14.95,
-      "salePrice": 7.95,
-      "discountPercent": 46,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-23",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/l-oreal-men-expert-power-age-feuchtigkeitspflege-7",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 7.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-23)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-denner-38",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "L’Oréal Revitalift Hydration Reinigungsgel",
-      "originalPrice": 8.95,
-      "salePrice": 4.95,
-      "discountPercent": 44,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-23",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/l-oreal-revitalift-hydration-reinigungsgel-55",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 4.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-23)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-denner-40",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Sun Deep Clean Maschinenreiniger",
-      "originalPrice": 17.8,
-      "salePrice": 9.95,
-      "discountPercent": 44,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/sun-deep-clean-maschinenreiniger-49",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 9.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-denner-41",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Epicuro Rosato Puglia IGP",
-      "originalPrice": 47.7,
-      "salePrice": 26.65,
-      "discountPercent": 44,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/epicuro-rosato-puglia-igp-626",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 26.65 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-denner-42",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Birra Moretti",
-      "originalPrice": 52.8,
-      "salePrice": 29.5,
-      "discountPercent": 44,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/birra-moretti-377",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 29.50 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-denner-43",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Sun Boost Maschinenreiniger",
-      "originalPrice": 13.9,
-      "salePrice": 7.9,
-      "discountPercent": 43,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/sun-boost-maschinenreiniger-33",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 7.90 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-denner-44",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Sun Spülglanz Classic",
-      "originalPrice": 17.7,
-      "salePrice": 9.95,
-      "discountPercent": 43,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/sun-spulglanz-classic-40",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 9.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-denner-45",
-      "supermarket": "Denner",
-      "chainKey": "denner",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Schwarzkopf Gliss Haarmaske Total Repair 4-in-1 Bonding",
-      "originalPrice": 9.95,
-      "salePrice": 5.7,
-      "discountPercent": 42,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-23",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/schwarzkopf-gliss-haarmaske-total-repair-4-in-1-bonding-26",
-      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Denner",
-        "pricePerUnit": "CHF 5.70 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-23)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
       }
     },
     {
@@ -2570,6 +2218,326 @@
       }
     },
     {
+      "id": "live-ch-denner-50",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Lipton Ice Tea Peach",
+      "originalPrice": 11.95,
+      "salePrice": 6.95,
+      "discountPercent": 41,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/lipton-ice-tea-peach-895",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 6.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-denner-51",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Lipton Ice Tea Lemon",
+      "originalPrice": 11.95,
+      "salePrice": 6.95,
+      "discountPercent": 41,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/lipton-ice-tea-lemon-159",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 6.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-denner-56",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Granini Orangensaft",
+      "originalPrice": 22.2,
+      "salePrice": 12.95,
+      "discountPercent": 41,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/granini-orangensaft-144",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-denner-57",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Granini Fruchtsaft Orange-Mango",
+      "originalPrice": 22.2,
+      "salePrice": 12.95,
+      "discountPercent": 41,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/granini-fruchtsaft-orange-mango-213",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-denner-58",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Granini Fruchtcocktail",
+      "originalPrice": 22.2,
+      "salePrice": 12.95,
+      "discountPercent": 41,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/granini-fruchtcocktail-90",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-denner-60",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Lavazza Kaffee Qualità Rossa",
+      "originalPrice": 31.8,
+      "salePrice": 18.45,
+      "discountPercent": 41,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Carbs & Pantry",
+      "sourceUrl": "https://www.aktionis.ch/deals/lavazza-kaffee-qualita-rossa-355",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 18.45 / pack",
+        "storage": "Dry Pantry",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 348,
+        "proteinG": 11.0,
+        "carbsG": 68.0,
+        "fatG": 2.4,
+        "fiberG": 4.0
+      }
+    },
+    {
+      "id": "live-ch-denner-63",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Rocchetta Mineralwasser Naturale",
+      "originalPrice": 3.8,
+      "salePrice": 2.25,
+      "discountPercent": 40,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/rocchetta-mineralwasser-naturale-1870",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 2.25 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-denner-76",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Sinalco Original",
+      "originalPrice": 14.4,
+      "salePrice": 8.5,
+      "discountPercent": 40,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/sinalco-original-133",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 8.50 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-denner-81",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Lindt Lindor Kugeln",
+      "originalPrice": 42.55,
+      "salePrice": 25.95,
+      "discountPercent": 39,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Snacks",
+      "sourceUrl": "https://www.aktionis.ch/deals/lindt-lindor-kugeln-21",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 25.95 / pack",
+        "storage": "Dry Pantry",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
+      }
+    },
+    {
+      "id": "live-ch-denner-90",
+      "supermarket": "Denner",
+      "chainKey": "denner",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Mmmh grüne Oliven mit Käse",
+      "originalPrice": 7.85,
+      "salePrice": 4.95,
+      "discountPercent": 36,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Dairy",
+      "sourceUrl": "https://www.aktionis.ch/deals/mmmh-grune-oliven-mit-kase-48",
+      "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Denner",
+        "pricePerUnit": "CHF 4.95 / pack",
+        "storage": "Chilled 2–6°C",
+        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 345,
+        "proteinG": 23.0,
+        "carbsG": 1.5,
+        "fatG": 27.5,
+        "fiberG": 0.0
+      }
+    },
+    {
       "id": "live-ch-denner-27",
       "supermarket": "Denner",
       "chainKey": "denner",
@@ -2634,26 +2602,26 @@
       }
     },
     {
-      "id": "live-ch-denner-79",
+      "id": "live-ch-denner-41",
       "supermarket": "Denner",
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Castelbarco Amarone della Valpolicella DOCG Classico",
-      "originalPrice": 149.7,
-      "salePrice": 89.7,
-      "discountPercent": 40,
+      "item": "Epicuro Rosato Puglia IGP",
+      "originalPrice": 47.7,
+      "salePrice": 26.65,
+      "discountPercent": 44,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
-      "sourceUrl": "https://www.aktionis.ch/deals/castelbarco-amarone-della-valpolicella-docg-classico-1",
+      "sourceUrl": "https://www.aktionis.ch/deals/epicuro-rosato-puglia-igp-626",
       "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
       "isLiveScraped": true,
       "isAlcohol": true,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 89.70 / pack",
+        "pricePerUnit": "CHF 26.65 / pack",
         "storage": "Cellar / Chilled",
         "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
       },
@@ -2666,26 +2634,26 @@
       }
     },
     {
-      "id": "live-ch-denner-83",
+      "id": "live-ch-denner-42",
       "supermarket": "Denner",
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Faustino I Gran Reserva Rioja DOCa",
-      "originalPrice": 137.7,
-      "salePrice": 83.7,
-      "discountPercent": 39,
+      "item": "Birra Moretti",
+      "originalPrice": 52.8,
+      "salePrice": 29.5,
+      "discountPercent": 44,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
-      "sourceUrl": "https://www.aktionis.ch/deals/faustino-i-gran-reserva-rioja-doca-1",
+      "sourceUrl": "https://www.aktionis.ch/deals/birra-moretti-377",
       "flyerUrl": "https://www.kimbino.ch/denner/denner-aktionen-ab-10-12-2026-9499104/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/denner-28cdc84a--144.webp",
       "isLiveScraped": true,
       "isAlcohol": true,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 83.70 / pack",
+        "pricePerUnit": "CHF 29.50 / pack",
         "storage": "Cellar / Chilled",
         "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
       },
@@ -2709,7 +2677,7 @@
       "discountPercent": 40,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/fenchel-267",
       "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
@@ -2718,15 +2686,15 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 1.19 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Fresh / Cool crisper",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 48,
+        "proteinG": 1.3,
+        "carbsG": 9.8,
+        "fatG": 0.4,
+        "fiberG": 2.6
       }
     },
     {
@@ -2741,7 +2709,7 @@
       "discountPercent": 35,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Dairy",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/cheetos-xl-cheesepaprika",
       "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
@@ -2750,15 +2718,15 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 2.49 / pack",
-        "storage": "Chilled 2–6°C",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 345,
-        "proteinG": 23.0,
-        "carbsG": 1.5,
-        "fatG": 27.5,
-        "fiberG": 0.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -2805,7 +2773,7 @@
       "discountPercent": 33,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/fisher-s-choice-asc-dorade-royal-26",
       "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
@@ -2814,47 +2782,15 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 1.19 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Chilled 0–4°C",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-lidl-7",
-      "supermarket": "Lidl",
-      "chainKey": "lidl",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Malvoisie AOC",
-      "originalPrice": 11.95,
-      "salePrice": 7.95,
-      "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/malvoisie-aoc-155",
-      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Lidl",
-        "pricePerUnit": "CHF 7.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 185,
+        "proteinG": 20.5,
+        "carbsG": 0.0,
+        "fatG": 11.0,
+        "fiberG": 0.0
       }
     },
     {
@@ -3038,15 +2974,15 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 1.25 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 348,
+        "proteinG": 11.0,
+        "carbsG": 68.0,
+        "fatG": 2.4,
+        "fiberG": 4.0
       }
     },
     {
@@ -3061,7 +2997,7 @@
       "discountPercent": 25,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Bakery",
       "sourceUrl": "https://www.aktionis.ch/deals/berliner-mit-mehrfruchtfullung-18",
       "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
@@ -3070,47 +3006,15 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 0.59 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Cool bread box",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-lidl-16",
-      "supermarket": "Lidl",
-      "chainKey": "lidl",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "BAILEYS Original",
-      "originalPrice": 19.89,
-      "salePrice": 14.89,
-      "discountPercent": 25,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/baileys-original-47",
-      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Lidl",
-        "pricePerUnit": "CHF 14.89 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 265,
+        "proteinG": 8.5,
+        "carbsG": 49.0,
+        "fatG": 3.4,
+        "fiberG": 3.2
       }
     },
     {
@@ -3157,7 +3061,7 @@
       "discountPercent": 23,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/alesto-mini-nussmischungen-27",
       "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
@@ -3166,79 +3070,15 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 0.99 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-lidl-19",
-      "supermarket": "Lidl",
-      "chainKey": "lidl",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "TORRE DE FERRO Dão Reserva DOC (Aktion nur in der Westschweiz gültig)",
-      "originalPrice": 3.99,
-      "salePrice": 3.05,
-      "discountPercent": 23,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/torre-de-ferro-dao-reserva-doc-aktion-nur-in-der-westschweiz-gultig-39",
-      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Lidl",
-        "pricePerUnit": "CHF 3.05 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-lidl-20",
-      "supermarket": "Lidl",
-      "chainKey": "lidl",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "DURGOL Bad-/Küchenreiniger",
-      "originalPrice": 6.49,
-      "salePrice": 4.95,
-      "discountPercent": 23,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/durgol-bad-kuchenreiniger-19",
-      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Lidl",
-        "pricePerUnit": "CHF 4.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -3253,7 +3093,7 @@
       "discountPercent": 21,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Dairy",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/dar-vida-cracker-choco-au-lait-32",
       "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
@@ -3262,15 +3102,15 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 4.69 / pack",
-        "storage": "Chilled 2–6°C",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 68,
-        "proteinG": 5.2,
-        "carbsG": 4.8,
-        "fatG": 3.0,
-        "fiberG": 0.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -3338,6 +3178,134 @@
       }
     },
     {
+      "id": "live-ch-lidl-24",
+      "supermarket": "Lidl",
+      "chainKey": "lidl",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "NAUTICA ASC Crevetten mit Dip",
+      "originalPrice": 2.99,
+      "salePrice": 2.39,
+      "discountPercent": 20,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/nautica-asc-crevetten-mit-dip",
+      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Lidl",
+        "pricePerUnit": "CHF 2.39 / pack",
+        "storage": "Chilled 0–4°C",
+        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 185,
+        "proteinG": 20.5,
+        "carbsG": 0.0,
+        "fatG": 11.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-lidl-25",
+      "supermarket": "Lidl",
+      "chainKey": "lidl",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "DELUXE Mortadella mit Pistazien (Aktion nur im Tessin gültig)",
+      "originalPrice": 2.99,
+      "salePrice": 2.39,
+      "discountPercent": 20,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/deluxe-mortadella-mit-pistazien-aktion-nur-im-tessin-gultig-27",
+      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Lidl",
+        "pricePerUnit": "CHF 2.39 / pack",
+        "storage": "Chilled 0–4°C",
+        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-lidl-27",
+      "supermarket": "Lidl",
+      "chainKey": "lidl",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "QUALITÉ SUISSE Bio Weiderind Saftplätzli",
+      "originalPrice": 4.99,
+      "salePrice": 3.99,
+      "discountPercent": 20,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Protein",
+      "sourceUrl": "https://www.aktionis.ch/deals/qualite-suisse-bio-weiderind-saftplatzli",
+      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Lidl",
+        "pricePerUnit": "CHF 3.99 / pack",
+        "storage": "Chilled 0–4°C",
+        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-lidl-29",
+      "supermarket": "Lidl",
+      "chainKey": "lidl",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "ITALIAMO Asiago Käse DOP (Aktion nur im Tessin gültig)",
+      "originalPrice": 5.99,
+      "salePrice": 4.79,
+      "discountPercent": 20,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Dairy",
+      "sourceUrl": "https://www.aktionis.ch/deals/italiamo-asiago-kase-dop-aktion-nur-im-tessin-gultig-12",
+      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Lidl",
+        "pricePerUnit": "CHF 4.79 / pack",
+        "storage": "Chilled 2–6°C",
+        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 345,
+        "proteinG": 23.0,
+        "carbsG": 1.5,
+        "fatG": 27.5,
+        "fiberG": 0.0
+      }
+    },
+    {
       "id": "live-ch-lidl-1",
       "supermarket": "Lidl",
       "chainKey": "lidl",
@@ -3390,6 +3358,38 @@
       "specs": {
         "brand": "Lidl",
         "pricePerUnit": "CHF 3.65 / pack",
+        "storage": "Cellar / Chilled",
+        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 72,
+        "proteinG": 0.1,
+        "carbsG": 2.6,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-lidl-7",
+      "supermarket": "Lidl",
+      "chainKey": "lidl",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Malvoisie AOC",
+      "originalPrice": 11.95,
+      "salePrice": 7.95,
+      "discountPercent": 33,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Alcohol",
+      "sourceUrl": "https://www.aktionis.ch/deals/malvoisie-aoc-155",
+      "flyerUrl": "https://www.kimbino.ch/lidl/lidl-aktionen-ab-10-12-2026-9499109/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/lidl-1cc9377f--215.webp",
+      "isLiveScraped": true,
+      "isAlcohol": true,
+      "specs": {
+        "brand": "Lidl",
+        "pricePerUnit": "CHF 7.95 / pack",
         "storage": "Cellar / Chilled",
         "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
       },
@@ -3701,7 +3701,7 @@
       "discountPercent": 41,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-19",
-      "category": "Carbs & Pantry",
+      "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/granini-fruchtsafte-171",
       "flyerUrl": "https://www.volg.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/volg-23523ed2--21.webp",
@@ -3710,15 +3710,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 13.80 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
@@ -3765,7 +3765,7 @@
       "discountPercent": 25,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-19",
-      "category": "Carbs & Pantry",
+      "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/ananas-extra-sweet-45",
       "flyerUrl": "https://www.volg.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/volg-23523ed2--21.webp",
@@ -3774,15 +3774,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 2.95 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Fresh / Cool crisper",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 48,
+        "proteinG": 1.3,
+        "carbsG": 9.8,
+        "fatG": 0.4,
+        "fiberG": 2.6
       }
     },
     {
@@ -3797,7 +3797,7 @@
       "discountPercent": 25,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-19",
-      "category": "Carbs & Pantry",
+      "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/broccoli-295",
       "flyerUrl": "https://www.volg.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/volg-23523ed2--21.webp",
@@ -3806,15 +3806,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 3.35 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Fresh / Cool crisper",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 48,
+        "proteinG": 1.3,
+        "carbsG": 9.8,
+        "fatG": 0.4,
+        "fiberG": 2.6
       }
     },
     {
@@ -3829,7 +3829,7 @@
       "discountPercent": 22,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-19",
-      "category": "Carbs & Pantry",
+      "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/suttero-beefburger-12",
       "flyerUrl": "https://www.volg.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/volg-23523ed2--21.webp",
@@ -3838,15 +3838,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 4.90 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Chilled 0–4°C",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
       }
     },
     {
@@ -3861,7 +3861,7 @@
       "discountPercent": 22,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-19",
-      "category": "Carbs & Pantry",
+      "category": "Frozen",
       "sourceUrl": "https://www.aktionis.ch/deals/lusso-viennetta-36",
       "flyerUrl": "https://www.volg.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/volg-23523ed2--21.webp",
@@ -3870,14 +3870,14 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 6.95 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Freezer -18°C",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
+        "caloriesPer100g": 215,
+        "proteinG": 8.5,
+        "carbsG": 24.0,
+        "fatG": 9.2,
         "fiberG": 2.0
       }
     },
@@ -3902,15 +3902,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 2.60 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 348,
+        "proteinG": 11.0,
+        "carbsG": 68.0,
+        "fatG": 2.4,
+        "fiberG": 4.0
       }
     },
     {
@@ -3934,15 +3934,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 10.90 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 348,
+        "proteinG": 11.0,
+        "carbsG": 68.0,
+        "fatG": 2.4,
+        "fiberG": 4.0
       }
     },
     {
@@ -3989,7 +3989,7 @@
       "discountPercent": 20,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-19",
-      "category": "Carbs & Pantry",
+      "category": "Bakery",
       "sourceUrl": "https://www.aktionis.ch/deals/leisi-quick-blatterteig-26",
       "flyerUrl": "https://www.volg.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/volg-23523ed2--21.webp",
@@ -3998,15 +3998,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 2.65 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Cool bread box",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 265,
+        "proteinG": 8.5,
+        "carbsG": 49.0,
+        "fatG": 3.4,
+        "fiberG": 3.2
       }
     },
     {
@@ -4053,7 +4053,7 @@
       "discountPercent": 20,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-19",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/kambly-apero-208",
       "flyerUrl": "https://www.volg.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/volg-23523ed2--21.webp",
@@ -4062,15 +4062,15 @@
       "specs": {
         "brand": "Volg",
         "pricePerUnit": "CHF 5.95 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -4213,7 +4213,7 @@
       "discountPercent": 49,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/maestrani-minor-giga-pack-xxl-48",
       "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
@@ -4222,15 +4222,15 @@
       "specs": {
         "brand": "Spar",
         "pricePerUnit": "CHF 21.50 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -4245,7 +4245,7 @@
       "discountPercent": 45,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/salametti-milano-2",
       "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
@@ -4254,47 +4254,15 @@
       "specs": {
         "brand": "Spar",
         "pricePerUnit": "CHF 3.80 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Chilled 0–4°C",
         "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-spar-4",
-      "supermarket": "Spar",
-      "chainKey": "spar",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Birra Moretti",
-      "originalPrice": 55.0,
-      "salePrice": 31.5,
-      "discountPercent": 42,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/birra-moretti-248",
-      "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Spar",
-        "pricePerUnit": "CHF 31.50 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 165,
+        "proteinG": 20.8,
+        "carbsG": 0.2,
+        "fatG": 8.4,
+        "fiberG": 0.0
       }
     },
     {
@@ -4309,7 +4277,7 @@
       "discountPercent": 40,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Protein",
+      "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/bschussig-3ei-hornli-grob",
       "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
@@ -4318,15 +4286,15 @@
       "specs": {
         "brand": "Spar",
         "pricePerUnit": "CHF 2.35 / pack",
-        "storage": "Chilled 0–4°C",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 143,
-        "proteinG": 12.6,
-        "carbsG": 0.7,
-        "fatG": 9.5,
-        "fiberG": 0.0
+        "caloriesPer100g": 348,
+        "proteinG": 11.0,
+        "carbsG": 68.0,
+        "fatG": 2.4,
+        "fiberG": 4.0
       }
     },
     {
@@ -4405,7 +4373,7 @@
       "discountPercent": 33,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/monster-ultra-white",
       "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
@@ -4414,79 +4382,15 @@
       "specs": {
         "brand": "Spar",
         "pricePerUnit": "CHF 1.20 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-spar-9",
-      "supermarket": "Spar",
-      "chainKey": "spar",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Rocca Rubia Riserva DOC, Santadi",
-      "originalPrice": 22.0,
-      "salePrice": 14.95,
-      "discountPercent": 32,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/rocca-rubia-riserva-doc-santadi-56",
-      "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Spar",
-        "pricePerUnit": "CHF 14.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-spar-10",
-      "supermarket": "Spar",
-      "chainKey": "spar",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Maga Color Pulver",
-      "originalPrice": 28.95,
-      "salePrice": 19.95,
-      "discountPercent": 31,
-      "unit": "Weekly Promo Pack",
-      "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/maga-color-pulver-159",
-      "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Spar",
-        "pricePerUnit": "CHF 19.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
@@ -4565,7 +4469,7 @@
       "discountPercent": 25,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/spar-patatli-27",
       "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
@@ -4574,15 +4478,15 @@
       "specs": {
         "brand": "Spar",
         "pricePerUnit": "CHF 2.20 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -4629,7 +4533,7 @@
       "discountPercent": 20,
       "unit": "Weekly Promo Pack",
       "validUntil": "2026-12-16",
-      "category": "Carbs & Pantry",
+      "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/ultje-cashew-erdnuss-mix-honig-salz-ultje-mandeln-erdnuss-mix-honig-salz",
       "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
@@ -4642,11 +4546,11 @@
         "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
       },
       "macros": {
-        "caloriesPer100g": 348,
-        "proteinG": 11.0,
-        "carbsG": 68.0,
-        "fatG": 2.4,
-        "fiberG": 4.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
@@ -4710,6 +4614,38 @@
         "proteinG": 23.0,
         "carbsG": 1.5,
         "fatG": 27.5,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-spar-4",
+      "supermarket": "Spar",
+      "chainKey": "spar",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Birra Moretti",
+      "originalPrice": 55.0,
+      "salePrice": 31.5,
+      "discountPercent": 42,
+      "unit": "Weekly Promo Pack",
+      "validUntil": "2026-12-16",
+      "category": "Alcohol",
+      "sourceUrl": "https://www.aktionis.ch/deals/birra-moretti-248",
+      "flyerUrl": "https://www.kimbino.ch/spar/spar-aktionen-ab-10-12-2026-9499120/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/spar-28cdc84a--143.webp",
+      "isLiveScraped": true,
+      "isAlcohol": true,
+      "specs": {
+        "brand": "Spar",
+        "pricePerUnit": "CHF 31.50 / pack",
+        "storage": "Cellar / Chilled",
+        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
+      },
+      "macros": {
+        "caloriesPer100g": 72,
+        "proteinG": 0.1,
+        "carbsG": 2.6,
+        "fatG": 0.0,
         "fiberG": 0.0
       }
     },
@@ -5002,483 +4938,515 @@
       }
     },
     {
-      "id": "live-ch-otto-s-1",
+      "id": "live-ch-otto-s-103",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Samsung Waschmaschine WW5100 8 kg",
-      "originalPrice": 1842.31,
-      "salePrice": 479.0,
-      "discountPercent": 74,
-      "unit": "8 kg",
+      "item": "Coca-Cola Original Taste 24 x 33 cl",
+      "originalPrice": 26.0,
+      "salePrice": 12.95,
+      "discountPercent": 50,
+      "unit": "24 x 33 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/samsung-waschmaschine-ww5100-8-kg-18",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-original-taste-24-x-33-cl-147",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 479.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-4",
+      "id": "live-ch-otto-s-104",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Tisch Venezia, weiss, 140 x 76 x 85 cm",
-      "originalPrice": 339.0,
-      "salePrice": 119.0,
-      "discountPercent": 64,
-      "unit": "Weekly Promo Pack",
+      "item": "Fanta Exotic 24 x 33 cl",
+      "originalPrice": 26.4,
+      "salePrice": 12.95,
+      "discountPercent": 50,
+      "unit": "24 x 33 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/tisch-venezia-weiss-140-x-76-x-85-cm-55",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/fanta-exotic-24-x-33-cl-56",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 119.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-5",
+      "id": "live-ch-otto-s-105",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Gartenlounge Basel grau",
-      "originalPrice": 1386.11,
-      "salePrice": 499.0,
-      "discountPercent": 64,
-      "unit": "Weekly Promo Pack",
+      "item": "Coca-Cola Vanilla 24 x 33 cl",
+      "originalPrice": 26.0,
+      "salePrice": 12.95,
+      "discountPercent": 50,
+      "unit": "24 x 33 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/gartenlounge-basel-grau-98",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-vanilla-24-x-33-cl-243",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 499.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-6",
+      "id": "live-ch-otto-s-106",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Dreame Saugroboter mit Absaugstation D20 Air Plus",
-      "originalPrice": 399.0,
-      "salePrice": 149.0,
-      "discountPercent": 62,
-      "unit": "Weekly Promo Pack",
+      "item": "Fanta Erdbeer/Kiwi 24 x 33 cl",
+      "originalPrice": 26.4,
+      "salePrice": 12.95,
+      "discountPercent": 50,
+      "unit": "24 x 33 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/dreame-saugroboter-mit-absaugstation-d20-air-plus-41",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/fanta-erdbeerkiwi-24-x-33-cl-15",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 149.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-8",
+      "id": "live-ch-otto-s-107",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Tisch Keri Keramik weiss/grau, 180 x 76 x 90 cm",
-      "originalPrice": 399.0,
-      "salePrice": 159.0,
-      "discountPercent": 60,
-      "unit": "Weekly Promo Pack",
+      "item": "Coca-Cola Zero Zucker 24 x 33 cl",
+      "originalPrice": 26.0,
+      "salePrice": 12.95,
+      "discountPercent": 50,
+      "unit": "24 x 33 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/tisch-keri-keramik-weissgrau-180-x-76-x-90-cm-52",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-zero-zucker-24-x-33-cl-101",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 159.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-9",
+      "id": "live-ch-otto-s-108",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Sherpa Trekkingstock Haku",
-      "originalPrice": 99.0,
-      "salePrice": 39.9,
-      "discountPercent": 59,
-      "unit": "Weekly Promo Pack",
+      "item": "Fanta Orange 24 x 33 cl",
+      "originalPrice": 26.4,
+      "salePrice": 12.95,
+      "discountPercent": 50,
+      "unit": "24 x 33 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/sherpa-trekkingstock-haku-42",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/fanta-orange-24-x-33-cl-209",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 39.90 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 12.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-10",
+      "id": "live-ch-otto-s-144",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Robusta Matratze Comfort Shine 120 x 17 x 200 cm",
-      "originalPrice": 645.0,
-      "salePrice": 259.0,
-      "discountPercent": 59,
-      "unit": "Weekly Promo Pack",
+      "item": "Evian Nature Wasser 24 x 50 cl",
+      "originalPrice": 22.8,
+      "salePrice": 11.95,
+      "discountPercent": 47,
+      "unit": "24 x 50 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/robusta-matratze-comfort-shine-120-x-17-x-200-cm-37",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/evian-nature-wasser-24-x-50-cl-30",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 259.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 11.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-13",
+      "id": "live-ch-otto-s-164",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Ultra Volume Conditioner 1000 ml",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "1000 ml",
+      "item": "Corona Cero 0.0% alkoholfrei 6 x 33 cl",
+      "originalPrice": 10.5,
+      "salePrice": 5.95,
+      "discountPercent": 43,
+      "unit": "6 x 33 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-ultra-volume-conditioner-1000-ml-17",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/corona-cero-00-6-x-33-cl-67",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 5.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-14",
+      "id": "live-ch-otto-s-182",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Curls & Waves Conditioner 1000 ml",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "1000 ml",
+      "item": "Chio Jumpys Sunny Paprika 3 x 100 g",
+      "originalPrice": 8.55,
+      "salePrice": 4.95,
+      "discountPercent": 42,
+      "unit": "3 x 100 g",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-curls-waves-conditioner-1000-ml-16",
+      "category": "Snacks",
+      "sourceUrl": "https://www.aktionis.ch/deals/chio-jumpys-sunny-paprika-3-x-100-g-87",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 4.95 / pack",
+        "storage": "Dry Pantry",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 495,
+        "proteinG": 6.5,
+        "carbsG": 55.0,
+        "fatG": 27.0,
+        "fiberG": 3.5
       }
     },
     {
-      "id": "live-ch-otto-s-15",
+      "id": "live-ch-otto-s-186",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Pure Hydration Conditioner 1000 ml",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "1000 ml",
+      "item": "Coca-Cola 18 x 50 cl (12 + 6)",
+      "originalPrice": 27.9,
+      "salePrice": 15.95,
+      "discountPercent": 42,
+      "unit": "18 x 50 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-pure-hydration-conditioner-1000-ml",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-18-x-50-cl-12-6-54",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 15.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-16",
+      "id": "live-ch-otto-s-196",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Bond Pro Conditioner 1000 ml",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "1000 ml",
+      "item": "Fanta Orange 12 x 50 cl (8+4 gratis)",
+      "originalPrice": 18.6,
+      "salePrice": 10.95,
+      "discountPercent": 41,
+      "unit": "12 x 50 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-bond-pro-conditioner-1000-ml",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/fanta-orange-12-x-50-cl-8-4-gratis-60",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 10.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-17",
+      "id": "live-ch-otto-s-197",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Rich Repair Conditioner 1000 ml",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "1000 ml",
+      "item": "Sprite Lemon/Lime 12 x 50 cl (8 + 4)",
+      "originalPrice": 18.6,
+      "salePrice": 10.95,
+      "discountPercent": 41,
+      "unit": "12 x 50 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-rich-repair-conditioner-1000-ml-8",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/sprite-lemonlime-12-x-50-cl-8-4-52",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 10.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-18",
+      "id": "live-ch-otto-s-198",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Blondes & Highlights Conditioner",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "Weekly Promo Pack",
+      "item": "Fanta Shokata 12 x 50 cl (8 + 4)",
+      "originalPrice": 18.6,
+      "salePrice": 10.95,
+      "discountPercent": 41,
+      "unit": "12 x 50 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-blondes-highlights-conditioner",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/fanta-shokata-12-x-50-cl-8-4-51",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 10.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-19",
+      "id": "live-ch-otto-s-199",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Color Extra Rich Conditioner 1000 ml",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "1000 ml",
+      "item": "Fanta Exotic 12 x 50 cl (8+4)",
+      "originalPrice": 18.6,
+      "salePrice": 10.95,
+      "discountPercent": 41,
+      "unit": "12 x 50 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-color-extra-rich-conditioner-1000-ml-53",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/fanta-exotic-12-x-50-cl-8-4-7",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 10.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-20",
+      "id": "live-ch-otto-s-200",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Goldwell Dualsenses Blondes & Highlights Conditioner 1000 ml",
-      "originalPrice": 64.75,
-      "salePrice": 27.95,
-      "discountPercent": 56,
-      "unit": "1000 ml",
+      "item": "Coca-Cola Zero 12 x 50 cl (8+4 gratis)",
+      "originalPrice": 18.6,
+      "salePrice": 10.95,
+      "discountPercent": 41,
+      "unit": "12 x 50 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/goldwell-dualsenses-blondes-highlights-conditioner-1000-ml-34",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-zero-12-x-50-cl-8-4-gratis-54",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 27.95 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 10.95 / pack",
+        "storage": "Pantry / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "live-ch-otto-s-201",
+      "supermarket": "Otto's",
+      "chainKey": "otto-s",
+      "country": "Switzerland",
+      "currency": "CHF",
+      "item": "Fanta Mango 12 x 50 cl (8 + 4)",
+      "originalPrice": 18.6,
+      "salePrice": 10.95,
+      "discountPercent": 41,
+      "unit": "12 x 50 cl",
+      "validUntil": "2026-12-22",
+      "category": "Drinks",
+      "sourceUrl": "https://www.aktionis.ch/deals/fanta-mango-12-x-50-cl-8-4-10",
+      "flyerUrl": "https://www.ottos.ch/",
+      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
+      "isLiveScraped": true,
+      "isAlcohol": false,
+      "specs": {
+        "brand": "Otto's",
+        "pricePerUnit": "CHF 10.95 / pack",
+        "storage": "Pantry / Chilled",
+        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+      },
+      "macros": {
+        "caloriesPer100g": 38,
+        "proteinG": 0.0,
+        "carbsG": 9.4,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
@@ -5493,152 +5461,56 @@
       "discountPercent": 55,
       "unit": "75 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
+      "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/solco-appassite-toskana-75-cl-45",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
-      "isAlcohol": false,
+      "isAlcohol": true,
       "specs": {
         "brand": "Otto's",
         "pricePerUnit": "CHF 8.95 / pack",
-        "storage": "Dry / Chilled",
+        "storage": "Cellar / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 72,
+        "proteinG": 0.1,
+        "carbsG": 2.6,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
-      "id": "live-ch-otto-s-33",
+      "id": "live-ch-otto-s-65",
       "supermarket": "Otto's",
       "chainKey": "otto-s",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Moroccanoil Hydrating Conditioner 1000 ml",
-      "originalPrice": 99.8,
-      "salePrice": 45.0,
-      "discountPercent": 54,
-      "unit": "1000 ml",
+      "item": "Pata Negra Reserva DO Valdepeñas 75 cl",
+      "originalPrice": 9.95,
+      "salePrice": 4.95,
+      "discountPercent": 50,
+      "unit": "75 cl",
       "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/moroccanoil-hydrating-conditioner-1000-ml-18",
+      "category": "Alcohol",
+      "sourceUrl": "https://www.aktionis.ch/deals/pata-negra-reserva-do-valdepenas-75-cl-19",
       "flyerUrl": "https://www.ottos.ch/",
       "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
       "isLiveScraped": true,
-      "isAlcohol": false,
+      "isAlcohol": true,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 45.00 / pack",
-        "storage": "Dry / Chilled",
+        "pricePerUnit": "CHF 4.95 / pack",
+        "storage": "Cellar / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },
       "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-otto-s-34",
-      "supermarket": "Otto's",
-      "chainKey": "otto-s",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Moroccanoil Moisture Repair Conditioner 1000 ml",
-      "originalPrice": 99.8,
-      "salePrice": 45.0,
-      "discountPercent": 54,
-      "unit": "1000 ml",
-      "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/moroccanoil-moisture-repair-conditioner-1000-ml-48",
-      "flyerUrl": "https://www.ottos.ch/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Otto's",
-        "pricePerUnit": "CHF 45.00 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-otto-s-37",
-      "supermarket": "Otto's",
-      "chainKey": "otto-s",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Vanish Oxi Action Pulver Pink 2400 g",
-      "originalPrice": 42.5,
-      "salePrice": 19.95,
-      "discountPercent": 53,
-      "unit": "2400 g",
-      "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/vanish-oxi-action-pulver-pink-2400-g-14",
-      "flyerUrl": "https://www.ottos.ch/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Otto's",
-        "pricePerUnit": "CHF 19.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
-      }
-    },
-    {
-      "id": "live-ch-otto-s-39",
-      "supermarket": "Otto's",
-      "chainKey": "otto-s",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Vanish Oxi Action Pulver Weiss 2400 g",
-      "originalPrice": 42.5,
-      "salePrice": 19.95,
-      "discountPercent": 53,
-      "unit": "2400 g",
-      "validUntil": "2026-12-22",
-      "category": "Carbs & Pantry",
-      "sourceUrl": "https://www.aktionis.ch/deals/vanish-oxi-action-pulver-weiss-2400-g-12",
-      "flyerUrl": "https://www.ottos.ch/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
-      "isLiveScraped": true,
-      "isAlcohol": false,
-      "specs": {
-        "brand": "Otto's",
-        "pricePerUnit": "CHF 19.95 / pack",
-        "storage": "Dry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
-      },
-      "macros": {
-        "caloriesPer100g": 180,
-        "proteinG": 6.0,
-        "carbsG": 22.0,
-        "fatG": 6.5,
-        "fiberG": 2.0
+        "caloriesPer100g": 72,
+        "proteinG": 0.1,
+        "carbsG": 2.6,
+        "fatG": 0.0,
+        "fiberG": 0.0
       }
     },
     {
@@ -5694,70 +5566,6 @@
       "specs": {
         "brand": "Otto's",
         "pricePerUnit": "CHF 15.95 / pack",
-        "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
-      },
-      "macros": {
-        "caloriesPer100g": 72,
-        "proteinG": 0.1,
-        "carbsG": 2.6,
-        "fatG": 0.0,
-        "fiberG": 0.0
-      }
-    },
-    {
-      "id": "live-ch-otto-s-114",
-      "supermarket": "Otto's",
-      "chainKey": "otto-s",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Aldegheri Santambrogio Amarone della Valpolicella Classico DOCG 75 cl",
-      "originalPrice": 59.9,
-      "salePrice": 29.95,
-      "discountPercent": 50,
-      "unit": "75 cl",
-      "validUntil": "2026-12-22",
-      "category": "Alcohol",
-      "sourceUrl": "https://www.aktionis.ch/deals/aldegheri-santambrogio-amarone-della-valpolicella-classico-docg-75-cl-55",
-      "flyerUrl": "https://www.ottos.ch/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
-      "isLiveScraped": true,
-      "isAlcohol": true,
-      "specs": {
-        "brand": "Otto's",
-        "pricePerUnit": "CHF 29.95 / pack",
-        "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
-      },
-      "macros": {
-        "caloriesPer100g": 72,
-        "proteinG": 0.1,
-        "carbsG": 2.6,
-        "fatG": 0.0,
-        "fiberG": 0.0
-      }
-    },
-    {
-      "id": "live-ch-otto-s-137",
-      "supermarket": "Otto's",
-      "chainKey": "otto-s",
-      "country": "Switzerland",
-      "currency": "CHF",
-      "item": "Conte di Campiano Spumante Rosé 75 cl",
-      "originalPrice": 13.5,
-      "salePrice": 6.95,
-      "discountPercent": 48,
-      "unit": "75 cl",
-      "validUntil": "2026-12-22",
-      "category": "Alcohol",
-      "sourceUrl": "https://www.aktionis.ch/deals/conte-di-campiano-spumante-rose-75-cl",
-      "flyerUrl": "https://www.ottos.ch/",
-      "imageUrl": "https://storage.cpstatic.ch/storage/vendor_logo_detailx2/ottos-bbce6b1b--600293.webp",
-      "isLiveScraped": true,
-      "isAlcohol": true,
-      "specs": {
-        "brand": "Otto's",
-        "pricePerUnit": "CHF 6.95 / pack",
         "storage": "Cellar / Chilled",
         "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
       },

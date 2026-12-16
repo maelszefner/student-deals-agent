@@ -34,126 +34,206 @@ USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
 
-NON_FOOD_KEYWORDS = (
-    "waschmittel",
-    "geschenkpapier",
-    "kapselmaschine",
-    "feuerzeug",
-    "geschirrspül",
-    "geschirrspul",
-    "toilettenpapier",
-    "wc-",
-    "wc ",
-    "shampoo",
-    "duschgel",
-    "zahnpasta",
-    "katzenfutter",
-    "hundefutter",
-    "pampers",
-    "windeln",
-    "socken",
-    "batterie",
-    "staubsauger",
-    "pfanne",
-    "bettwäsche",
-    "bettwasche",
-    "spielzeug",
-    "kosmetik",
-    "rasierer",
-    "deo ",
-    "creme ",
-    "putzmittel",
-    "weichspüler",
-    "weichspuler",
-    "spülmittel",
-    "spulmittel",
-    "müllsack",
-    "mullsack",
-    "servietten",
-    "kerze",
-    "blumenstrauss",
-    "pflanze",
-    "koffer",
-    "kleidung",
-    "schuhe",
-    "pullover",
-    "jacke",
-    "bademantel",
-    "handtuch",
-    "bohrmaschine",
-    "led-",
-    "glühbirne",
-    "duftkerze",
-    "tiernahrung",
-    "haushaltspapier",
-    "küchenpapier",
-    "gillette",
-    "ersatzklingen",
-    "klingen",
-    "oral-b",
-    "sensodyne",
-    "nivea",
-    "dove ",
-    "pantene",
-    "l'oréal",
-    "loreal",
-    "garnier",
-    "ariel",
-    "persil",
-    "omo ",
-    "finish ",
-    "calgon",
-    "bref ",
-    "ajax ",
-    "cif ",
-    "swiffer",
-    "duracell",
-    "energizer",
-    "frosch",
-    "lenor",
-    "vileda",
-    "tefal",
-    "kühlschrank",
-    "kaffeemaschine",
+def normalize_match_text(title: str) -> str:
+    """Normalize apostrophes, whitespace, and casing for accurate food/non-food matching."""
+    t = title.lower()
+    t = t.replace("\u2019", "'").replace("\u2018", "'").replace("\u00b4", "'").replace("`", "'")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+NON_FOOD_PATTERNS = (
+    # Beauty, cosmetics, skincare, haircare, hygiene
+    r"l'or[eé]al",
+    r"\bloreal\b",
+    r"\bschw[aä]rzkopf\b",
+    r"\bgliss\b",
+    r"\bgoldwell\b",
+    r"\bmoroccanoil\b",
+    r"\bnivea\b",
+    r"\bdove\b",
+    r"\bpantene\b",
+    r"\bgarnier\b",
+    r"\bmaybelline\b",
+    r"\brevlon\b",
+    r"\brituals\b",
+    r"\bweleda\b",
+    r"\beucerin\b",
+    r"\bcerave\b",
+    r"\bneutrogena\b",
+    r"\bvichy\b",
+    r"la roche",
+    r"\bconditioner\b",
+    r"\bshampoo\b",
+    r"sp[uü]lung",
+    r"haarmaske",
+    r"haarpflege",
+    r"gesichtspflege",
+    r"feuchtigkeitspflege",
+    r"tagespflege",
+    r"nachtpflege",
+    r"st[aä]rkende pflege",
+    r"\bpflege\b",
+    r"reinigungsgel",
+    r"waschgel",
+    r"\bserum\b",
+    r"\bmascara\b",
+    r"lippenstift",
+    r"\blipstick\b",
+    r"\bfoundation\b",
+    r"\bconcealer\b",
+    r"\beyeliner\b",
+    r"nagellack",
+    r"\bparf[uü]m\b",
+    r"eau de (?:toilette|parfum)",
+    r"bodylotion",
+    r"duschgel",
+    r"duschcreme",
+    r"\bpalmolive\b",
+    r"shower gel",
+    r"\bglade\b",
+    r"duftspray",
+    r"automatic spray",
+    r"fleeceshirt",
+    r"polsterstuhl",
+    r"\bsheba\b",
+    r"\bwhiskas\b",
+    r"\bfelix\b",
+    r"\bpedigree\b",
+    r"purina",
+    r"\bdeodorant\b",
+    r"\bdeo\b",
+    r"sonnencreme",
+    r"gesichtscreme",
+    r"handcreme",
+    r"\bsunscreen\b",
+    r"zahnpasta",
+    r"zahnb[uü]rste",
+    r"mundsp[uü]lung",
+    r"\boral-b\b",
+    r"\bsensodyne\b",
+    r"\bgillette\b",
+    r"ersatzklingen",
+    r"\bklingen\b",
+    r"rasierer",
+    r"kosmetik",
+    r"make-?up",
+    r"\bseife\b",
+    r"\bsoap\b",
+    r"\btampon",
+    r"wattepad",
+    r"wimpern",
+    # Cleaning, laundry, paper, appliances, electronics, furniture, pet, baby, stationery
+    r"waschmittel",
+    r"vollwaschmittel",
+    r"weichsp[uü]ler",
+    r"waschmaschine",
+    r"geschirrsp[uü]l",
+    r"maschinenreiniger",
+    r"sp[uü]lglanz",
+    r"sp[uü]lmittel",
+    r"putzmittel",
+    r"k[uü]chenreiniger",
+    r"badreiniger",
+    r"bad-/?k[uü]chenreiniger",
+    r"allzweckreiniger",
+    r"glasreiniger",
+    r"\bwc-",
+    r"\bdurgol\b",
+    r"\bvanish\b",
+    r"oxi action",
+    r"color pulver",
+    r"\bmaga color\b",
+    r"\blenor\b",
+    r"\bariel\b",
+    r"\bpersil\b",
+    r"\bomo\b",
+    r"\bfinish\b",
+    r"\bcalgon\b",
+    r"\bbref\b",
+    r"\bajax\b",
+    r"\bcif\b",
+    r"\bfrosch\b",
+    r"\bswiffer\b",
+    r"\bvileda\b",
+    r"\bsun (?:deep|boost|sp[uü]l)",
+    r"kopierpapier",
+    r"druckerpapier",
+    r"geschenkpapier",
+    r"toilettenpapier",
+    r"haushaltspapier",
+    r"haushaltst[uü]cher",
+    r"k[uü]chenpapier",
+    r"\bplenty\b",
+    r"servietten",
+    r"m[uü]llsack",
+    r"\bpampers\b",
+    r"\bwindeln\b",
+    r"feuchtt[uü]cher",
+    r"katzenfutter",
+    r"hundefutter",
+    r"tiernahrung",
+    r"\btoaster\b",
+    r"kapselmaschine",
+    r"kaffeemaschine",
+    r"k[uü]chenmaschine",
+    r"\btassimo\b",
+    r"\bcafissimo\b",
+    r"multifunktionaler roboter",
+    r"saugroboter",
+    r"staubsauger",
+    r"bluetooth",
+    r"\bspeaker\b",
+    r"lautsprecher",
+    r"kopfh[oö]rer",
+    r"fernseher",
+    r"\blaptop\b",
+    r"\btablet\b",
+    r"\bbatterie",
+    r"\bduracell\b",
+    r"\benergizer\b",
+    r"gl[uü]hbirne",
+    r"\bled-",
+    r"bohrmaschine",
+    r"\bpfanne\b",
+    r"kochtopf",
+    r"\btefal\b",
+    r"\bgeschirr\b",
+    r"k[uü]hlschrank",
+    r"matratze",
+    r"\btisch\b",
+    r"\bstuhl\b",
+    r"\bsofa\b",
+    r"gartenlounge",
+    r"\bregal\b",
+    r"bettw[aä]sche",
+    r"handtuch",
+    r"bademantel",
+    r"kleidung",
+    r"schuhe",
+    r"socken",
+    r"pullover",
+    r"\bjacke\b",
+    r"\bkoffer\b",
+    r"rucksack",
+    r"trekkingstock",
+    r"spielzeug",
+    r"\bkerze\b",
+    r"duftkerze",
+    r"blumenstrauss",
+    r"\bpflanze\b",
+    r"feuerzeug",
 )
 
-ALCOHOL_KEYWORDS = (
-    "wein",
-    "rotwein",
-    "weisswein",
-    "rosé",
-    "rose ",
-    "bier",
-    "champagner",
-    "prosecco",
-    "whisky",
-    "gin ",
-    "vodka",
-    "rum ",
-    "aperol",
-    "likör",
-    "likor",
-    "merlot",
-    "cabernet",
-    "pinot",
-    "chardonnay",
-    "ripasso",
-    "amarone",
-    "cava",
-    "sekt",
-    "cognac",
-    "grappa",
-    "spritz",
-    "feldschlösschen",
-    "heineken",
-    "carlsberg",
-    "rioja",
-    "primitivo",
-    "sauvignon",
-    "syrah",
-    "malbec",
-    "tequila",
-    "campari",
+NON_FOOD_REGEX = re.compile("|".join(NON_FOOD_PATTERNS), re.IGNORECASE)
+ALCOHOL_FREE_REGEX = re.compile(r"\b(?:ohne alkohol|alkoholfrei|sans alcool|sin alcohol|non[- ]alcoholic|0\.0\s*%)\b", re.IGNORECASE)
+ALCOHOL_REGEX = re.compile(
+    r"\b(?:rotwein|weisswein|weißwein|schaumwein|wein|ros[eé]|rosato|weinberg|bier|birra|beer|"
+    r"champagner|champagne|prosecco|spumante|cava|sekt|whisky|whiskey|gin|vodka|wodka|rum|tequila|"
+    r"aperol|campari|lik[oö]r|likor|baileys|merlot|cabernet|pinot|chardonnay|ripasso|amarone|"
+    r"primitivo|rioja|sauvignon|syrah|malbec|malvoisie|cognac|grappa|spritz|feldschl[oö]sschen|"
+    r"heineken|carlsberg|corona extra|moretti|appassite|valpolicella|barossa|costi[eè]res de n[iî]mes|"
+    r"d[aã]o reserva|reserva doc|valdepe[nñ]as)\b",
+    re.IGNORECASE,
 )
 
 # Registry of regional chains:
@@ -816,68 +896,14 @@ def parse_dates_from_text(text: str, default_days: int = 6) -> tuple[str | None,
     )
 
 
-def infer_category_and_macros(title: str) -> tuple[str, str, dict[str, float], bool]:
-    """Infer (category, storage, macros, isAlcohol) from product title."""
-    t = title.lower()
-    is_alc = any(k in t for k in ALCOHOL_KEYWORDS)
-    if is_alc:
-        return (
-            "Alcohol",
-            "Cellar / Chilled",
-            {"caloriesPer100g": 72, "proteinG": 0.1, "carbsG": 2.6, "fatG": 0.0, "fiberG": 0.0},
-            True,
-        )
+def infer_category_and_macros(title: str) -> tuple[str, str, dict[str, float], bool] | None:
+    """Strictly classify edible food/drink/snack/alcohol items; return None for non-food."""
+    t = normalize_match_text(title)
+    if not t or NON_FOOD_REGEX.search(t):
+        return None
 
-    if any(k in t for k in ("lachs", "fisch", "poulet", "hähnchen", "schwein", "rind", "kalb", "meat", "pollo", "cerdo", "ternera", "merluza", "salmón", "saumon", "boeuf", "steak", "braten", "hackfleisch", "schüfeli", "schufeli", "schinkli", "rippli", "filet", "entrecôte", "entrecote", "cervelat", "salami", "ei ", "eier", "huevos", "oeufs", "tofu", "schinken", "speck", "wurst", "jamón", "jamon", "atún", "atun", "thon", "crevette", "gamba", "tranche", "schnitzel", "kotelett")):
-        if any(k in t for k in ("lachs", "salmón", "saumon", "fisch", "thon", "atún", "atun", "gamba", "crevette")):
-            macros = {"caloriesPer100g": 185, "proteinG": 20.5, "carbsG": 0.0, "fatG": 11.0, "fiberG": 0.0}
-        elif any(k in t for k in ("ei ", "eier", "oeufs", "huevos")):
-            macros = {"caloriesPer100g": 143, "proteinG": 12.6, "carbsG": 0.7, "fatG": 9.5, "fiberG": 0.0}
-        else:
-            macros = {"caloriesPer100g": 165, "proteinG": 20.8, "carbsG": 0.2, "fatG": 8.4, "fiberG": 0.0}
-        return ("Protein", "Chilled 0–4°C", macros, False)
-
-    if any(k in t for k in ("käse", "kase", "cheese", "fromage", "queso", "milch", "lait", "leche", "joghurt", "yogur", "yaourt", "butter", "beurre", "rahm", "crème", "creme", "mozzarella", "emmental", "gruyère", "gruyere", "raclette", "fondue", "mascarpone", "skyr", "quark", "feta", "parmesan")):
-        if any(k in t for k in ("milch", "lait", "leche", "joghurt", "yogur", "yaourt", "skyr")):
-            macros = {"caloriesPer100g": 68, "proteinG": 5.2, "carbsG": 4.8, "fatG": 3.0, "fiberG": 0.0}
-        elif "butter" in t or "beurre" in t:
-            macros = {"caloriesPer100g": 717, "proteinG": 0.9, "carbsG": 0.1, "fatG": 81.0, "fiberG": 0.0}
-        else:
-            macros = {"caloriesPer100g": 345, "proteinG": 23.0, "carbsG": 1.5, "fatG": 27.5, "fiberG": 0.0}
-        return ("Dairy", "Chilled 2–6°C", macros, False)
-
-    if any(k in t for k in ("apfel", "äpfel", "birne", "banan", "orange", "mandarin", "clementin", "avocado", "tomat", "salat", "spinat", "kartoffel", "patata", "pomme", "gemüse", "legume", "verdura", "trauben", "beeren", "erdbeer", "mango", "kiwi", "pilz", "champignon", "zwiebel", "zitrone", "karotte", "paprika")):
-        return (
-            "Produce",
-            "Fresh / Cool crisper",
-            {"caloriesPer100g": 48, "proteinG": 1.3, "carbsG": 9.8, "fatG": 0.4, "fiberG": 2.6},
-            False,
-        )
-
-    if any(k in t for k in ("teigwaren", "pasta", "spaghetti", "penne", "rice", "reis", "riz", "arroz", "öl", "olivenöl", "huile", "aceite", "mehl", "farine", "harina", "müsli", "hafer", "kaffee", "café", "cafe", "nespresso", "sauce", "pesto", "honig", "confit", "nutella", "linsen", "bohne", "garbanzo", "thunfisch", "konserve")):
-        if "öl" in t or "huile" in t or "aceite" in t:
-            macros = {"caloriesPer100g": 884, "proteinG": 0.0, "carbsG": 0.0, "fatG": 100.0, "fiberG": 0.0}
-        else:
-            macros = {"caloriesPer100g": 348, "proteinG": 11.0, "carbsG": 68.0, "fatG": 2.4, "fiberG": 4.0}
-        return ("Carbs & Pantry", "Dry Pantry", macros, False)
-
-    if any(k in t for k in ("pizza", "tiefkühl", "glace", "eis ", "helado", "frozen", "pommes frites", "lasagne", "fish fingers", "surgelé")):
-        return (
-            "Frozen",
-            "Freezer -18°C",
-            {"caloriesPer100g": 215, "proteinG": 8.5, "carbsG": 24.0, "fatG": 9.2, "fiberG": 2.0},
-            False,
-        )
-
-    if any(k in t for k in ("brot", "pain", "pan ", "croissant", "baguette", "brötchen", "toast", "brioche", "gipfeli")):
-        return (
-            "Bakery",
-            "Cool bread box",
-            {"caloriesPer100g": 265, "proteinG": 8.5, "carbsG": 49.0, "fatG": 3.4, "fiberG": 3.2},
-            False,
-        )
-
-    if any(k in t for k in ("cola", "fanta", "sprite", "wasser", "mineral", "saft", "jus", "zumo", "red bull", "eistee", "ice tea", "nestea", "schweppes", "evian", "san pellegrino", "smoothie")):
+    # 1. Non-alcoholic beverages labeled "ohne Alkohol" stay Drinks
+    if ALCOHOL_FREE_REGEX.search(t):
         return (
             "Drinks",
             "Pantry / Chilled",
@@ -885,7 +911,43 @@ def infer_category_and_macros(title: str) -> tuple[str, str, dict[str, float], b
             False,
         )
 
-    if any(k in t for k in ("schokolad", "chocolate", "chocolat", "lindt", "milka", "ferrero", "chips", "pringles", "haribo", "keks", "biscuit", "galleta", "nüsse", "nuts", "panettone")):
+    # 2. Alcohol (strict word boundaries so "Schwein" never matches "Wein")
+    if ALCOHOL_REGEX.search(t):
+        return (
+            "Alcohol",
+            "Cellar / Chilled",
+            {"caloriesPer100g": 72, "proteinG": 0.1, "carbsG": 2.6, "fatG": 0.0, "fiberG": 0.0},
+            True,
+        )
+
+    # 3. Protein (meat, poultry, fish, seafood, eggs, tofu, charcuterie)
+    if re.search(
+        r"(?:lachs|r[aä]ucherlachs|raucht?lachs|fischst[aä]bchen|fisch|dorsch|dorade|thunfisch|at[uú]n|"
+        r"\bthon\b|crevetten|gamba|shrimp|saumon|salm[oó]n|poulet|h[aä]hnchen|chicken|schwein|"
+        r"schweinsbraten|schweinshals|\brind\b|rindsentrec[oô]te|rindspl[aä]tzli|saftpl[aä]tzli|\bkalb\b|kalbsnierst[uü]ck|"
+        r"cordon\s*bleu|schnitzel|kotelett|steak|hackfleisch|braten|beefburger|\bbeef\b|filet|"
+        r"sch[uü]feli|schinkli|rippli|schinken|rohschinken|hinterschinken|speck|salami|salametti|"
+        r"wurst|bratw[uü]rst|cervelat|mortadella|tofu|tranche|freilandeier|\beier\b|\bhuevos\b|\boeufs\b|jam[oó]n|"
+        r"\bmeat\b|pollo|cerdo|ternera|merluza|boeuf)",
+        t,
+    ):
+        if any(k in t for k in ("lachs", "salmón", "salmon", "saumon", "fisch", "thon", "atún", "atun", "gamba", "crevette", "dorsch", "dorade")):
+            macros = {"caloriesPer100g": 185, "proteinG": 20.5, "carbsG": 0.0, "fatG": 11.0, "fiberG": 0.0}
+        elif re.search(r"\b(?:eier|oeufs|huevos|freilandeier)\b", t):
+            macros = {"caloriesPer100g": 143, "proteinG": 12.6, "carbsG": 0.7, "fatG": 9.5, "fiberG": 0.0}
+        else:
+            macros = {"caloriesPer100g": 165, "proteinG": 20.8, "carbsG": 0.2, "fatG": 8.4, "fiberG": 0.0}
+        return ("Protein", "Chilled 0–4°C", macros, False)
+
+    # 4. Snacks & Sweets (checked BEFORE Dairy so "Choco au lait" / "Branches Milch" stay Snacks)
+    if re.search(
+        r"(?:schokolad|tafelschokolad|\bchoco\b|chocolate|chocolat|cailler|\bfrey\b|\blindt\b|\bmilka\b|"
+        r"maestrani|\bminor\b|ferrero|haribo|biscuit|kambly|dar-?vida|cracker|\bkeks|galleta|"
+        r"\bchips\b|\bchio\b|cheetos|pringles|n[uü]ssli|nussmischung|n[uü]sse|cashew|erdnuss|mandeln|"
+        r"pistazien|alesto|[uü]ltje|\bnuts\b|ap[eé]ro|apero|panettone|mini turtles|snickers|"
+        r"twix|oreo|popcorn|patatli)",
+        t,
+    ):
         return (
             "Snacks",
             "Dry Pantry",
@@ -893,12 +955,93 @@ def infer_category_and_macros(title: str) -> tuple[str, str, dict[str, float], b
             False,
         )
 
-    return (
-        "Carbs & Pantry",
-        "Dry / Chilled",
-        {"caloriesPer100g": 180, "proteinG": 6.0, "carbsG": 22.0, "fatG": 6.5, "fiberG": 2.0},
-        False,
-    )
+    # 5. Dairy & Cheese
+    if re.search(
+        r"(?:k[aä]se|schmelzk[aä]se|tr[uü]ffelk[aä]se|raclette|fondue|mozzarella|emmental|gruy[eè]re|"
+        r"parmesan|feta|\bcheese\b|fromage|queso|milch|\blait\b|leche|joghurt|naturjoghurt|"
+        r"yogur|yaourt|\bskyr\b|quark|butter|beurre|\brahm\b|mascarpone|ricotta|cottage)",
+        t,
+    ):
+        if any(k in t for k in ("milch", "lait", "leche", "joghurt", "yogur", "yaourt", "skyr", "quark")):
+            macros = {"caloriesPer100g": 68, "proteinG": 5.2, "carbsG": 4.8, "fatG": 3.0, "fiberG": 0.0}
+        elif "butter" in t or "beurre" in t:
+            macros = {"caloriesPer100g": 717, "proteinG": 0.9, "carbsG": 0.1, "fatG": 81.0, "fiberG": 0.0}
+        else:
+            macros = {"caloriesPer100g": 345, "proteinG": 23.0, "carbsG": 1.5, "fatG": 27.5, "fiberG": 0.0}
+        return ("Dairy", "Chilled 2–6°C", macros, False)
+
+    # 6. Drinks (checked BEFORE Produce so "Fanta Orange" / "Granini Orangensaft" classify as Drinks)
+    if re.search(
+        r"(?:cola|coca-cola|pepsi|fanta|sprite|schweppes|wasser|mineral|fruchts[aä]ft|orangensaft|saft|\bjus\b|"
+        r"zumo|granini|red bull|monster ultra|monster energy|eistee|ice tea|nestea|evian|"
+        r"san pellegrino|smoothie|sauser|mo[uû]t de raisin|apfelschorle|rivella|sinalco|"
+        r"limonade|\btonic\b|bitter lemon|fruchtcocktail)",
+        t,
+    ):
+        return (
+            "Drinks",
+            "Pantry / Chilled",
+            {"caloriesPer100g": 38, "proteinG": 0.0, "carbsG": 9.4, "fatG": 0.0, "fiberG": 0.0},
+            False,
+        )
+
+    # 7. Produce (Fruit & Veg)
+    if re.search(
+        r"(?:apfel|[aä]pfel|braeburn|birne|banan|orange|saftorange|mandarin|clementin|avocado|"
+        r"tomat|rispentomat|\bsalat\b|eisbergsalat|spinat|kartoffel|patata|gem[uü]se|essiggem[uü]se|"
+        r"legume|verdura|trauben|beeren|erdbeer|himbeer|blaubeer|mango|kiwi|\bkaki\b|ananas|"
+        r"broccoli|brokkoli|fenchel|pilz|champignon|zwiebel|zitrone|karotte|paprika|gurke|"
+        r"zucchini|knoblauch)",
+        t,
+    ):
+        return (
+            "Produce",
+            "Fresh / Cool crisper",
+            {"caloriesPer100g": 48, "proteinG": 1.3, "carbsG": 9.8, "fatG": 0.4, "fiberG": 2.6},
+            False,
+        )
+
+    # 8. Frozen Foods
+    if re.search(
+        r"(?:pizza|tiefk[uü]hl|\bglace\b|viennetta|helado|frozen|pommes frites|lasagne|surgel[eé]|bon gelati|eiscreme)",
+        t,
+    ):
+        return (
+            "Frozen",
+            "Freezer -18°C",
+            {"caloriesPer100g": 215, "proteinG": 8.5, "carbsG": 24.0, "fatG": 9.2, "fiberG": 2.0},
+            False,
+        )
+
+    # 9. Bakery
+    if re.search(
+        r"(?:brot|\bpain\b|croissant|baguette|br[oö]tchen|brioche|gipfeli|berliner|bl[aä]tterteig|\bkuchen\b|\btorte\b|\btoastbrot\b|\bzopf\b)",
+        t,
+    ):
+        return (
+            "Bakery",
+            "Cool bread box",
+            {"caloriesPer100g": 265, "proteinG": 8.5, "carbsG": 49.0, "fatG": 3.4, "fiberG": 3.2},
+            False,
+        )
+
+    # 10. Carbs & Pantry
+    if re.search(
+        r"(?:teigwaren|pasta|spaghetti|penne|h[oö]rnli|gnocchi|ravioli|tortellini|\breis\b|\brice\b|"
+        r"\briz\b|arroz|ben's original|oliven[oö]l|raps[oö]l|sonnenblumen[oö]l|aceto balsamico|"
+        r"\bessig\b|huile|aceite|mehl|farine|harina|m[uü]sli|hafer|\boats\b|kaffee|caf[eé]|"
+        r"espresso|\bsauce\b|pesto|\bmutti\b|honig|konfit[uü]re|confit|nutella|linsen|bohne|"
+        r"kichererbse|garbanzo|konserve|suppe|bouillon|gew[uü]rz|senf|mayonnaise|ketchup|tortilla|nudel)",
+        t,
+    ):
+        if any(k in t for k in ("öl", "ol", "huile", "aceite")):
+            macros = {"caloriesPer100g": 884, "proteinG": 0.0, "carbsG": 0.0, "fatG": 100.0, "fiberG": 0.0}
+        else:
+            macros = {"caloriesPer100g": 348, "proteinG": 11.0, "carbsG": 68.0, "fatG": 2.4, "fiberG": 4.0}
+        return ("Carbs & Pantry", "Dry Pantry", macros, False)
+
+    # Strict allowlist: reject unknown / non-edible items completely
+    return None
 
 
 def fetch_kimbino_flyers_for_chain(
@@ -1041,11 +1184,14 @@ def parse_aktionis_cards(
             continue
         title = html.unescape(title_m.group(1)).strip()
         title = re.sub(r"\s+", " ", title)
-        tl = title.lower()
-        if not title or tl in seen_titles:
+        tl = normalize_match_text(title)
+        if not title or tl in seen_titles or NON_FOOD_REGEX.search(tl):
             continue
-        if any(bad in tl for bad in NON_FOOD_KEYWORDS):
+
+        classified = infer_category_and_macros(title)
+        if classified is None:
             continue
+        category, storage, macros, is_alc = classified
 
         pnew_m = re.search(r'class="price-new"[^>]*>\s*([\d.,]+)', block)
         if not pnew_m:
@@ -1092,7 +1238,6 @@ def parse_aktionis_cards(
         unit_m = re.search(r"(\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:g|kg|ml|cl|l|dl|stück|st\.|pack|er-pack))\b", title, re.IGNORECASE)
         unit = unit_m.group(1).strip() if unit_m else "Weekly Promo Pack"
 
-        category, storage, macros, is_alc = infer_category_and_macros(title)
         seen_titles.add(tl)
 
         deal_obj = {
@@ -1158,9 +1303,13 @@ def fetch_dia_es_live_deals(flyer_url: str) -> list[dict[str, Any]]:
         if not name_m:
             continue
         title = html.unescape(name_m.group(1)).strip()
-        tl = title.lower()
-        if not title or tl in seen_titles or any(bad in tl for bad in NON_FOOD_KEYWORDS):
+        tl = normalize_match_text(title)
+        if not title or tl in seen_titles or NON_FOOD_REGEX.search(tl):
             continue
+        classified = infer_category_and_macros(title)
+        if classified is None:
+            continue
+        cat, storage, macros, is_alc = classified
         try:
             sale_price = round(float(m.group(1).replace(",", ".")), 2)
         except ValueError:
@@ -1184,7 +1333,6 @@ def fetch_dia_es_live_deals(flyer_url: str) -> list[dict[str, Any]]:
         disc_pct = max(10, min(75, round(((orig_price - sale_price) / orig_price) * 100)))
 
         img_m = re.search(r'src="(https://www\.dia\.es/product_images/[^"]+)"', chunk)
-        cat, storage, macros, is_alc = infer_category_and_macros(title)
         seen_titles.add(tl)
         deals.append(
             {
@@ -1254,11 +1402,14 @@ def fetch_mercadona_es_live_deals(flyer_url: str) -> list[dict[str, Any]]:
                 title = str(p.get("display_name") or "").strip()
                 if not title:
                     continue
+                classified = infer_category_and_macros(title)
+                if classified is None:
+                    continue
+                cat, storage, macros, is_alc = classified
                 disc_pct = max(5, min(80, round(((orig_price - sale_price) / orig_price) * 100)))
                 unit_size = pi.get("unit_size") or ""
                 size_fmt = pi.get("size_format") or ""
                 unit = f"{unit_size} {size_fmt}".strip() or "1 pack"
-                cat, storage, macros, is_alc = infer_category_and_macros(title)
                 deals.append(
                     {
                         "id": f"live-es-mercadona-{len(deals) + 1}",

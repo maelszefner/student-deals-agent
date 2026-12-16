@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-16T18:29:38Z",
+  "generatedAt": "2026-12-16T20:14:00Z",
   "totalChains": 61,
   "totalFlyers": 131,
-  "totalDeals": 581,
-  "liveScrapedDeals": 149,
+  "totalDeals": 575,
+  "liveScrapedDeals": 143,
   "regions": {
     "ch": {
       "country": "Switzerland",
       "currency": "CHF",
       "chains": 9,
       "flyers": 23,
-      "deals": 165,
-      "liveScrapedDeals": 149,
+      "deals": 159,
+      "liveScrapedDeals": 143,
       "file": "ch.json"
     },
     "fr": {

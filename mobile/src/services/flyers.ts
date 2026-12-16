@@ -16,8 +16,18 @@ export interface FlyersAndDealsResult {
   source: 'remote' | 'cache' | 'bundled';
 }
 
-const REGION_CACHE_PREFIX = 'snatch_flyers_region_v1_';
+const REGION_CACHE_PREFIX = 'snatch_flyers_region_v2_';
 const REGION_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
+const NON_EDIBLE_REGEX =
+  /l'or[eé]al|loreal|schwarzkopf|gliss|goldwell|moroccanoil|nivea|\bdove\b|pantene|garnier|maybelline|revlon|rituals|weleda|eucerin|cerave|neutrogena|\bpalmolive\b|duschcreme|\bconditioner\b|\bshampoo\b|sp[uü]lung|haarmaske|gesichtspflege|feuchtigkeitspflege|tagespflege|nachtpflege|reinigungsgel|waschgel|\bmascara\b|lippenstift|lipstick|foundation|concealer|nagellack|parf[uü]m|bodylotion|duschgel|shower gel|\bdeodorant\b|zahnpasta|oral-b|sensodyne|gillette|ersatzklingen|rasierer|kosmetik|make-?up|waschmittel|waschmaschine|maschinenreiniger|sp[uü]lglanz|sp[uü]lmittel|putzmittel|durgol|\bvanish\b|oxi action|color pulver|kopierpapier|geschenkpapier|toilettenpapier|haushaltst[uü]cher|k[uü]chenpapier|\bplenty\b|\bglade\b|duftspray|fleeceshirt|polsterstuhl|\bsheba\b|\bwhiskas\b|\btoaster\b|kapselmaschine|kaffeemaschine|k[uü]chenmaschine|\btassimo\b|\bcafissimo\b|saugroboter|staubsauger|bluetooth|\bspeaker\b|matratze|\btisch\b|gartenlounge|trekkingstock|maga color|pampers|windeln|katzenfutter|hundefutter/i;
+
+export function isEdibleDeal(deal: Deal): boolean {
+  const norm = `${deal.item || ''} ${deal.category || ''}`
+    .replace(/[\u2018\u2019\u00B4`]/g, "'")
+    .trim();
+  return Boolean(norm) && !NON_EDIBLE_REGEX.test(norm);
+}
 
 interface CachedRegionEntry {
   fetchedAt: number;
@@ -349,6 +359,7 @@ export async function fetchFlyersAndDeals(
     }
 
     for (const deal of res.payload.deals) {
+      if (!isEdibleDeal(deal)) continue;
       if (deal.isAlcohol && !includeAlcohol) continue;
       if (!hasSelection || selectedStores.some((s) => storesMatch(deal.supermarket, s))) {
         collectedDeals.push(normalizeDealCurrency(deal, res.payload.currency, targetCurrency));
@@ -358,6 +369,7 @@ export async function fetchFlyersAndDeals(
 
   // Merge cloud agent deals from data/latest.json
   for (const deal of latestRes.payload.deals) {
+    if (!isEdibleDeal(deal)) continue;
     if (deal.isAlcohol && !includeAlcohol) continue;
     if (!hasSelection || selectedStores.some((s) => storesMatch(deal.supermarket, s))) {
       collectedDeals.push(

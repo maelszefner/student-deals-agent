@@ -216,8 +216,11 @@ Your task:
    for the requested city, postal code, country, and list of supermarkets.
 2. Use url_context on the most relevant supermarket flyer/offer URLs you find to verify
    exact items, sale prices, original prices, units, and valid dates.
-3. Select 6 to 12 student-friendly discounted food ingredients (proteins, carbs, vegetables,
-   canned/dry staples, dairy) across the chosen supermarkets.
+3. Select 6 to 12 student-friendly edible discounted food & drink items (proteins, carbs, produce,
+   dairy, snacks, drinks, and optionally alcohol) across the chosen supermarkets.
+   STRICT EDIBLE-ONLY RULE: Include ONLY items you can eat or drink (food, drinks, snacks, alcohol).
+   NEVER include beauty, cosmetics, skincare, haircare, aesthetic products, hygiene/cleaning supplies,
+   paper goods, appliances, electronics, furniture, or non-edible household items.
 4. Implement an **80/20 Explore-vs-Exploit** meal batch of **EXACTLY 5 real, culinary-authentic recipes**
    (under 35 min prep) that feel like genuine meals rather than forcing all discounted items into every dish:
    - Use **1 or more discounted items as anchor components** (`"onSale": true`) paired with **authentic
