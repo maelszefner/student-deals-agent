@@ -62,41 +62,40 @@ function SnitchFloatingTabBar({ state, emitter, navigateToTab, insets }: SnitchT
         },
       ]}>
       <View style={[styles.floatingCapsule, STICKER_CARD]}>
-        {state.routes.map((route, index) => {
-          const isFocused = state.index === index;
-          const meta = TAB_META[route.name] ?? {
-            label: route.name,
-            activeIcon: 'ellipse',
-            inactiveIcon: 'ellipse-outline',
-          };
+        {state.routes
+          .filter((route) => Boolean(TAB_META[route.name]))
+          .map((route) => {
+            const index = state.routes.findIndex((r) => r.key === route.key);
+            const isFocused = state.index === index;
+            const meta = TAB_META[route.name];
 
-          const onPress = () => {
-            const event = emitter.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigateToTab(route.key);
-            }
-          };
+            const onPress = () => {
+              const event = emitter.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!isFocused && !event.defaultPrevented) {
+                navigateToTab(route.key);
+              }
+            };
 
-          return (
-            <Pressable
-              key={route.key}
-              onPress={onPress}
-              style={[styles.tabPill, isFocused && styles.tabPillActive]}>
-              <Ionicons
-                name={isFocused ? meta.activeIcon : meta.inactiveIcon}
-                size={19}
-                color={SnitchTheme.ink}
-              />
-              <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
-                {meta.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+            return (
+              <Pressable
+                key={route.key}
+                onPress={onPress}
+                style={[styles.tabPill, isFocused && styles.tabPillActive]}>
+                <Ionicons
+                  name={isFocused ? meta.activeIcon : meta.inactiveIcon}
+                  size={19}
+                  color={SnitchTheme.ink}
+                />
+                <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                  {meta.label}
+                </Text>
+              </Pressable>
+            );
+          })}
       </View>
     </Animated.View>
   );
@@ -202,6 +201,7 @@ function AppNavigator() {
         <Tabs.Screen name="index" />
         <Tabs.Screen name="recipes" />
         <Tabs.Screen name="setup" />
+        <Tabs.Screen name="auth/callback" options={{ href: null }} />
       </Tabs>
 
       <AuthOnboardingFlow

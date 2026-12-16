@@ -46,6 +46,8 @@ export function extractAuthParamsFromUrl(url: string): {
   }
 }
 
+const handledAuthCodes = new Set<string>();
+
 export async function completeAuthFromUrl(url: string): Promise<AuthOutcome | null> {
   const params = extractAuthParamsFromUrl(url);
 
@@ -54,8 +56,14 @@ export async function completeAuthFromUrl(url: string): Promise<AuthOutcome | nu
   }
 
   if (params.code) {
+    if (handledAuthCodes.has(params.code)) {
+      const { data } = await supabase.auth.getSession();
+      return { user: data.session?.user, session: data.session };
+    }
+    handledAuthCodes.add(params.code);
     const { data, error } = await supabase.auth.exchangeCodeForSession(params.code);
     if (error) {
+      handledAuthCodes.delete(params.code);
       throw new Error(error.message);
     }
     return { user: data.user ?? undefined, session: data.session };
