@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as Updates from 'expo-updates';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import {
   DEFAULT_CONFIG,
@@ -291,6 +291,7 @@ export async function triggerWorkflowRun(githubToken: string): Promise<void> {
 export async function registerForPushNotificationsAsync(): Promise<{
   token: string | null;
   permissionGranted: boolean;
+  canAskAgain: boolean;
   fcmConfigured: boolean;
   message: string;
 }> {
@@ -298,6 +299,7 @@ export async function registerForPushNotificationsAsync(): Promise<{
     return {
       token: null,
       permissionGranted: false,
+      canAskAgain: false,
       fcmConfigured: false,
       message: 'Push notifications are only supported on iOS and Android devices.',
     };
@@ -306,25 +308,48 @@ export async function registerForPushNotificationsAsync(): Promise<{
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('deals-alerts', {
       name: 'Weekly Deal Alerts',
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#D2FF00',
-    });
+    }).catch(() => {});
   }
 
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  let finalStatus = existingStatus;
-  if (existingStatus !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
+  const existing = await Notifications.getPermissionsAsync();
+  let finalStatus = existing.status;
+  let canAskAgain = existing.canAskAgain ?? true;
+
+  if (finalStatus !== 'granted') {
+    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
+      try {
+        const androidRes = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+        );
+        if (androidRes === PermissionsAndroid.RESULTS.GRANTED) {
+          finalStatus = Notifications.PermissionStatus.GRANTED;
+        } else if (androidRes === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+          canAskAgain = false;
+        }
+      } catch {
+        // Fall through to Expo Notifications request
+      }
+    }
+
+    if (finalStatus !== 'granted') {
+      const requested = await Notifications.requestPermissionsAsync();
+      finalStatus = requested.status;
+      canAskAgain = requested.canAskAgain ?? canAskAgain;
+    }
   }
 
   if (finalStatus !== 'granted') {
     return {
       token: null,
       permissionGranted: false,
+      canAskAgain,
       fcmConfigured: false,
-      message: 'Notification permission was denied.',
+      message: canAskAgain
+        ? 'Notification permission was denied.'
+        : 'Notifications are blocked in Android settings. Open Settings to enable them.',
     };
   }
 
@@ -332,6 +357,7 @@ export async function registerForPushNotificationsAsync(): Promise<{
     return {
       token: 'local-enabled',
       permissionGranted: true,
+      canAskAgain: true,
       fcmConfigured: false,
       message: 'Notification permission granted! (Remote push token requires a physical device.)',
     };
@@ -343,16 +369,23 @@ export async function registerForPushNotificationsAsync(): Promise<{
     return {
       token: 'local-enabled',
       permissionGranted: true,
+      canAskAgain: true,
       fcmConfigured: false,
       message: 'Notifications enabled on this device!',
     };
   }
 
   try {
-    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
+    const tokenData = await Promise.race([
+      Notifications.getExpoPushTokenAsync({ projectId }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Push token request timed out')), 5000)
+      ),
+    ]);
     return {
       token: tokenData.data,
       permissionGranted: true,
+      canAskAgain: true,
       fcmConfigured: true,
       message: 'Push notifications enabled! You will receive live drop alerts.',
     };
@@ -375,6 +408,7 @@ export async function registerForPushNotificationsAsync(): Promise<{
     return {
       token: 'local-enabled',
       permissionGranted: true,
+      canAskAgain: true,
       fcmConfigured: false,
       message: isFirebaseMissing
         ? 'Deal notifications enabled on this device! (Remote cloud push requires adding Firebase google-services.json in a future APK build.)'

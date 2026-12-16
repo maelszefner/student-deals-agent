@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Linking from 'expo-linking';
 import * as Location from 'expo-location';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Dimensions,
   Image,
@@ -978,7 +980,17 @@ export function AuthOnboardingFlow({
     setCustomStore('');
   };
 
+  const advanceAfterNotifications = () => {
+    if (pendingAuthRef.current?.email) {
+      navigateStep('handoff', 1);
+      return;
+    }
+    setLoginIntent('signup');
+    navigateStep('login', 1);
+  };
+
   const handleEnableNotificationsStep = async () => {
+    if (notifBusy) return;
     setNotifBusy(true);
     setErrorMsg(null);
     try {
@@ -986,12 +998,29 @@ export function AuthOnboardingFlow({
       if (res.token) {
         setExpoPushToken(res.token);
       }
+      if (!res.permissionGranted && !res.canAskAgain) {
+        setNotifBusy(false);
+        Alert.alert(
+          'Notifications are turned off',
+          'Android blocked the permission prompt. Open Snatch app settings to enable notifications?',
+          [
+            { text: 'Continue anyway', onPress: () => advanceAfterNotifications() },
+            {
+              text: 'Open Settings',
+              onPress: () => {
+                void Linking.openSettings();
+                advanceAfterNotifications();
+              },
+            },
+          ]
+        );
+        return;
+      }
+      advanceAfterNotifications();
     } catch {
-      // Proceed even if device/emulator doesn't support push tokens
+      advanceAfterNotifications();
     } finally {
       setNotifBusy(false);
-      setLoginIntent('signup');
-      navigateStep('login', 1);
     }
   };
 
@@ -2470,10 +2499,7 @@ export function AuthOnboardingFlow({
                 </Pressable>
 
                 <Pressable
-                  onPress={() => {
-                    setLoginIntent('signup');
-                    navigateStep('login', 1);
-                  }}
+                  onPress={() => advanceAfterNotifications()}
                   style={[styles.skipLink, { marginTop: 8 }]}>
                   <Text style={styles.skipLinkText}>Not now</Text>
                 </Pressable>
