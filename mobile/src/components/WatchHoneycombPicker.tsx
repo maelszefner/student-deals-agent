@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  interpolateColor,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -80,7 +79,7 @@ interface WatchBubbleItemProps {
   onSelect: (item: PlacedBubble) => void;
 }
 
-function WatchBubbleItem({
+const WatchBubbleItem = React.memo(function WatchBubbleItem({
   item,
   selected,
   panX,
@@ -93,26 +92,36 @@ function WatchBubbleItem({
   const bubbleBg = selected ? SnitchTheme.lime : item.option.color;
   const labelColor = selected ? SnitchTheme.ink : (item.option.textColor ?? '#FFFFFF');
 
-  const animatedContainerStyle = useAnimatedStyle(() => {
+  const animatedStyle = useAnimatedStyle(() => {
     const halfW = viewW.value / 2;
     const halfH = viewH.value / 2;
-    const radius = Math.max(120, Math.min(viewW.value, viewH.value) * 0.52);
-
     const dx = item.baseX + panX.value;
     const dy = item.baseY + panY.value;
+
+    // Fast off-screen cull: skip sqrt and trig for bubbles completely outside viewport
+    if (dx > halfW + 76 || dx < -halfW - 76 || dy > halfH + 76 || dy < -halfH - 76) {
+      return {
+        opacity: 0,
+        zIndex: 0,
+        transform: [{ translateX: -9999 }, { translateY: -9999 }, { scale: 0.1 }],
+      };
+    }
+
+    const radius = Math.max(120, Math.min(viewW.value, viewH.value) * 0.52);
     const dist = Math.sqrt(dx * dx + dy * dy);
+    const t = Math.min(dist / radius, 1.32);
+    const u = Math.max(0, 1 - t / 1.32);
+    const u2 = u * u;
 
-    const clamped = Math.min(dist / radius, 1.38);
-    const falloff = Math.cos((clamped / 1.38) * (Math.PI / 2));
-    const domeScale = 0.18 + 1.08 * Math.pow(Math.max(0, falloff), 1.35);
-
-    const pullFactor = 1 - 0.17 * Math.pow(Math.min(dist / (radius * 1.15), 1), 1.8);
+    const domeScale = 0.2 + 1.06 * (u * (0.45 + 0.55 * u));
+    const pullRatio = Math.min(dist / (radius * 1.15), 1);
+    const pullFactor = 1 - 0.17 * pullRatio * pullRatio;
     const renderX = dx * pullFactor;
     const renderY = dy * pullFactor;
 
-    const fadeT = Math.min(dist / radius, 1.25);
-    const opacity = 1 - 0.8 * Math.min(fadeT / 1.25, 1);
-    const zIndex = Math.round((1.5 - clamped) * 100) + (selected ? 25 : 0);
+    // Pure GPU opacity over #F5FDE0 cream background achieves exact radial color blend
+    const opacity = t < 0.35 ? 1 : Math.max(0, Math.min(1, u2 * 1.28));
+    const zIndex = Math.round((1.5 - t) * 100) + (selected ? 25 : 0);
 
     return {
       opacity,
@@ -125,43 +134,6 @@ function WatchBubbleItem({
     };
   });
 
-  const animatedCircleStyle = useAnimatedStyle(() => {
-    const radius = Math.max(120, Math.min(viewW.value, viewH.value) * 0.52);
-    const dx = item.baseX + panX.value;
-    const dy = item.baseY + panY.value;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    const fadeT = Math.min(dist / radius, 1.25);
-
-    const backgroundColor = interpolateColor(
-      fadeT,
-      [0, 0.4, 0.92, 1.25],
-      [bubbleBg, bubbleBg, '#EAF4CF', '#F5FDE0']
-    );
-    const borderColor = interpolateColor(
-      fadeT,
-      [0, 0.42, 0.95, 1.25],
-      ['#070924', selected ? '#070924' : '#6B7268', '#DDE8BF', '#F5FDE0']
-    );
-
-    return {
-      backgroundColor,
-      borderColor,
-      borderWidth: selected ? 3 : 2,
-    };
-  });
-
-  const animatedContentStyle = useAnimatedStyle(() => {
-    const radius = Math.max(120, Math.min(viewW.value, viewH.value) * 0.52);
-    const dx = item.baseX + panX.value;
-    const dy = item.baseY + panY.value;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    const clamped = Math.min(dist / radius, 1.38);
-    const falloff = Math.cos((clamped / 1.38) * (Math.PI / 2));
-    return {
-      opacity: 0.18 + 0.82 * Math.pow(Math.max(0, falloff), 0.9),
-    };
-  });
-
   const handlePress = () => {
     tapScale.value = withSequence(
       withSpring(1.18, { damping: 10, stiffness: 320 }),
@@ -171,26 +143,33 @@ function WatchBubbleItem({
   };
 
   return (
-    <Animated.View style={[styles.bubbleAnchor, animatedContainerStyle]}>
-      <Pressable onPress={handlePress} style={styles.bubblePressWrap}>
-        <Animated.View style={[styles.bubbleCircle, animatedCircleStyle]}>
-          <Animated.View style={[styles.bubbleContent, animatedContentStyle]}>
-            <Text style={styles.bubbleEmoji}>{item.option.emoji}</Text>
-            <Text numberOfLines={2} style={[styles.bubbleLabel, { color: labelColor }]}>
-              {item.option.label}
-            </Text>
-          </Animated.View>
+    <Animated.View
+      renderToHardwareTextureAndroid
+      style={[styles.bubbleAnchor, animatedStyle]}>
+      <Pressable
+        onPress={handlePress}
+        style={[
+          styles.bubbleCircle,
+          {
+            backgroundColor: bubbleBg,
+            borderColor: SnitchTheme.ink,
+            borderWidth: selected ? 3 : 2,
+          },
+        ]}>
+        <Text style={styles.bubbleEmoji}>{item.option.emoji}</Text>
+        <Text numberOfLines={2} style={[styles.bubbleLabel, { color: labelColor }]}>
+          {item.option.label}
+        </Text>
 
-          {selected ? (
-            <View style={styles.checkBadge}>
-              <Ionicons name="checkmark" size={11} color="#FFFFFF" />
-            </View>
-          ) : null}
-        </Animated.View>
+        {selected ? (
+          <View style={styles.checkBadge}>
+            <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+          </View>
+        ) : null}
       </Pressable>
     </Animated.View>
   );
-}
+});
 
 interface WatchHoneycombPickerProps {
   options: FoodStyleOption[];
@@ -211,6 +190,9 @@ export function WatchHoneycombPicker({
   const viewH = useSharedValue(360);
   const lastDragEndedAtRef = useRef(0);
 
+  const onToggleRef = useRef(onToggle);
+  onToggleRef.current = onToggle;
+
   const { placed, maxPanX, maxPanY } = useMemo(() => {
     const spiral = buildHexSpiralCoords(options.length);
     let mX = 160;
@@ -230,9 +212,9 @@ export function WatchHoneycombPicker({
     };
   }, [options]);
 
-  const markDragEnd = () => {
+  const markDragEnd = useCallback(() => {
     lastDragEndedAtRef.current = Date.now();
-  };
+  }, []);
 
   const panGesture = useMemo(
     () =>
@@ -265,7 +247,7 @@ export function WatchHoneycombPicker({
             rubberBandFactor: 0.55,
           });
         }),
-    [maxPanX, maxPanY, panX, panY, startX, startY]
+    [markDragEnd, maxPanX, maxPanY, panX, panY, startX, startY]
   );
 
   const handleLayout = (e: LayoutChangeEvent) => {
@@ -276,25 +258,28 @@ export function WatchHoneycombPicker({
     }
   };
 
-  const handleSelectItem = (item: PlacedBubble) => {
-    if (Date.now() - lastDragEndedAtRef.current < 110) return;
+  const handleSelectItem = useCallback(
+    (item: PlacedBubble) => {
+      if (Date.now() - lastDragEndedAtRef.current < 110) return;
 
-    const currentDx = item.baseX + panX.value;
-    const currentDy = item.baseY + panY.value;
-    const dist = Math.sqrt(currentDx * currentDx + currentDy * currentDy);
-    if (dist > 78) {
-      panX.value = withSpring(Math.max(-maxPanX, Math.min(maxPanX, -item.baseX)), {
-        damping: 18,
-        stiffness: 150,
-      });
-      panY.value = withSpring(Math.max(-maxPanY, Math.min(maxPanY, -item.baseY)), {
-        damping: 18,
-        stiffness: 150,
-      });
-    }
+      const currentDx = item.baseX + panX.value;
+      const currentDy = item.baseY + panY.value;
+      const dist = Math.sqrt(currentDx * currentDx + currentDy * currentDy);
+      if (dist > 78) {
+        panX.value = withSpring(Math.max(-maxPanX, Math.min(maxPanX, -item.baseX)), {
+          damping: 18,
+          stiffness: 150,
+        });
+        panY.value = withSpring(Math.max(-maxPanY, Math.min(maxPanY, -item.baseY)), {
+          damping: 18,
+          stiffness: 150,
+        });
+      }
 
-    onToggle(item.option.label);
-  };
+      onToggleRef.current(item.option.label);
+    },
+    [maxPanX, maxPanY, panX, panY]
+  );
 
   const optionByLabel = useMemo(() => {
     const map = new Map<string, FoodStyleOption>();
@@ -378,10 +363,6 @@ const styles = StyleSheet.create({
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
   },
-  bubblePressWrap: {
-    width: BUBBLE_SIZE,
-    height: BUBBLE_SIZE,
-  },
   bubbleCircle: {
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
@@ -389,10 +370,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
-  },
-  bubbleContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   bubbleEmoji: {
     fontSize: 23,
