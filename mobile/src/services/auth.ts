@@ -101,6 +101,24 @@ export async function signInWithGoogle(): Promise<AuthOutcome> {
     throw new Error('Could not generate Google sign-in link.');
   }
 
+  // Pre-flight check so an unconfigured provider surfaces a clean error instead of a raw 400 JSON page
+  try {
+    const preflight = await fetch(data.url, { method: 'GET', redirect: 'manual' });
+    if (preflight.status === 400) {
+      const errBody = await preflight.text().catch(() => '');
+      if (errBody.toLowerCase().includes('not enabled') || errBody.toLowerCase().includes('unsupported provider')) {
+        throw new Error(
+          'Google Sign-In is not enabled in Supabase yet. Enable Google under Supabase Auth → Providers and add your Google OAuth Client ID & Secret.'
+        );
+      }
+      throw new Error('Google Sign-In returned HTTP 400. Check your Supabase Google OAuth configuration.');
+    }
+  } catch (preErr) {
+    if (preErr instanceof Error && (preErr.message.includes('Google Sign-In') || preErr.message.includes('Supabase'))) {
+      throw preErr;
+    }
+  }
+
   const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_REDIRECT_URI, {
     showInRecents: true,
   });
@@ -151,6 +169,44 @@ export async function signUpWithEmail(
     session: data.session,
     needsEmailConfirmation: Boolean(data.user && !data.session),
   };
+}
+
+export async function verifyEmailSignupCode(
+  email: string,
+  code: string
+): Promise<AuthOutcome> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanToken = code.replace(/\s+/g, '').trim();
+  if (cleanToken.length < 6) {
+    throw new Error('Enter the 6-digit verification code sent to your email.');
+  }
+
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanToken,
+    type: 'signup',
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return {
+    user: data.user ?? undefined,
+    session: data.session,
+  };
+}
+
+export async function resendSignupCode(email: string): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase();
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+    options: { emailRedirectTo: AUTH_REDIRECT_URI },
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<AuthOutcome> {

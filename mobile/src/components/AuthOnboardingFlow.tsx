@@ -32,10 +32,12 @@ import {
   type CountryOption,
 } from '@/data/countries';
 import {
+  resendSignupCode,
   sendPasswordReset,
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
+  verifyEmailSignupCode,
 } from '@/services/auth';
 import { hydrateAllFromCloud } from '@/services/cloudSync';
 import {
@@ -187,6 +189,8 @@ export function AuthOnboardingFlow({
   const [googleLoading, setGoogleLoading] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [pendingOtpVerification, setPendingOtpVerification] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
 
   const [name, setName] = useState(seedProfile.name);
   const [countryInput, setCountryInput] = useState(
@@ -270,6 +274,8 @@ export function AuthOnboardingFlow({
       setStep(startStep);
       setErrorMsg(null);
       setInfoMsg(null);
+      setPendingOtpVerification(false);
+      setOtpCode('');
       setPasswordInput('');
       setShowPassword(false);
       setGoogleLoading(false);
@@ -530,6 +536,13 @@ export function AuthOnboardingFlow({
       return;
     }
 
+    // Never allow a signup flow to skip onboarding when name or supermarkets are missing
+    if (name.trim().length < 2 || selectedStores.length === 0) {
+      pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
+      navigateStep('name', 1);
+      return;
+    }
+
     pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
     navigateStep('handoff', 1);
   };
@@ -602,10 +615,9 @@ export function AuthOnboardingFlow({
             supermarkets: selectedStores,
             updatedAt: new Date().toISOString(),
           });
-          setLoginIntent('signin');
-          setInfoMsg(
-            `Confirmation link sent to ${clean}. Open your email to verify, then tap Sign in below.`
-          );
+          setPendingOtpVerification(true);
+          setOtpCode('');
+          setInfoMsg(`We sent a 6-digit code to ${clean}. Enter it below to finish.`);
           return;
         }
         await completeAuthenticatedFlow('email', clean, name);
@@ -624,6 +636,36 @@ export function AuthOnboardingFlow({
       } else {
         setErrorMsg(msg);
       }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyOtpSubmit = async () => {
+    Keyboard.dismiss();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setAuthBusy(true);
+    try {
+      const outcome = await verifyEmailSignupCode(emailInput, otpCode);
+      setPendingOtpVerification(false);
+      await completeAuthenticatedFlow('email', outcome.user?.email || emailInput.trim().toLowerCase(), name);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Invalid verification code.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setAuthBusy(true);
+    try {
+      await resendSignupCode(emailInput);
+      setInfoMsg(`Sent a fresh 6-digit code to ${emailInput.trim().toLowerCase()}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not resend verification code.');
     } finally {
       setAuthBusy(false);
     }
@@ -1331,100 +1373,150 @@ export function AuthOnboardingFlow({
                     </View>
                   ) : null}
 
-                  <Pressable
-                    onPress={() => void handleGoogleOAuthPress()}
-                    disabled={googleLoading || authBusy}
-                    style={[styles.googleBtn, STICKER_CARD]}>
-                    <View style={styles.googleBadge}>
-                      <Text style={styles.googleG}>G</Text>
-                    </View>
-                    <Text style={styles.googleBtnText}>
-                      {googleLoading ? 'Connecting Google...' : 'Continue with Google'}
-                    </Text>
-                    {googleLoading ? (
-                      <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                    ) : (
-                      <Ionicons name="arrow-forward" size={18} color={SnitchTheme.ink} />
-                    )}
-                  </Pressable>
-
-                  <View style={styles.orRow}>
-                    <View style={styles.orLine} />
-                    <Text style={styles.orText}>OR USE EMAIL & PASSWORD</Text>
-                    <View style={styles.orLine} />
-                  </View>
-
-                  <TextInput
-                    value={emailInput}
-                    onChangeText={(txt) => {
-                      setErrorMsg(null);
-                      setEmailInput(txt);
-                    }}
-                    placeholder={`${name.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'you'}@university.edu`}
-                    placeholderTextColor={SnitchTheme.muted}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[styles.lavenderInput, STICKER_CARD]}
-                  />
-
-                  <View style={[styles.passwordRow, STICKER_CARD]}>
-                    <TextInput
-                      value={passwordInput}
-                      onChangeText={(txt) => {
-                        setErrorMsg(null);
-                        setPasswordInput(txt);
-                      }}
-                      placeholder="Password (6+ chars)"
-                      placeholderTextColor={SnitchTheme.muted}
-                      secureTextEntry={!showPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      style={styles.passwordInput}
-                    />
-                    <Pressable
-                      onPress={() => setShowPassword((prev) => !prev)}
-                      hitSlop={10}
-                      style={styles.eyeBtn}>
-                      <Ionicons
-                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                        size={20}
-                        color={SnitchTheme.ink}
+                  {pendingOtpVerification ? (
+                    <View style={{ width: '100%', marginTop: 18 }}>
+                      <TextInput
+                        value={otpCode}
+                        onChangeText={(txt) => {
+                          setErrorMsg(null);
+                          setOtpCode(txt.replace(/[^0-9]/g, '').slice(0, 6));
+                        }}
+                        placeholder="6-digit code"
+                        placeholderTextColor={SnitchTheme.muted}
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        autoFocus
+                        style={[
+                          styles.lavenderInput,
+                          STICKER_CARD,
+                          { textAlign: 'center', letterSpacing: 6, fontSize: 22 },
+                        ]}
                       />
-                    </Pressable>
-                  </View>
 
-                  <View style={styles.authLinksRow}>
-                    <Pressable
-                      onPress={() => {
-                        setErrorMsg(null);
-                        setInfoMsg(null);
-                        setLoginIntent((prev) => (prev === 'signin' ? 'signup' : 'signin'));
-                      }}>
-                      <Text style={styles.authSwitchText}>
-                        {loginIntent === 'signin'
-                          ? 'New here? Create account'
-                          : 'Already have an account? Sign in'}
-                      </Text>
-                    </Pressable>
-
-                    {loginIntent === 'signin' ? (
-                      <Pressable onPress={() => void handleForgotPassword()} disabled={authBusy}>
-                        <Text style={styles.authSwitchText}>Forgot password?</Text>
+                      <View style={styles.authLinksRow}>
+                        <Pressable onPress={() => void handleResendOtp()} disabled={authBusy}>
+                          <Text style={styles.authSwitchText}>Resend code</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            setPendingOtpVerification(false);
+                            setOtpCode('');
+                            setInfoMsg(null);
+                            setErrorMsg(null);
+                          }}>
+                          <Text style={styles.authSwitchText}>Change email</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : (
+                    <>
+                      <Pressable
+                        onPress={() => void handleGoogleOAuthPress()}
+                        disabled={googleLoading || authBusy}
+                        style={[styles.googleBtn, STICKER_CARD]}>
+                        <View style={styles.googleBadge}>
+                          <Text style={styles.googleG}>G</Text>
+                        </View>
+                        <Text style={styles.googleBtnText}>
+                          {googleLoading ? 'Connecting Google...' : 'Continue with Google'}
+                        </Text>
+                        {googleLoading ? (
+                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                        ) : (
+                          <Ionicons name="arrow-forward" size={18} color={SnitchTheme.ink} />
+                        )}
                       </Pressable>
-                    ) : null}
-                  </View>
+
+                      <View style={styles.orRow}>
+                        <View style={styles.orLine} />
+                        <Text style={styles.orText}>OR USE EMAIL & PASSWORD</Text>
+                        <View style={styles.orLine} />
+                      </View>
+
+                      <TextInput
+                        value={emailInput}
+                        onChangeText={(txt) => {
+                          setErrorMsg(null);
+                          setEmailInput(txt);
+                        }}
+                        placeholder={`${name.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'you'}@university.edu`}
+                        placeholderTextColor={SnitchTheme.muted}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={[styles.lavenderInput, STICKER_CARD]}
+                      />
+
+                      <View style={[styles.passwordRow, STICKER_CARD]}>
+                        <TextInput
+                          value={passwordInput}
+                          onChangeText={(txt) => {
+                            setErrorMsg(null);
+                            setPasswordInput(txt);
+                          }}
+                          placeholder="Password (6+ chars)"
+                          placeholderTextColor={SnitchTheme.muted}
+                          secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          style={styles.passwordInput}
+                        />
+                        <Pressable
+                          onPress={() => setShowPassword((prev) => !prev)}
+                          hitSlop={10}
+                          style={styles.eyeBtn}>
+                          <Ionicons
+                            name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                            size={20}
+                            color={SnitchTheme.ink}
+                          />
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.authLinksRow}>
+                        <Pressable
+                          onPress={() => {
+                            setErrorMsg(null);
+                            setInfoMsg(null);
+                            if (loginIntent === 'signin') {
+                              setLoginIntent('signup');
+                              navigateStep('name', 1);
+                            } else {
+                              setLoginIntent('signin');
+                            }
+                          }}>
+                          <Text style={styles.authSwitchText}>
+                            {loginIntent === 'signin'
+                              ? 'New here? Get started'
+                              : 'Already have an account? Sign in'}
+                          </Text>
+                        </Pressable>
+
+                        {loginIntent === 'signin' ? (
+                          <Pressable onPress={() => void handleForgotPassword()} disabled={authBusy}>
+                            <Text style={styles.authSwitchText}>Forgot password?</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    </>
+                  )}
                 </ScrollView>
 
                 <Pressable
-                  onPress={() => void handleEmailAuthSubmit()}
+                  onPress={() =>
+                    void (pendingOtpVerification ? handleVerifyOtpSubmit() : handleEmailAuthSubmit())
+                  }
                   disabled={authBusy || googleLoading}
                   style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
                   {authBusy ? (
                     <ActivityIndicator size="small" color={SnitchTheme.ink} />
                   ) : (
                     <Text style={styles.btnPillText}>
-                      {loginIntent === 'signin' ? 'Sign in with email' : 'Create Snatch account'}
+                      {pendingOtpVerification
+                        ? 'Verify code & continue'
+                        : loginIntent === 'signin'
+                          ? 'Sign in with email'
+                          : 'Create Snatch account'}
                     </Text>
                   )}
                 </Pressable>

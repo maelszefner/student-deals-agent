@@ -2,7 +2,7 @@
   "region": "ch",
   "country": "Switzerland",
   "currency": "CHF",
-  "generatedAt": "2026-12-16T20:38:22Z",
+  "generatedAt": "2026-12-16T21:00:47Z",
   "flyers": [
     {
       "id": "flyer-ch-migros-1",
@@ -499,7 +499,7 @@
       "originalPrice": 2.25,
       "salePrice": 1.2,
       "discountPercent": 46,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/schweinsbraten-vom-hals-ip-suisse-59",
@@ -531,7 +531,7 @@
       "originalPrice": 19.9,
       "salePrice": 11.9,
       "discountPercent": 40,
-      "unit": "Weekly Promo Pack",
+      "unit": "300 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/migros-lachsruckenfilet-gerauchert-21",
@@ -559,11 +559,11 @@
       "chainKey": "migros",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Frey Chocolate Bars, 20-Pack",
+      "item": "Frey Chocolate Bars, 20-Pack (20 × 100 g)",
       "originalPrice": 46.4,
       "salePrice": 27.7,
       "discountPercent": 40,
-      "unit": "20-Pack",
+      "unit": "20 packs × 100 g",
       "validUntil": "2026-12-22",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/frey-tafelschokoladen-20er-pack-47",
@@ -573,9 +573,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Migros",
-        "pricePerUnit": "CHF 27.70 / pack",
+        "pricePerUnit": "CHF 1.39 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
+        "notes": "Multipack includes 20 containers of 100 g each. Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 495,
@@ -595,7 +595,7 @@
       "originalPrice": 14.0,
       "salePrice": 8.4,
       "discountPercent": 39,
-      "unit": "Weekly Promo Pack",
+      "unit": "1 kg",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/don-pollo-poulet-delice-21",
@@ -627,7 +627,7 @@
       "originalPrice": 2.5,
       "salePrice": 1.65,
       "discountPercent": 34,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/quick-mini-schufeli-ip-suisse-51",
@@ -659,7 +659,7 @@
       "originalPrice": 2.5,
       "salePrice": 1.65,
       "discountPercent": 34,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/quick-schufeli-ip-suisse-48",
@@ -691,7 +691,7 @@
       "originalPrice": 2.95,
       "salePrice": 1.95,
       "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/quick-nuss-schinkli-mini-ip-suisse-54",
@@ -723,7 +723,7 @@
       "originalPrice": 2.4,
       "salePrice": 1.6,
       "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/m-classic-quick-rollschinkli-stotzen-44",
@@ -755,7 +755,7 @@
       "originalPrice": 2.95,
       "salePrice": 1.95,
       "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/quick-nuss-schinkli-ip-suisse-48",
@@ -787,7 +787,7 @@
       "originalPrice": 11.93,
       "salePrice": 7.95,
       "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
+      "unit": "150 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/bundner-rohschinken-surchoix-150",
@@ -815,11 +815,11 @@
       "chainKey": "migros",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Pelican Cod Fish Fingers, MSC, Duo-Pack",
+      "item": "Pelican Cod Fish Fingers, MSC, Duo-Pack (2 × 720 g)",
       "originalPrice": 19.0,
       "salePrice": 12.95,
       "discountPercent": 31,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 720 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/pelican-fischstabchen-dorsch-msc-duo-pack-4",
@@ -829,9 +829,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Migros",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 6.47 / item",
         "storage": "Chilled 0–4°C",
-        "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
+        "notes": "Multipack includes 2 containers of 720 g each. Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 185,
@@ -851,7 +851,7 @@
       "originalPrice": 5.4,
       "salePrice": 3.75,
       "discountPercent": 30,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/rindsplatzli-a-la-minute-ip-suisse-4",
@@ -879,11 +879,11 @@
       "chainKey": "migros",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Party Mini Turtles, 3-Pack",
+      "item": "Party Mini Turtles, 3-Pack (3 × 150 g)",
       "originalPrice": 8.1,
       "salePrice": 5.65,
       "discountPercent": 30,
-      "unit": "3-Pack",
+      "unit": "3 packs × 150 g",
       "validUntil": "2026-12-22",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/party-mini-turtles-3er-pack-43",
@@ -893,9 +893,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Migros",
-        "pricePerUnit": "CHF 5.65 / pack",
+        "pricePerUnit": "CHF 1.88 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
+        "notes": "Multipack includes 3 containers of 150 g each. Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 495,
@@ -915,7 +915,7 @@
       "originalPrice": 9.95,
       "salePrice": 6.95,
       "discountPercent": 30,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 Stück",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/optigal-poulets-ganz-244",
@@ -943,11 +943,11 @@
       "chainKey": "migros",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Longobardi Chopped Tomatoes, 6-Pack",
+      "item": "Longobardi Chopped Tomatoes, 6-Pack (6 × 400 g)",
       "originalPrice": 9.0,
       "salePrice": 6.3,
       "discountPercent": 30,
-      "unit": "6-Pack",
+      "unit": "6 packs × 400 g",
       "validUntil": "2026-12-22",
       "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/longobardi-tomaten-gehackt-6er-pack-159",
@@ -957,9 +957,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Migros",
-        "pricePerUnit": "CHF 6.30 / pack",
+        "pricePerUnit": "CHF 1.05 / item",
         "storage": "Fresh / Cool crisper",
-        "notes": "Live weekly offer scraped for Migros (valid until 2026-12-22)."
+        "notes": "Multipack includes 6 containers of 400 g each. Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 48,
@@ -1011,7 +1011,7 @@
       "originalPrice": 2.15,
       "salePrice": 1.55,
       "discountPercent": 27,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/migros-pouletschnitzel-paniert-47",
@@ -1043,7 +1043,7 @@
       "originalPrice": 13.65,
       "salePrice": 9.95,
       "discountPercent": 27,
-      "unit": "Weekly Promo Pack",
+      "unit": "300 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/migros-bio-lachsfilets-mit-haut-4",
@@ -1107,7 +1107,7 @@
       "originalPrice": 14.85,
       "salePrice": 10.95,
       "discountPercent": 26,
-      "unit": "Weekly Promo Pack",
+      "unit": "450 g",
       "validUntil": "2026-12-22",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/migros-crevetten-roh-und-geschalt-asc-15",
@@ -1203,7 +1203,7 @@
       "originalPrice": 11.7,
       "salePrice": 5.85,
       "discountPercent": 50,
-      "unit": "6x50cl",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/ramseier-sauser-ohne-alkohol-6x50cl-16",
@@ -1213,9 +1213,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 5.85 / pack",
+        "pricePerUnit": "CHF 0.97 / item · CHF 1.95 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -1235,7 +1235,7 @@
       "originalPrice": 11.7,
       "salePrice": 5.85,
       "discountPercent": 50,
-      "unit": "6x50cl",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/ramseier-sauser-6x50cl-56",
@@ -1245,9 +1245,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 5.85 / pack",
+        "pricePerUnit": "CHF 0.97 / item · CHF 1.95 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -1299,7 +1299,7 @@
       "originalPrice": 19.95,
       "salePrice": 9.95,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "250ml",
       "validUntil": "2026-12-16",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/antica-modena-aceto-balsamico-3-blatt-aromatisch-3-jahre-gelagert-10",
@@ -1331,7 +1331,7 @@
       "originalPrice": 20.4,
       "salePrice": 10.2,
       "discountPercent": 50,
-      "unit": "6x1l",
+      "unit": "6 containers × 1 L (6.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/sauser-6x1l-17",
@@ -1341,9 +1341,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 10.20 / pack",
+        "pricePerUnit": "CHF 1.70 / item · CHF 1.70 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1 L each (6.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -1715,7 +1715,7 @@
       "originalPrice": 14.95,
       "salePrice": 8.95,
       "discountPercent": 40,
-      "unit": "6x1,5l",
+      "unit": "6 containers × 1.5 L (9.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/rivella-gruntee-6x15l-39",
@@ -1725,9 +1725,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 8.95 / pack",
+        "pricePerUnit": "CHF 1.49 / item · CHF 0.99 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1.5 L each (9.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -1747,7 +1747,7 @@
       "originalPrice": 14.95,
       "salePrice": 8.95,
       "discountPercent": 40,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1.5 L (9.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/rivella-gelb-refresh-6x15-liter-10",
@@ -1757,9 +1757,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 8.95 / pack",
+        "pricePerUnit": "CHF 1.49 / item · CHF 0.99 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1.5 L each (9.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -1875,7 +1875,7 @@
       "originalPrice": 59.7,
       "salePrice": 29.7,
       "discountPercent": 50,
-      "unit": "6x 75cl",
+      "unit": "6 containers × 75 cl (4.50 L)",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/valdepenas-do-reserva-pata-negra-6x-75cl-2019-rotwein-spanien-075l-61",
@@ -1885,9 +1885,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Coop",
-        "pricePerUnit": "CHF 29.70 / pack",
+        "pricePerUnit": "CHF 4.95 / item · CHF 6.60 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Coop (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 75 cl each (4.50 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -1907,7 +1907,7 @@
       "originalPrice": 4.25,
       "salePrice": 1.99,
       "discountPercent": 53,
-      "unit": "Weekly Promo Pack",
+      "unit": "800 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/black-angus-rindsentrecote-630",
@@ -1935,11 +1935,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Coca-Cola Zero",
+      "item": "Coca-Cola Zero (24 × 33 cl)",
       "originalPrice": 26.25,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-zero-701",
@@ -1949,9 +1949,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -1967,11 +1967,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Coca-Cola Classic",
+      "item": "Coca-Cola Classic (24 × 33 cl)",
       "originalPrice": 26.25,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-classic-906",
@@ -1981,9 +1981,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2003,7 +2003,7 @@
       "originalPrice": 39.95,
       "salePrice": 19.95,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "1 kg",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/cailler-napolitains-579",
@@ -2031,11 +2031,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Cailler Milk Chocolate Branches",
+      "item": "Cailler Milk Chocolate Branches (56 × 23 g)",
       "originalPrice": 50.4,
       "salePrice": 24.95,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "56 packs × 23 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/cailler-branches-original-milch-239",
@@ -2045,9 +2045,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 24.95 / pack",
+        "pricePerUnit": "CHF 0.45 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Multipack includes 56 containers of 23 g each. Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 495,
@@ -2063,11 +2063,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Divella Spaghetti Ristorante 8",
+      "item": "Divella Spaghetti Ristorante 8 (6 × 500 g)",
       "originalPrice": 11.7,
       "salePrice": 5.95,
       "discountPercent": 49,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 packs × 500 g",
       "validUntil": "2026-12-16",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/divella-spaghetti-ristorante-8-7",
@@ -2077,9 +2077,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 5.95 / pack",
+        "pricePerUnit": "CHF 0.99 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Multipack includes 6 containers of 500 g each. Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 348,
@@ -2099,7 +2099,7 @@
       "originalPrice": 11.2,
       "salePrice": 5.9,
       "discountPercent": 47,
-      "unit": "Weekly Promo Pack",
+      "unit": "250 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/arctic-fish-atlantischer-raucherlachs-62",
@@ -2127,11 +2127,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Schweppes Wild Berry",
+      "item": "Schweppes Wild Berry (6 × 50 cl)",
       "originalPrice": 11.9,
       "salePrice": 6.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/schweppes-wild-berry-189",
@@ -2141,9 +2141,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 6.95 / pack",
+        "pricePerUnit": "CHF 1.16 / item · CHF 2.32 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2159,11 +2159,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Schweppes Bitter Lemon",
+      "item": "Schweppes Bitter Lemon (6 × 50 cl)",
       "originalPrice": 11.9,
       "salePrice": 6.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/schweppes-bitter-lemon-106",
@@ -2173,9 +2173,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 6.95 / pack",
+        "pricePerUnit": "CHF 1.16 / item · CHF 2.32 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2191,11 +2191,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Schweppes Indian Tonic",
+      "item": "Schweppes Indian Tonic (6 × 50 cl)",
       "originalPrice": 11.9,
       "salePrice": 6.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/schweppes-indian-tonic-490",
@@ -2205,9 +2205,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 6.95 / pack",
+        "pricePerUnit": "CHF 1.16 / item · CHF 2.32 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2223,11 +2223,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Lipton Ice Tea Peach",
+      "item": "Lipton Ice Tea Peach (6 × 1.5 L)",
       "originalPrice": 11.95,
       "salePrice": 6.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1.5 L (9.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/lipton-ice-tea-peach-895",
@@ -2237,9 +2237,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 6.95 / pack",
+        "pricePerUnit": "CHF 1.16 / item · CHF 0.77 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1.5 L each (9.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2255,11 +2255,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Lipton Ice Tea Lemon",
+      "item": "Lipton Ice Tea Lemon (6 × 1.5 L)",
       "originalPrice": 11.95,
       "salePrice": 6.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1.5 L (9.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/lipton-ice-tea-lemon-159",
@@ -2269,9 +2269,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 6.95 / pack",
+        "pricePerUnit": "CHF 1.16 / item · CHF 0.77 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1.5 L each (9.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2287,11 +2287,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Granini Orange Juice",
+      "item": "Granini Orange Juice (6 × 1 L)",
       "originalPrice": 22.2,
       "salePrice": 12.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1 L (6.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/granini-orangensaft-144",
@@ -2301,9 +2301,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 2.16 / item · CHF 2.16 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1 L each (6.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2319,11 +2319,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Granini Orange-Mango Fruit Juice",
+      "item": "Granini Orange-Mango Fruit Juice (6 × 1 L)",
       "originalPrice": 22.2,
       "salePrice": 12.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1 L (6.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/granini-fruchtsaft-orange-mango-213",
@@ -2333,9 +2333,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 2.16 / item · CHF 2.16 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1 L each (6.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2351,11 +2351,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Granini Fruit Cocktail Juice",
+      "item": "Granini Fruit Cocktail Juice (6 × 1 L)",
       "originalPrice": 22.2,
       "salePrice": 12.95,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1 L (6.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/granini-fruchtcocktail-90",
@@ -2365,9 +2365,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 2.16 / item · CHF 2.16 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1 L each (6.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2383,11 +2383,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Lavazza Qualità Rossa Coffee",
+      "item": "Lavazza Qualità Rossa Coffee (4 × 250 g)",
       "originalPrice": 31.8,
       "salePrice": 18.45,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "4 packs × 250 g",
       "validUntil": "2026-12-16",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/lavazza-kaffee-qualita-rossa-355",
@@ -2397,9 +2397,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 18.45 / pack",
+        "pricePerUnit": "CHF 4.61 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Multipack includes 4 containers of 250 g each. Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 348,
@@ -2415,11 +2415,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Rocchetta Still Mineral Water",
+      "item": "Rocchetta Still Mineral Water (6 × 50 cl)",
       "originalPrice": 3.8,
       "salePrice": 2.25,
       "discountPercent": 40,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/rocchetta-mineralwasser-naturale-1870",
@@ -2429,9 +2429,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 2.25 / pack",
+        "pricePerUnit": "CHF 0.38 / item · CHF 0.75 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2447,11 +2447,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Sinalco Original",
+      "item": "Sinalco Original (6 × 1.5 L)",
       "originalPrice": 14.4,
       "salePrice": 8.5,
       "discountPercent": 40,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1.5 L (9.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/sinalco-original-133",
@@ -2461,9 +2461,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 8.50 / pack",
+        "pricePerUnit": "CHF 1.42 / item · CHF 0.94 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1.5 L each (9.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2483,7 +2483,7 @@
       "originalPrice": 42.55,
       "salePrice": 25.95,
       "discountPercent": 39,
-      "unit": "Weekly Promo Pack",
+      "unit": "800 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/lindt-lindor-kugeln-21",
@@ -2515,7 +2515,7 @@
       "originalPrice": 7.85,
       "salePrice": 4.95,
       "discountPercent": 36,
-      "unit": "Weekly Promo Pack",
+      "unit": "400 g",
       "validUntil": "2026-12-16",
       "category": "Dairy",
       "sourceUrl": "https://www.aktionis.ch/deals/mmmh-grune-oliven-mit-kase-48",
@@ -2543,11 +2543,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Los Pasos Chardonnay",
+      "item": "Los Pasos Chardonnay (6 × 75 cl)",
       "originalPrice": 31.7,
       "salePrice": 15.85,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 75 cl (4.50 L)",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/los-pasos-chardonnay-9",
@@ -2557,9 +2557,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 15.85 / pack",
+        "pricePerUnit": "CHF 2.64 / item · CHF 3.52 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 75 cl each (4.50 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -2575,11 +2575,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "A Mano Primitivo di Puglia IGT",
+      "item": "A Mano Primitivo di Puglia IGT (6 × 75 cl)",
       "originalPrice": 73.5,
       "salePrice": 36.75,
       "discountPercent": 50,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 75 cl (4.50 L)",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/a-mano-primitivo-di-puglia-igt-58",
@@ -2589,9 +2589,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 36.75 / pack",
+        "pricePerUnit": "CHF 6.12 / item · CHF 8.17 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 75 cl each (4.50 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -2607,11 +2607,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Epicuro Rosato Puglia IGP",
+      "item": "Epicuro Rosato Puglia IGP (6 × 75 cl)",
       "originalPrice": 47.7,
       "salePrice": 26.65,
       "discountPercent": 44,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 75 cl (4.50 L)",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/epicuro-rosato-puglia-igp-626",
@@ -2621,9 +2621,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 26.65 / pack",
+        "pricePerUnit": "CHF 4.44 / item · CHF 5.92 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 75 cl each (4.50 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -2639,11 +2639,11 @@
       "chainKey": "denner",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Birra Moretti",
+      "item": "Birra Moretti (24 × 50 cl)",
       "originalPrice": 52.8,
       "salePrice": 29.5,
       "discountPercent": 44,
-      "unit": "Weekly Promo Pack",
+      "unit": "24 containers × 50 cl (12.00 L)",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/birra-moretti-377",
@@ -2653,9 +2653,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Denner",
-        "pricePerUnit": "CHF 29.50 / pack",
+        "pricePerUnit": "CHF 1.23 / item · CHF 2.46 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Denner (valid until 2026-12-16)."
+        "notes": "Pack includes 24 containers of 50 cl each (12.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -2707,7 +2707,7 @@
       "originalPrice": 3.89,
       "salePrice": 2.49,
       "discountPercent": 35,
-      "unit": "Weekly Promo Pack",
+      "unit": "130 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/cheetos-xl-cheesepaprika",
@@ -2735,11 +2735,11 @@
       "chainKey": "lidl",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Coca-Cola",
+      "item": "Coca-Cola (6 × 1.25 L)",
       "originalPrice": 12.3,
       "salePrice": 7.99,
       "discountPercent": 35,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1.25 L (7.50 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-838",
@@ -2749,9 +2749,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Lidl",
-        "pricePerUnit": "CHF 7.99 / pack",
+        "pricePerUnit": "CHF 1.33 / item · CHF 1.07 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 1.25 L each (7.50 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -2771,7 +2771,7 @@
       "originalPrice": 1.79,
       "salePrice": 1.19,
       "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/fisher-s-choice-asc-dorade-royal-26",
@@ -2803,7 +2803,7 @@
       "originalPrice": 2.95,
       "salePrice": 1.99,
       "discountPercent": 32,
-      "unit": "Weekly Promo Pack",
+      "unit": "500 g",
       "validUntil": "2026-12-16",
       "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/tomaten-mix-63",
@@ -2867,7 +2867,7 @@
       "originalPrice": 1.99,
       "salePrice": 1.39,
       "discountPercent": 30,
-      "unit": "Weekly Promo Pack",
+      "unit": "160 g",
       "validUntil": "2026-12-16",
       "category": "Frozen",
       "sourceUrl": "https://www.aktionis.ch/deals/pizza-margherita-aktion-nur-im-tessin-gultig-39",
@@ -2899,7 +2899,7 @@
       "originalPrice": 3.19,
       "salePrice": 2.25,
       "discountPercent": 29,
-      "unit": "Weekly Promo Pack",
+      "unit": "1 kg",
       "validUntil": "2026-12-16",
       "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/schweizer-bio-kartoffeln-festkochend-59",
@@ -2931,7 +2931,7 @@
       "originalPrice": 2.29,
       "salePrice": 1.69,
       "discountPercent": 26,
-      "unit": "Weekly Promo Pack",
+      "unit": "1 kg",
       "validUntil": "2026-12-16",
       "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/bio-orangen-55",
@@ -2963,7 +2963,7 @@
       "originalPrice": 1.69,
       "salePrice": 1.25,
       "discountPercent": 26,
-      "unit": "Weekly Promo Pack",
+      "unit": "600 g",
       "validUntil": "2026-12-16",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/chef-select-gnocchi-aktion-nur-im-tessin-gultig-29",
@@ -2995,7 +2995,7 @@
       "originalPrice": 0.79,
       "salePrice": 0.59,
       "discountPercent": 25,
-      "unit": "Weekly Promo Pack",
+      "unit": "75 g",
       "validUntil": "2026-12-16",
       "category": "Bakery",
       "sourceUrl": "https://www.aktionis.ch/deals/berliner-mit-mehrfruchtfullung-18",
@@ -3027,7 +3027,7 @@
       "originalPrice": 4.25,
       "salePrice": 3.19,
       "discountPercent": 24,
-      "unit": "Weekly Promo Pack",
+      "unit": "1000 g",
       "validUntil": "2026-12-16",
       "category": "Dairy",
       "sourceUrl": "https://www.aktionis.ch/deals/qualite-suisse-naturjoghurt-griechischer-art-aktion-nur-in-der-westschweiz-gultig-5",
@@ -3059,7 +3059,7 @@
       "originalPrice": 1.29,
       "salePrice": 0.99,
       "discountPercent": 23,
-      "unit": "Weekly Promo Pack",
+      "unit": "60 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/alesto-mini-nussmischungen-27",
@@ -3091,7 +3091,7 @@
       "originalPrice": 5.95,
       "salePrice": 4.69,
       "discountPercent": 21,
-      "unit": "Weekly Promo Pack",
+      "unit": "184 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/dar-vida-cracker-choco-au-lait-32",
@@ -3123,7 +3123,7 @@
       "originalPrice": 5.49,
       "salePrice": 4.29,
       "discountPercent": 21,
-      "unit": "Weekly Promo Pack",
+      "unit": "300 g",
       "validUntil": "2026-12-16",
       "category": "Dairy",
       "sourceUrl": "https://www.aktionis.ch/deals/qualite-suisse-raclette-scheiben-aromatisiert-aktion-nur-in-der-westschweiz-gultig-21",
@@ -3151,11 +3151,11 @@
       "chainKey": "lidl",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "BON GELATI Almond Ice Cream",
+      "item": "BON GELATI Almond Ice Cream (6 × 100 ml)",
       "originalPrice": 2.95,
       "salePrice": 2.35,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 100 ml (0.60 L)",
       "validUntil": "2026-12-16",
       "category": "Frozen",
       "sourceUrl": "https://www.aktionis.ch/deals/bon-gelati-mandel-glace-0",
@@ -3165,9 +3165,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Lidl",
-        "pricePerUnit": "CHF 2.35 / pack",
+        "pricePerUnit": "CHF 0.39 / item · CHF 3.92 / L",
         "storage": "Freezer -18°C",
-        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 100 ml each (0.60 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 215,
@@ -3187,7 +3187,7 @@
       "originalPrice": 2.99,
       "salePrice": 2.39,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/nautica-asc-crevetten-mit-dip",
@@ -3219,7 +3219,7 @@
       "originalPrice": 2.99,
       "salePrice": 2.39,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "90 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/deluxe-mortadella-mit-pistazien-aktion-nur-im-tessin-gultig-27",
@@ -3251,7 +3251,7 @@
       "originalPrice": 4.99,
       "salePrice": 3.99,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/qualite-suisse-bio-weiderind-saftplatzli",
@@ -3283,7 +3283,7 @@
       "originalPrice": 5.99,
       "salePrice": 4.79,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "400 g",
       "validUntil": "2026-12-16",
       "category": "Dairy",
       "sourceUrl": "https://www.aktionis.ch/deals/italiamo-asiago-kase-dop-aktion-nur-im-tessin-gultig-12",
@@ -3311,11 +3311,11 @@
       "chainKey": "lidl",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "CORONA Extra Beer",
+      "item": "CORONA Extra Beer (6 × 330 ml)",
       "originalPrice": 10.49,
       "salePrice": 5.95,
       "discountPercent": 43,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 330 ml (1.98 L)",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/corona-extra-bier-73",
@@ -3325,9 +3325,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Lidl",
-        "pricePerUnit": "CHF 5.95 / pack",
+        "pricePerUnit": "CHF 0.99 / item · CHF 3.01 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Lidl (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 330 ml each (1.98 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -3347,7 +3347,7 @@
       "originalPrice": 5.95,
       "salePrice": 3.65,
       "discountPercent": 38,
-      "unit": "Weekly Promo Pack",
+      "unit": "0,75 l",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/cave-alianca-casal-mendes-rose-aktion-nur-in-der-westschweiz-gultig-8",
@@ -3379,7 +3379,7 @@
       "originalPrice": 11.95,
       "salePrice": 7.95,
       "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
+      "unit": "0,75 l",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/malvoisie-aoc-155",
@@ -3411,7 +3411,7 @@
       "originalPrice": 6.99,
       "salePrice": 4.99,
       "discountPercent": 28,
-      "unit": "Weekly Promo Pack",
+      "unit": "0,75 l",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/maestro-de-pigo-primitivo-di-manduria-doc-aktion-nur-im-tessin-gultig-30",
@@ -3695,11 +3695,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Granini Fruit Juices",
+      "item": "Granini Fruit Juices (6 × 1 L)",
       "originalPrice": 23.7,
       "salePrice": 13.8,
       "discountPercent": 41,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 1 L (6.00 L)",
       "validUntil": "2026-12-19",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/granini-fruchtsafte-171",
@@ -3709,9 +3709,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 13.80 / pack",
+        "pricePerUnit": "CHF 2.30 / item · CHF 2.30 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Pack includes 6 containers of 1 L each (6.00 L total). Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -3727,11 +3727,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Agri Natura Cooked Leg Ham",
+      "item": "Agri Natura Cooked Leg Ham (2 × 180 g)",
       "originalPrice": 12.6,
       "salePrice": 8.8,
       "discountPercent": 30,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 180 g",
       "validUntil": "2026-12-19",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/agri-natura-hinterschinken-116",
@@ -3741,9 +3741,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 8.80 / pack",
+        "pricePerUnit": "CHF 4.40 / item",
         "storage": "Chilled 0–4°C",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Multipack includes 2 containers of 180 g each. Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 165,
@@ -3795,7 +3795,7 @@
       "originalPrice": 4.5,
       "salePrice": 3.35,
       "discountPercent": 25,
-      "unit": "Weekly Promo Pack",
+      "unit": "100 g",
       "validUntil": "2026-12-19",
       "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/broccoli-295",
@@ -3823,11 +3823,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Suttero Beefburger",
+      "item": "Suttero Beefburger (2 × 100 g)",
       "originalPrice": 6.3,
       "salePrice": 4.9,
       "discountPercent": 22,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 100 g",
       "validUntil": "2026-12-19",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/suttero-beefburger-12",
@@ -3837,9 +3837,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 4.90 / pack",
+        "pricePerUnit": "CHF 2.45 / item",
         "storage": "Chilled 0–4°C",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Multipack includes 2 containers of 100 g each. Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 165,
@@ -3859,7 +3859,7 @@
       "originalPrice": 8.95,
       "salePrice": 6.95,
       "discountPercent": 22,
-      "unit": "Weekly Promo Pack",
+      "unit": "650 ml",
       "validUntil": "2026-12-19",
       "category": "Frozen",
       "sourceUrl": "https://www.aktionis.ch/deals/lusso-viennetta-36",
@@ -3891,7 +3891,7 @@
       "originalPrice": 3.3,
       "salePrice": 2.6,
       "discountPercent": 21,
-      "unit": "Weekly Promo Pack",
+      "unit": "700 g",
       "validUntil": "2026-12-19",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/mutti-18",
@@ -3919,11 +3919,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Ben’s Original",
+      "item": "Ben’s Original (2 × 1 kg)",
       "originalPrice": 13.8,
       "salePrice": 10.9,
       "discountPercent": 21,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 1 kg",
       "validUntil": "2026-12-19",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/ben-s-original-12",
@@ -3933,9 +3933,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 10.90 / pack",
+        "pricePerUnit": "CHF 5.45 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Multipack includes 2 containers of 1 kg each. Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 348,
@@ -3951,11 +3951,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Chicco d’Oro Coffee",
+      "item": "Chicco d’Oro Coffee (2 × 500 g)",
       "originalPrice": 27.8,
       "salePrice": 21.9,
       "discountPercent": 21,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 500 g",
       "validUntil": "2026-12-19",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/chicco-d-oro-kaffee-2",
@@ -3965,9 +3965,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 21.90 / pack",
+        "pricePerUnit": "CHF 10.95 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Multipack includes 2 containers of 500 g each. Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 348,
@@ -3987,7 +3987,7 @@
       "originalPrice": 3.35,
       "salePrice": 2.65,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "230 g",
       "validUntil": "2026-12-19",
       "category": "Bakery",
       "sourceUrl": "https://www.aktionis.ch/deals/leisi-quick-blatterteig-26",
@@ -4019,7 +4019,7 @@
       "originalPrice": 3.0,
       "salePrice": 2.4,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "1,8 dl",
       "validUntil": "2026-12-19",
       "category": "Dairy",
       "sourceUrl": "https://www.aktionis.ch/deals/emmi-rahm-58",
@@ -4047,11 +4047,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Kambly Apéro",
+      "item": "Kambly Apéro (2 × 100 g)",
       "originalPrice": 7.5,
       "salePrice": 5.95,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 100 g",
       "validUntil": "2026-12-19",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/kambly-apero-208",
@@ -4061,9 +4061,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 5.95 / pack",
+        "pricePerUnit": "CHF 2.98 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Multipack includes 2 containers of 100 g each. Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 495,
@@ -4079,11 +4079,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Chirat Pickled Vegetables",
+      "item": "Chirat Pickled Vegetables (2 × 215 g)",
       "originalPrice": 7.2,
       "salePrice": 5.7,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 215 g",
       "validUntil": "2026-12-19",
       "category": "Produce",
       "sourceUrl": "https://www.aktionis.ch/deals/chirat-essiggemuse-137",
@@ -4093,9 +4093,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 5.70 / pack",
+        "pricePerUnit": "CHF 2.85 / item",
         "storage": "Fresh / Cool crisper",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Multipack includes 2 containers of 215 g each. Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 48,
@@ -4111,11 +4111,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Kambly Biscuits",
+      "item": "Kambly Biscuits (2 × 100 g)",
       "originalPrice": 9.9,
       "salePrice": 7.9,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 100 g",
       "validUntil": "2026-12-19",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/kambly-biscuits-208",
@@ -4125,9 +4125,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 7.90 / pack",
+        "pricePerUnit": "CHF 3.95 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Multipack includes 2 containers of 100 g each. Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 495,
@@ -4143,11 +4143,11 @@
       "chainKey": "volg",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Volg Amber Beer",
+      "item": "Volg Amber Beer (6 × 50 cl)",
       "originalPrice": 6.6,
       "salePrice": 4.8,
       "discountPercent": 27,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-19",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/volg-bier-amber-46",
@@ -4157,9 +4157,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Volg",
-        "pricePerUnit": "CHF 4.80 / pack",
+        "pricePerUnit": "CHF 0.80 / item · CHF 1.60 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Volg (valid until 2026-12-19)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-19."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -4179,7 +4179,7 @@
       "originalPrice": 16.5,
       "salePrice": 12.9,
       "discountPercent": 21,
-      "unit": "Weekly Promo Pack",
+      "unit": "75 cl",
       "validUntil": "2026-12-19",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/zeni-valpolicella-ripasso-doc-superiore-14",
@@ -4207,11 +4207,11 @@
       "chainKey": "spar",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Maestrani Minor Giga Pack XXL",
+      "item": "Maestrani Minor Giga Pack XXL (45 × 22 g)",
       "originalPrice": 42.4,
       "salePrice": 21.5,
       "discountPercent": 49,
-      "unit": "Weekly Promo Pack",
+      "unit": "45 packs × 22 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/maestrani-minor-giga-pack-xxl-48",
@@ -4221,9 +4221,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Spar",
-        "pricePerUnit": "CHF 21.50 / pack",
+        "pricePerUnit": "CHF 0.48 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
+        "notes": "Multipack includes 45 containers of 22 g each. Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 495,
@@ -4239,11 +4239,11 @@
       "chainKey": "spar",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Salametti Milano",
+      "item": "Salametti Milano (2 × 70 g)",
       "originalPrice": 6.95,
       "salePrice": 3.8,
       "discountPercent": 45,
-      "unit": "Weekly Promo Pack",
+      "unit": "2 packs × 70 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/salametti-milano-2",
@@ -4253,9 +4253,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Spar",
-        "pricePerUnit": "CHF 3.80 / pack",
+        "pricePerUnit": "CHF 1.90 / item",
         "storage": "Chilled 0–4°C",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
+        "notes": "Multipack includes 2 containers of 70 g each. Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 165,
@@ -4275,7 +4275,7 @@
       "originalPrice": 3.95,
       "salePrice": 2.35,
       "discountPercent": 40,
-      "unit": "Weekly Promo Pack",
+      "unit": "500 g",
       "validUntil": "2026-12-16",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/bschussig-3ei-hornli-grob",
@@ -4307,7 +4307,7 @@
       "originalPrice": 18.95,
       "salePrice": 11.35,
       "discountPercent": 40,
-      "unit": "Weekly Promo Pack",
+      "unit": "500 ml",
       "validUntil": "2026-12-16",
       "category": "Carbs & Pantry",
       "sourceUrl": "https://www.aktionis.ch/deals/iliada-olivenole",
@@ -4339,7 +4339,7 @@
       "originalPrice": 6.35,
       "salePrice": 4.15,
       "discountPercent": 34,
-      "unit": "Weekly Promo Pack",
+      "unit": "800 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/black-angus-rindsentrecote-128",
@@ -4371,7 +4371,7 @@
       "originalPrice": 1.8,
       "salePrice": 1.2,
       "discountPercent": 33,
-      "unit": "Weekly Promo Pack",
+      "unit": "50 cl",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/monster-ultra-white",
@@ -4399,11 +4399,11 @@
       "chainKey": "spar",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Fanta / Sprite",
+      "item": "Fanta / Sprite (6 × 50 cl)",
       "originalPrice": 9.5,
       "salePrice": 6.95,
       "discountPercent": 26,
-      "unit": "Weekly Promo Pack",
+      "unit": "6 containers × 50 cl (3.00 L)",
       "validUntil": "2026-12-16",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-sprite-235",
@@ -4413,9 +4413,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Spar",
-        "pricePerUnit": "CHF 6.95 / pack",
+        "pricePerUnit": "CHF 1.16 / item · CHF 2.32 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
+        "notes": "Pack includes 6 containers of 50 cl each (3.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -4435,7 +4435,7 @@
       "originalPrice": 9.4,
       "salePrice": 6.95,
       "discountPercent": 26,
-      "unit": "Weekly Promo Pack",
+      "unit": "800 g",
       "validUntil": "2026-12-16",
       "category": "Protein",
       "sourceUrl": "https://www.aktionis.ch/deals/kalbsnierstuck-147",
@@ -4467,7 +4467,7 @@
       "originalPrice": 2.95,
       "salePrice": 2.2,
       "discountPercent": 25,
-      "unit": "Weekly Promo Pack",
+      "unit": "600 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/spar-patatli-27",
@@ -4531,7 +4531,7 @@
       "originalPrice": 6.2,
       "salePrice": 4.95,
       "discountPercent": 20,
-      "unit": "Weekly Promo Pack",
+      "unit": "200 g",
       "validUntil": "2026-12-16",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/ultje-cashew-erdnuss-mix-honig-salz-ultje-mandeln-erdnuss-mix-honig-salz",
@@ -4559,11 +4559,11 @@
       "chainKey": "spar",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Swiss Butter",
+      "item": "Swiss Butter (4 × 250 g)",
       "originalPrice": 16.4,
       "salePrice": 14.5,
       "discountPercent": 11,
-      "unit": "Weekly Promo Pack",
+      "unit": "4 packs × 250 g",
       "validUntil": "2026-12-16",
       "category": "Dairy",
       "sourceUrl": "https://www.aktionis.ch/deals/die-butter-735",
@@ -4573,9 +4573,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Spar",
-        "pricePerUnit": "CHF 14.50 / pack",
+        "pricePerUnit": "CHF 3.62 / item",
         "storage": "Chilled 2–6°C",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
+        "notes": "Multipack includes 4 containers of 250 g each. Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 717,
@@ -4595,7 +4595,7 @@
       "originalPrice": 6.95,
       "salePrice": 6.5,
       "discountPercent": 6,
-      "unit": "Weekly Promo Pack",
+      "unit": "200 g",
       "validUntil": "2026-12-16",
       "category": "Dairy",
       "sourceUrl": "https://www.aktionis.ch/deals/spar-prime-select-truffelkase-22",
@@ -4623,11 +4623,11 @@
       "chainKey": "spar",
       "country": "Switzerland",
       "currency": "CHF",
-      "item": "Birra Moretti",
+      "item": "Birra Moretti (24 × 50 cl)",
       "originalPrice": 55.0,
       "salePrice": 31.5,
       "discountPercent": 42,
-      "unit": "Weekly Promo Pack",
+      "unit": "24 containers × 50 cl (12.00 L)",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/birra-moretti-248",
@@ -4637,9 +4637,9 @@
       "isAlcohol": true,
       "specs": {
         "brand": "Spar",
-        "pricePerUnit": "CHF 31.50 / pack",
+        "pricePerUnit": "CHF 1.31 / item · CHF 2.62 / L",
         "storage": "Cellar / Chilled",
-        "notes": "Live weekly offer scraped for Spar (valid until 2026-12-16)."
+        "notes": "Pack includes 24 containers of 50 cl each (12.00 L total). Valid until 2026-12-16."
       },
       "macros": {
         "caloriesPer100g": 72,
@@ -4659,7 +4659,7 @@
       "originalPrice": 27.95,
       "salePrice": 19.95,
       "discountPercent": 28,
-      "unit": "Weekly Promo Pack",
+      "unit": "75 cl",
       "validUntil": "2026-12-16",
       "category": "Alcohol",
       "sourceUrl": "https://www.aktionis.ch/deals/primitivo-di-manduria-doc-60-anni-doc-san-marzano-6",
@@ -4947,7 +4947,7 @@
       "originalPrice": 26.0,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "24 x 33 cl",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-original-taste-24-x-33-cl-147",
@@ -4957,9 +4957,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -4979,7 +4979,7 @@
       "originalPrice": 26.4,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "24 x 33 cl",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-exotic-24-x-33-cl-56",
@@ -4989,9 +4989,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5011,7 +5011,7 @@
       "originalPrice": 26.0,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "24 x 33 cl",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-vanilla-24-x-33-cl-243",
@@ -5021,9 +5021,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5043,7 +5043,7 @@
       "originalPrice": 26.4,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "24 x 33 cl",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-erdbeerkiwi-24-x-33-cl-15",
@@ -5053,9 +5053,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5075,7 +5075,7 @@
       "originalPrice": 26.0,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "24 x 33 cl",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-zero-zucker-24-x-33-cl-101",
@@ -5085,9 +5085,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5107,7 +5107,7 @@
       "originalPrice": 26.4,
       "salePrice": 12.95,
       "discountPercent": 50,
-      "unit": "24 x 33 cl",
+      "unit": "24 containers × 33 cl (7.92 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-orange-24-x-33-cl-209",
@@ -5117,9 +5117,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 12.95 / pack",
+        "pricePerUnit": "CHF 0.54 / item · CHF 1.64 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 24 containers of 33 cl each (7.92 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5139,7 +5139,7 @@
       "originalPrice": 22.8,
       "salePrice": 11.95,
       "discountPercent": 47,
-      "unit": "24 x 50 cl",
+      "unit": "24 containers × 50 cl (12.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/evian-nature-wasser-24-x-50-cl-30",
@@ -5149,9 +5149,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 11.95 / pack",
+        "pricePerUnit": "CHF 0.50 / item · CHF 1.00 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 24 containers of 50 cl each (12.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5171,7 +5171,7 @@
       "originalPrice": 10.5,
       "salePrice": 5.95,
       "discountPercent": 43,
-      "unit": "6 x 33 cl",
+      "unit": "6 containers × 33 cl (1.98 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/corona-cero-00-6-x-33-cl-67",
@@ -5181,9 +5181,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 5.95 / pack",
+        "pricePerUnit": "CHF 0.99 / item · CHF 3.01 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 6 containers of 33 cl each (1.98 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5203,7 +5203,7 @@
       "originalPrice": 8.55,
       "salePrice": 4.95,
       "discountPercent": 42,
-      "unit": "3 x 100 g",
+      "unit": "3 packs × 100 g",
       "validUntil": "2026-12-22",
       "category": "Snacks",
       "sourceUrl": "https://www.aktionis.ch/deals/chio-jumpys-sunny-paprika-3-x-100-g-87",
@@ -5213,9 +5213,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 4.95 / pack",
+        "pricePerUnit": "CHF 1.65 / item",
         "storage": "Dry Pantry",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Multipack includes 3 containers of 100 g each. Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 495,
@@ -5235,7 +5235,7 @@
       "originalPrice": 27.9,
       "salePrice": 15.95,
       "discountPercent": 42,
-      "unit": "18 x 50 cl",
+      "unit": "18 containers × 50 cl (9.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-18-x-50-cl-12-6-54",
@@ -5245,9 +5245,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 15.95 / pack",
+        "pricePerUnit": "CHF 0.89 / item · CHF 1.77 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 18 containers of 50 cl each (9.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5267,7 +5267,7 @@
       "originalPrice": 18.6,
       "salePrice": 10.95,
       "discountPercent": 41,
-      "unit": "12 x 50 cl",
+      "unit": "12 containers × 50 cl (6.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-orange-12-x-50-cl-8-4-gratis-60",
@@ -5277,9 +5277,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 10.95 / pack",
+        "pricePerUnit": "CHF 0.91 / item · CHF 1.82 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 12 containers of 50 cl each (6.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5299,7 +5299,7 @@
       "originalPrice": 18.6,
       "salePrice": 10.95,
       "discountPercent": 41,
-      "unit": "12 x 50 cl",
+      "unit": "12 containers × 50 cl (6.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/sprite-lemonlime-12-x-50-cl-8-4-52",
@@ -5309,9 +5309,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 10.95 / pack",
+        "pricePerUnit": "CHF 0.91 / item · CHF 1.82 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 12 containers of 50 cl each (6.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5331,7 +5331,7 @@
       "originalPrice": 18.6,
       "salePrice": 10.95,
       "discountPercent": 41,
-      "unit": "12 x 50 cl",
+      "unit": "12 containers × 50 cl (6.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-shokata-12-x-50-cl-8-4-51",
@@ -5341,9 +5341,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 10.95 / pack",
+        "pricePerUnit": "CHF 0.91 / item · CHF 1.82 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 12 containers of 50 cl each (6.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5363,7 +5363,7 @@
       "originalPrice": 18.6,
       "salePrice": 10.95,
       "discountPercent": 41,
-      "unit": "12 x 50 cl",
+      "unit": "12 containers × 50 cl (6.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-exotic-12-x-50-cl-8-4-7",
@@ -5373,9 +5373,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 10.95 / pack",
+        "pricePerUnit": "CHF 0.91 / item · CHF 1.82 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 12 containers of 50 cl each (6.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5395,7 +5395,7 @@
       "originalPrice": 18.6,
       "salePrice": 10.95,
       "discountPercent": 41,
-      "unit": "12 x 50 cl",
+      "unit": "12 containers × 50 cl (6.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/coca-cola-zero-12-x-50-cl-8-4-gratis-54",
@@ -5405,9 +5405,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 10.95 / pack",
+        "pricePerUnit": "CHF 0.91 / item · CHF 1.82 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 12 containers of 50 cl each (6.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,
@@ -5427,7 +5427,7 @@
       "originalPrice": 18.6,
       "salePrice": 10.95,
       "discountPercent": 41,
-      "unit": "12 x 50 cl",
+      "unit": "12 containers × 50 cl (6.00 L)",
       "validUntil": "2026-12-22",
       "category": "Drinks",
       "sourceUrl": "https://www.aktionis.ch/deals/fanta-mango-12-x-50-cl-8-4-10",
@@ -5437,9 +5437,9 @@
       "isAlcohol": false,
       "specs": {
         "brand": "Otto's",
-        "pricePerUnit": "CHF 10.95 / pack",
+        "pricePerUnit": "CHF 0.91 / item · CHF 1.82 / L",
         "storage": "Pantry / Chilled",
-        "notes": "Live weekly offer scraped for Otto's (valid until 2026-12-22)."
+        "notes": "Pack includes 12 containers of 50 cl each (6.00 L total). Valid until 2026-12-22."
       },
       "macros": {
         "caloriesPer100g": 38,

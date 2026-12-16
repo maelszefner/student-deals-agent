@@ -1350,10 +1350,58 @@ def parse_aktionis_cards(
             _, vu, _ = parse_dates_from_text(date_m.group(1))
             valid_until = vu
 
-        unit_m = re.search(r"(\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:g|kg|ml|cl|l|dl|stück|st\.|pack|er-pack))\b", title, re.IGNORECASE)
-        raw_unit = unit_m.group(1).strip() if unit_m else "Weekly Promo Pack"
-        unit = translate_to_english(raw_unit)
+        desc_m = re.search(r'class="card-description[^"]*"[^>]*>([\s\S]*?)</p>', block)
+        desc_text = (
+            html.unescape(re.sub(r"<[^>]+>", " ", desc_m.group(1))).strip()
+            if desc_m
+            else ""
+        )
+        pack_source = f"{title} {desc_text}".strip()
+
         display_title = translate_to_english(title)
+        price_per_unit = f"{currency} {sale_price:.2f} / pack"
+        notes = f"Live weekly offer scraped for {supermarket} (valid until {valid_until})."
+
+        mp = re.search(
+            r"\b(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(ml|cl|dl|l|liter|g|kg)\b",
+            pack_source,
+            re.IGNORECASE,
+        )
+        if mp:
+            count = int(mp.group(1))
+            per_str = mp.group(2).replace(",", ".")
+            per_val = float(per_str)
+            raw_u = mp.group(3).lower()
+            per_unit = "L" if raw_u in ("l", "liter") else raw_u
+            total_l: float | None = None
+            if per_unit == "ml":
+                total_l = count * per_val / 1000.0
+            elif per_unit == "cl":
+                total_l = count * per_val / 100.0
+            elif per_unit == "dl":
+                total_l = count * per_val / 10.0
+            elif per_unit == "L":
+                total_l = count * per_val
+
+            if total_l and total_l > 0:
+                unit = f"{count} containers × {per_str} {per_unit} ({total_l:.2f} L)"
+                price_per_unit = f"{currency} {sale_price / max(count, 1):.2f} / item · {currency} {sale_price / total_l:.2f} / L"
+                notes = f"Pack includes {count} containers of {per_str} {per_unit} each ({total_l:.2f} L total). Valid until {valid_until}."
+            else:
+                unit = f"{count} packs × {per_str} {per_unit}"
+                price_per_unit = f"{currency} {sale_price / max(count, 1):.2f} / item"
+                notes = f"Multipack includes {count} containers of {per_str} {per_unit} each. Valid until {valid_until}."
+
+            if not re.search(r"\b\d+\s*[x×]\s*\d+", display_title, re.IGNORECASE):
+                display_title = f"{display_title} ({count} × {per_str} {per_unit})"
+        else:
+            unit_m = re.search(
+                r"(\d+(?:[.,]\d+)?\s*(?:g|kg|ml|cl|l|dl|stück|st\.|pack|er-pack))\b",
+                pack_source,
+                re.IGNORECASE,
+            )
+            raw_unit = unit_m.group(1).strip() if unit_m else "Weekly Promo Pack"
+            unit = translate_to_english(raw_unit)
 
         seen_titles.add(tl)
 
@@ -1377,9 +1425,9 @@ def parse_aktionis_cards(
             "isAlcohol": is_alc,
             "specs": {
                 "brand": supermarket,
-                "pricePerUnit": f"{currency} {sale_price:.2f} / pack",
+                "pricePerUnit": price_per_unit,
                 "storage": storage,
-                "notes": f"Live weekly offer scraped for {supermarket} (valid until {valid_until}).",
+                "notes": notes,
             },
             "macros": macros,
         }
