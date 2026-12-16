@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import { DealDetailModal } from '@/components/DealDetailModal';
@@ -22,6 +23,7 @@ import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/t
 import type { Deal, DealsPayload, UserConfig, UserProfile } from '@/types';
 
 export default function DealsScreen() {
+  const insets = useSafeAreaInsets();
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
   const [userConfig, setUserConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
@@ -163,7 +165,13 @@ export default function DealsScreen() {
         data={filteredDeals}
         keyExtractor={(item) => item.id}
         renderItem={renderDeal}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingTop: Math.max(insets.top, 16) + 8,
+            paddingBottom: Math.max(insets.bottom, 16) + 84,
+          },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

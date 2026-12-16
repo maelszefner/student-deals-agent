@@ -18,11 +18,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InteractiveMapPicker } from '@/components/InteractiveMapPicker';
 import { RadiusSlider } from '@/components/RadiusSlider';
+import { ThermalReceipt } from '@/components/ThermalReceipt';
 import { WheelPicker, type WheelItem } from '@/components/WheelPicker';
 import { CURRENCY_OPTIONS, DEFAULT_CONFIG } from '@/config';
 import {
-  findNearbySupermarkets,
-  findNearbySupermarketsByCoords,
+  fetchAreaSupermarkets15km,
+  filterSupermarketsByRadius,
+  geocodeLocation,
+  getSeedPinsNear,
   reverseGeocodeCoords,
   type MapSupermarketPin,
 } from '@/services/places';
@@ -104,184 +107,6 @@ const YEAR_ITEMS: Array<WheelItem<number>> = Array.from({ length: 38 }, (_, i) =
 
 const SPEND_VALUES = [15, 20, 25, 30, 35, 45, 55, 65, 75, 85, 95, 110, 130, 150, 175, 200];
 
-function AnimatedGroceryReceipt({
-  currencySymbol,
-  weeklySpend,
-  revealedSavings,
-}: {
-  currencySymbol: string;
-  weeklySpend: number;
-  revealedSavings: boolean;
-}) {
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const lineAnims = useRef([
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-  ]).current;
-  const savingsAnim = useRef(new Animated.Value(0)).current;
-
-  const threeYearTotal = weeklySpend * 52 * 3;
-  const withSnitchTotal = Math.round(threeYearTotal * 0.7);
-  const totalSaved = threeYearTotal - withSnitchTotal;
-  const freeWeeks = Math.max(8, Math.round(totalSaved / Math.max(1, weeklySpend)));
-  const flights = Math.max(5, Math.round(totalSaved / 95));
-
-  const [displayTotal, setDisplayTotal] = useState(0);
-  const [displaySaved, setDisplaySaved] = useState(0);
-
-  useEffect(() => {
-    lineAnims.forEach((a) => a.setValue(0));
-    savingsAnim.setValue(0);
-    setDisplaySaved(0);
-
-    Animated.stagger(
-      210,
-      lineAnims.map((a) =>
-        Animated.spring(a, {
-          toValue: 1,
-          friction: 7,
-          tension: 70,
-          useNativeDriver: true,
-        })
-      )
-    ).start();
-
-    let frame = 0;
-    const frames = 26;
-    const timer = setInterval(() => {
-      frame += 1;
-      setDisplayTotal(Math.round((threeYearTotal * Math.min(1, frame / frames))));
-      if (frame >= frames) clearInterval(timer);
-    }, 34);
-
-    return () => clearInterval(timer);
-  }, [threeYearTotal, lineAnims, savingsAnim]);
-
-  useEffect(() => {
-    if (!revealedSavings) return;
-
-    Animated.spring(savingsAnim, {
-      toValue: 1,
-      friction: 6,
-      tension: 65,
-      useNativeDriver: true,
-    }).start();
-
-    const scrollTimer = setTimeout(() => {
-      scrollRef.current?.scrollToEnd({ animated: true });
-    }, 120);
-
-    let frame = 0;
-    const frames = 22;
-    const timer = setInterval(() => {
-      frame += 1;
-      setDisplaySaved(Math.round(totalSaved * Math.min(1, frame / frames)));
-      if (frame >= frames) clearInterval(timer);
-    }, 32);
-
-    return () => {
-      clearTimeout(scrollTimer);
-      clearInterval(timer);
-    };
-  }, [revealedSavings, totalSaved, savingsAnim]);
-
-  const animRowStyle = (a: Animated.Value) => ({
-    opacity: a,
-    transform: [
-      {
-        translateY: a.interpolate({
-          inputRange: [0, 1],
-          outputRange: [14, 0],
-        }),
-      },
-    ],
-  });
-
-  return (
-    <View style={[styles.receiptOuter, STICKER_CARD]}>
-      <View style={styles.receiptTopBar}>
-        <Text style={styles.receiptStoreName}>UNI GROCERY CHECK #001</Text>
-        <Text style={styles.receiptStoreSub}>3 YEARS · FULL PRICE RECEIPT</Text>
-      </View>
-
-      <ScrollView
-        ref={scrollRef}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.receiptScroll}>
-        <Animated.View style={[styles.receiptRow, animRowStyle(lineAnims[0])]}>
-          <Text style={styles.receiptItem}>Weekly spend</Text>
-          <Text style={styles.receiptAmount}>
-            {currencySymbol}
-            {weeklySpend} / wk
-          </Text>
-        </Animated.View>
-
-        <Animated.View style={[styles.receiptRow, animRowStyle(lineAnims[1])]}>
-          <Text style={styles.receiptItem}>× Weeks in a year</Text>
-          <Text style={styles.receiptAmount}>× 52 wks</Text>
-        </Animated.View>
-
-        <Animated.View style={[styles.receiptRow, animRowStyle(lineAnims[2])]}>
-          <Text style={styles.receiptItem}>× Years of uni</Text>
-          <Text style={styles.receiptAmount}>× 3 yrs</Text>
-        </Animated.View>
-
-        <View style={styles.receiptDashedDivider} />
-
-        <Animated.View style={[styles.receiptTotalRow, animRowStyle(lineAnims[3])]}>
-          <Text style={styles.receiptTotalLabel}>3-YR TOTAL BILL</Text>
-          <Text style={styles.receiptTotalVal}>
-            {currencySymbol}
-            {displayTotal.toLocaleString()}
-          </Text>
-        </Animated.View>
-
-        {revealedSavings ? (
-          <Animated.View
-            style={[
-              styles.receiptSavingsSection,
-              {
-                opacity: savingsAnim,
-                transform: [
-                  {
-                    translateY: savingsAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [20, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}>
-            <View style={styles.receiptRow}>
-              <Text style={styles.receiptItem}>With Deal Snitch (-30%)</Text>
-              <Text style={styles.receiptMinus}>
-                - {currencySymbol}
-                {withSnitchTotal.toLocaleString()}
-              </Text>
-            </View>
-
-            <View style={styles.receiptDashedDivider} />
-
-            <View style={[styles.receiptSavedStamp, STICKER_SM]}>
-              <Text style={styles.receiptSavedAmount}>
-                {currencySymbol}
-                {displaySaved.toLocaleString()} SAVED
-              </Text>
-              <Text style={styles.receiptSavedTag}>with Deal Snitch!</Text>
-            </View>
-
-            <Text style={styles.receiptPerkNote}>
-              ≈ {flights} weekend flights or {freeWeeks} free weeks of groceries
-            </Text>
-          </Animated.View>
-        ) : null}
-      </ScrollView>
-    </View>
-  );
-}
-
 interface AuthOnboardingFlowProps {
   visible: boolean;
   initialProfile?: UserProfile;
@@ -342,14 +167,24 @@ export function AuthOnboardingFlow({
     postalCode: seedConfig.postalCode,
     country: seedConfig.country,
   });
-  const [mapPins, setMapPins] = useState<MapSupermarketPin[]>([]);
-  const [detectedStores, setDetectedStores] = useState<NearbySupermarket[]>([]);
+  const [allAreaPins, setAllAreaPins] = useState<MapSupermarketPin[]>([]);
   const [selectedStores, setSelectedStores] = useState<string[]>(seedConfig.supermarkets);
+  const [customStoresExtra, setCustomStoresExtra] = useState<NearbySupermarket[]>([]);
   const [customStore, setCustomStore] = useState('');
   const [scanning, setScanning] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const { pins: mapPins, supermarkets: filteredStores } = useMemo(
+    () => filterSupermarketsByRadius(allAreaPins, radiusKm),
+    [allAreaPins, radiusKm]
+  );
+
+  const detectedStores = useMemo(
+    () => [...customStoresExtra, ...filteredStores],
+    [customStoresExtra, filteredStores]
+  );
 
   const slideAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -475,13 +310,19 @@ export function AuthOnboardingFlow({
     await finalizeSignIn('email', clean);
   };
 
-  const scanAtCoordinates = async (lat: number, lon: number, km: number, autoSelect = true) => {
+  const load15kmAtCoords = async (lat: number, lon: number, autoSelect = true) => {
     setScanning(true);
     setErrorMsg(null);
+    // Show local seed pins immediately (<50ms) before network completes
+    const instantSeed = getSeedPinsNear(lat, lon, 15.5);
+    if (instantSeed.length > 0) {
+      setAllAreaPins(instantSeed);
+    }
+
     try {
-      const [rev, scan] = await Promise.all([
+      const [rev, pins15km] = await Promise.all([
         reverseGeocodeCoords(lat, lon),
-        findNearbySupermarketsByCoords(lat, lon, km),
+        fetchAreaSupermarkets15km(lat, lon),
       ]);
       setLocationQuery([rev.city, rev.postalCode].filter(Boolean).join(' '));
       setCenter({ lat, lon });
@@ -490,10 +331,13 @@ export function AuthOnboardingFlow({
         postalCode: rev.postalCode || seedConfig.postalCode,
         country: rev.country || seedConfig.country,
       });
-      setMapPins(scan.pins);
-      setDetectedStores(scan.supermarkets);
-      if (autoSelect && scan.supermarkets.length > 0 && !scan.fallbackUsed) {
-        setSelectedStores(scan.supermarkets.slice(0, 4).map((s) => s.name));
+      setAllAreaPins(pins15km);
+
+      if (autoSelect) {
+        const filtered = filterSupermarketsByRadius(pins15km, radiusKm);
+        if (filtered.supermarkets.length > 0 && !filtered.fallbackUsed) {
+          setSelectedStores(filtered.supermarkets.slice(0, 4).map((s) => s.name));
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Scan failed. Try again.');
@@ -505,7 +349,7 @@ export function AuthOnboardingFlow({
   useEffect(() => {
     if (visible && step === 'radarMap' && !hasAutoScannedMapRef.current) {
       hasAutoScannedMapRef.current = true;
-      void scanAtCoordinates(center.lat, center.lon, radiusKm, mapPins.length === 0);
+      void load15kmAtCoords(center.lat, center.lon, allAreaPins.length === 0);
     }
   }, [visible, step]);
 
@@ -515,13 +359,13 @@ export function AuthOnboardingFlow({
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setErrorMsg('Location permission denied. Type your city or tap anywhere on the map.');
+        setErrorMsg('Location permission denied. Type your city instead.');
         return;
       }
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-      await scanAtCoordinates(pos.coords.latitude, pos.coords.longitude, radiusKm, true);
+      await load15kmAtCoords(pos.coords.latitude, pos.coords.longitude, true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not read GPS location.');
     } finally {
@@ -537,17 +381,23 @@ export function AuthOnboardingFlow({
     setScanning(true);
     setErrorMsg(null);
     try {
-      const result = await findNearbySupermarkets(locationQuery, radiusKm);
-      setCenter({ lat: result.location.lat, lon: result.location.lon });
+      const geo = await geocodeLocation(locationQuery);
+      setCenter({ lat: geo.lat, lon: geo.lon });
       setResolvedLocation({
-        city: result.location.city,
-        postalCode: result.location.postalCode || seedConfig.postalCode,
-        country: result.location.country || seedConfig.country,
+        city: geo.city,
+        postalCode: geo.postalCode || seedConfig.postalCode,
+        country: geo.country || seedConfig.country,
       });
-      setMapPins(result.pins);
-      setDetectedStores(result.supermarkets);
-      if (result.supermarkets.length > 0 && !result.fallbackUsed) {
-        setSelectedStores(result.supermarkets.slice(0, 4).map((s) => s.name));
+
+      const instantSeed = getSeedPinsNear(geo.lat, geo.lon, 15.5);
+      if (instantSeed.length > 0) setAllAreaPins(instantSeed);
+
+      const pins15km = await fetchAreaSupermarkets15km(geo.lat, geo.lon);
+      setAllAreaPins(pins15km);
+
+      const filtered = filterSupermarketsByRadius(pins15km, radiusKm);
+      if (filtered.supermarkets.length > 0 && !filtered.fallbackUsed) {
+        setSelectedStores(filtered.supermarkets.slice(0, 4).map((s) => s.name));
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Location search failed.');
@@ -569,7 +419,7 @@ export function AuthOnboardingFlow({
       setSelectedStores((prev) => [...prev, clean]);
     }
     if (!detectedStores.some((s) => s.name.toLowerCase() === clean.toLowerCase())) {
-      setDetectedStores((prev) => [
+      setCustomStoresExtra((prev) => [
         {
           id: `custom-${Date.now()}`,
           name: clean,
@@ -1010,7 +860,9 @@ export function AuthOnboardingFlow({
                     </Text>
                   </View>
 
-                  <AnimatedGroceryReceipt
+                  <ThermalReceipt
+                    name={name}
+                    city={resolvedLocation.city}
                     currencySymbol={currencySymbol}
                     weeklySpend={weeklySpend}
                     revealedSavings={receiptRevealed}
@@ -1264,13 +1116,11 @@ export function AuthOnboardingFlow({
                     selectedNames={selectedStores}
                     style={{ flex: 1 }}
                     onToggleStore={toggleStore}
-                    onMoveCenter={(lat, lon) => void scanAtCoordinates(lat, lon, radiusKm, false)}
                   />
 
                   <RadiusSlider
                     value={radiusKm}
                     onChange={setRadiusKm}
-                    onRelease={(km) => void scanAtCoordinates(center.lat, center.lon, km, false)}
                   />
                 </View>
 
@@ -1305,7 +1155,7 @@ export function AuthOnboardingFlow({
                   ) : null}
 
                   <Text style={styles.sectionMiniLabel}>
-                    Around {resolvedLocation.city} ({radiusKm} km · {selectedStores.length} selected)
+                    Around {resolvedLocation.city} ({radiusKm.toFixed(1)} km · {selectedStores.length} selected)
                   </Text>
 
                   <View style={styles.storesList}>

@@ -15,7 +15,6 @@ interface InteractiveMapPickerProps {
   height?: number;
   style?: ViewStyle;
   onToggleStore: (name: string) => void;
-  onMoveCenter: (lat: number, lon: number) => void;
 }
 
 export function InteractiveMapPicker({
@@ -26,7 +25,6 @@ export function InteractiveMapPicker({
   height,
   style,
   onToggleStore,
-  onMoveCenter,
 }: InteractiveMapPickerProps) {
   const webViewRef = useRef<WebView<Record<string, unknown>>>(null);
   const [inspectedPin, setInspectedPin] = useState<MapSupermarketPin | null>(null);
@@ -132,6 +130,7 @@ export function InteractiveMapPicker({
     let centerMarker = null;
     let radiusCircle = null;
     let pinsLayer = L.layerGroup().addTo(map);
+    let lastPinSignature = '';
 
     window.updateMapState = function(state) {
       const lat = state.center.lat;
@@ -139,94 +138,96 @@ export function InteractiveMapPicker({
       const radiusMeters = Math.max(300, state.radiusKm * 1000);
       const selectedSet = new Set((state.selectedNames || []).map(s => s.toLowerCase()));
 
-      if (centerMarker) map.removeLayer(centerMarker);
-      if (radiusCircle) map.removeLayer(radiusCircle);
+      if (!radiusCircle) {
+        radiusCircle = L.circle([lat, lon], {
+          radius: radiusMeters,
+          color: '#070924',
+          weight: 2.5,
+          fillColor: '#D2FF00',
+          fillOpacity: 0.22,
+        }).addTo(map);
+      } else {
+        radiusCircle.setLatLng([lat, lon]);
+        radiusCircle.setRadius(radiusMeters);
+      }
 
-      radiusCircle = L.circle([lat, lon], {
-        radius: radiusMeters,
-        color: '#070924',
-        weight: 2.5,
-        fillColor: '#D2FF00',
-        fillOpacity: 0.22,
-      }).addTo(map);
+      if (!centerMarker) {
+        centerMarker = L.circleMarker([lat, lon], {
+          radius: 9,
+          color: '#070924',
+          weight: 3,
+          fillColor: '#FFE500',
+          fillOpacity: 1,
+        }).addTo(map);
+      } else {
+        centerMarker.setLatLng([lat, lon]);
+      }
 
-      centerMarker = L.circleMarker([lat, lon], {
-        radius: 9,
-        color: '#070924',
-        weight: 3,
-        fillColor: '#FFE500',
-        fillOpacity: 1,
-      }).addTo(map);
+      const pinSig = (state.pins || []).map(p => p.id).join(',') + '|' + (state.selectedNames || []).join(',');
+      if (pinSig !== lastPinSignature) {
+        lastPinSignature = pinSig;
+        pinsLayer.clearLayers();
+        (state.pins || []).forEach(function(pin) {
+          const isSelected = selectedSet.has(pin.name.toLowerCase());
+          const iconHtml = '<div class="snitch-pin-hit"><div class="snitch-pin-dot ' +
+            (isSelected ? 'selected' : 'unselected') + '">' +
+            (isSelected ? '✓' : '') + '</div></div>';
 
-      pinsLayer.clearLayers();
-      (state.pins || []).forEach(function(pin) {
-        const isSelected = selectedSet.has(pin.name.toLowerCase());
-        const iconHtml = '<div class="snitch-pin-hit"><div class="snitch-pin-dot ' +
-          (isSelected ? 'selected' : 'unselected') + '">' +
-          (isSelected ? '✓' : '') + '</div></div>';
+          const marker = L.marker([pin.lat, pin.lon], {
+            icon: L.divIcon({
+              className: '',
+              html: iconHtml,
+              iconSize: [42, 42],
+              iconAnchor: [21, 21]
+            })
+          });
 
-        const marker = L.marker([pin.lat, pin.lon], {
-          icon: L.divIcon({
-            className: '',
-            html: iconHtml,
-            iconSize: [42, 42],
-            iconAnchor: [21, 21]
-          })
-        });
+          marker.on('add', function() {
+            const el = marker.getElement();
+            if (!el) return;
+            let holdTimer = null;
+            let didHold = false;
 
-        marker.on('add', function() {
-          const el = marker.getElement();
-          if (!el) return;
-          let holdTimer = null;
-          let didHold = false;
+            el.addEventListener('touchstart', function(e) {
+              e.stopPropagation();
+              didHold = false;
+              holdTimer = setTimeout(function() {
+                didHold = true;
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'inspectStore', pin: pin }));
+              }, 340);
+            }, { passive: true });
 
-          el.addEventListener('touchstart', function(e) {
-            e.stopPropagation();
-            didHold = false;
-            holdTimer = setTimeout(function() {
-              didHold = true;
+            el.addEventListener('touchend', function(e) {
+              e.stopPropagation();
+              if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+              if (!didHold) {
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'toggleStore', name: pin.name }));
+              }
+            });
+
+            el.addEventListener('touchcancel', function() {
+              if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+            });
+
+            el.addEventListener('contextmenu', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
               window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'inspectStore', pin: pin }));
-            }, 340);
-          }, { passive: true });
-
-          el.addEventListener('touchend', function(e) {
-            e.stopPropagation();
-            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-            if (!didHold) {
-              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'toggleStore', name: pin.name }));
-            }
+            });
           });
 
-          el.addEventListener('touchcancel', function() {
-            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          marker.on('click', function(e) {
+            L.DomEvent.stopPropagation(e);
           });
 
-          el.addEventListener('contextmenu', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'inspectStore', pin: pin }));
-          });
+          marker.addTo(pinsLayer);
         });
-
-        marker.on('click', function(e) {
-          L.DomEvent.stopPropagation(e);
-        });
-
-        marker.addTo(pinsLayer);
-      });
+      }
 
       if (state.refit) {
-        map.fitBounds(radiusCircle.getBounds(), { padding: [18, 18] });
+        map.fitBounds(radiusCircle.getBounds(), { padding: [18, 18], animate: false });
       }
     };
-
-    map.on('click', function(e) {
-      window.ReactNativeWebView.postMessage(JSON.stringify({
-        type: 'moveCenter',
-        lat: e.latlng.lat,
-        lon: e.latlng.lng
-      }));
-    });
   </script>
 </body>
 </html>`;
@@ -236,19 +237,21 @@ export function InteractiveMapPicker({
 
   useEffect(() => {
     const prev = prevCenterRef.current;
-    const refit =
+    const centerMoved =
       !prev ||
       Math.abs(prev.lat - center.lat) > 0.0001 ||
-      Math.abs(prev.lon - center.lon) > 0.0001 ||
-      prev.radiusKm !== radiusKm;
-    prevCenterRef.current = { lat: center.lat, lon: center.lon, radiusKm };
+      Math.abs(prev.lon - center.lon) > 0.0001;
+    const radiusChangedSignificantly = !prev || Math.abs(prev.radiusKm - radiusKm) >= 0.4;
+    if (centerMoved || radiusChangedSignificantly) {
+      prevCenterRef.current = { lat: center.lat, lon: center.lon, radiusKm };
+    }
 
     const payload = JSON.stringify({
       center,
       radiusKm,
       pins,
       selectedNames,
-      refit,
+      refit: centerMoved || radiusChangedSignificantly,
     });
     webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
   }, [center, radiusKm, pins, selectedNames]);
@@ -268,16 +271,12 @@ export function InteractiveMapPicker({
     try {
       const msg = JSON.parse(event.nativeEvent.data) as
         | { type: 'toggleStore'; name: string }
-        | { type: 'inspectStore'; pin: MapSupermarketPin }
-        | { type: 'moveCenter'; lat: number; lon: number };
+        | { type: 'inspectStore'; pin: MapSupermarketPin };
 
       if (msg.type === 'toggleStore' && msg.name) {
         onToggleStore(msg.name);
       } else if (msg.type === 'inspectStore' && msg.pin) {
         setInspectedPin(msg.pin);
-      } else if (msg.type === 'moveCenter') {
-        setInspectedPin(null);
-        onMoveCenter(msg.lat, msg.lon);
       }
     } catch {
       // Ignore malformed messages.

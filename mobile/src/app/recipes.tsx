@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CustomRecipeModal } from '@/components/CustomRecipeModal';
 import { RecipeSwipeDeck } from '@/components/RecipeSwipeDeck';
@@ -33,6 +34,7 @@ import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { DealsPayload, Recipe, SwipeSignals, UserProfile } from '@/types';
 
 export default function RecipesScreen() {
+  const insets = useSafeAreaInsets();
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
   const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
   const [lovedRecipes, setLovedRecipes] = useState<Recipe[]>([]);
@@ -230,7 +232,14 @@ export default function RecipesScreen() {
   return (
     <View style={styles.container}>
       {viewMode === 'swipe' ? (
-        <View style={styles.swipeLayout}>
+        <View
+          style={[
+            styles.swipeLayout,
+            {
+              paddingTop: Math.max(insets.top, 16) + 6,
+              paddingBottom: Math.max(insets.bottom, 16) + 78,
+            },
+          ]}>
           {statusNote ? (
             <Pressable
               onPress={() => setStatusNote(null)}
@@ -272,7 +281,13 @@ export default function RecipesScreen() {
           </View>
         </View>
       ) : (
-        <View style={styles.lovedLayout}>
+        <View
+          style={[
+            styles.lovedLayout,
+            {
+              paddingTop: Math.max(insets.top, 16) + 6,
+            },
+          ]}>
           <View style={styles.lovedTopDock}>
             <Pressable
               onPress={() => setViewMode('swipe')}
@@ -290,7 +305,10 @@ export default function RecipesScreen() {
           </View>
 
           <ScrollView
-            contentContainerStyle={styles.lovedScroll}
+            contentContainerStyle={[
+              styles.lovedScroll,
+              { paddingBottom: Math.max(insets.bottom, 16) + 84 },
+            ]}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}

@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import {
@@ -39,6 +40,7 @@ const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: 
 ];
 
 export default function SetupScreen() {
+  const insets = useSafeAreaInsets();
   const [config, setConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [customMarket, setCustomMarket] = useState('');
@@ -203,7 +205,15 @@ export default function SetupScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: Math.max(insets.top, 16) + 8,
+          paddingBottom: Math.max(insets.bottom, 16) + 84,
+        },
+      ]}>
       {statusBanner ? (
         <View
           style={[

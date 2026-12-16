@@ -3,14 +3,17 @@ import * as Notifications from 'expo-notifications';
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+type SnitchTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import { DEFAULT_CONFIG } from '@/config';
 import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
 import { fetchConfig, hasCompletedOnboarding } from '@/storage';
-import { SnitchTheme } from '@/theme';
+import { SnitchTheme, STICKER_CARD } from '@/theme';
 import type { UserConfig, UserProfile } from '@/types';
 
 Notifications.setNotificationHandler({
@@ -24,8 +27,62 @@ Notifications.setNotificationHandler({
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+const TAB_META: Record<
+  string,
+  { label: string; activeIcon: keyof typeof Ionicons.glyphMap; inactiveIcon: keyof typeof Ionicons.glyphMap }
+> = {
+  index: { label: 'Deals', activeIcon: 'pricetag', inactiveIcon: 'pricetag-outline' },
+  recipes: { label: 'Recipes', activeIcon: 'restaurant', inactiveIcon: 'restaurant-outline' },
+  setup: { label: 'Setup', activeIcon: 'settings', inactiveIcon: 'settings-outline' },
+};
+
+function SnitchFloatingTabBar({ state, emitter, navigateToTab, insets }: SnitchTabBarProps) {
+  const bottomOffset = Math.max(insets.bottom, 16) + 8;
+
+  return (
+    <View pointerEvents="box-none" style={[styles.floatingDockWrap, { bottom: bottomOffset }]}>
+      <View style={[styles.floatingCapsule, STICKER_CARD]}>
+        {state.routes.map((route, index) => {
+          const isFocused = state.index === index;
+          const meta = TAB_META[route.name] ?? {
+            label: route.name,
+            activeIcon: 'ellipse',
+            inactiveIcon: 'ellipse-outline',
+          };
+
+          const onPress = () => {
+            const event = emitter.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!isFocused && !event.defaultPrevented) {
+              navigateToTab(route.key);
+            }
+          };
+
+          return (
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              style={[styles.tabPill, isFocused && styles.tabPillActive]}>
+              <Ionicons
+                name={isFocused ? meta.activeIcon : meta.inactiveIcon}
+                size={19}
+                color={SnitchTheme.ink}
+              />
+              <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                {meta.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function AppNavigator() {
-  const insets = useSafeAreaInsets();
   const [showFlow, setShowFlow] = useState(false);
   const [initialConfig, setInitialConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [initialProfile, setInitialProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
@@ -46,81 +103,17 @@ function AppNavigator() {
     })();
   }, []);
 
-  const bottomPad = Math.max(insets.bottom, 22) + 10;
-
   return (
     <>
       <StatusBar style="dark" />
       <Tabs
         screenOptions={{
-          headerStyle: {
-            backgroundColor: SnitchTheme.bg,
-          },
-          headerTitleStyle: {
-            fontWeight: '900',
-            color: SnitchTheme.ink,
-            fontSize: 19,
-          },
-          headerShadowVisible: false,
-          tabBarActiveTintColor: SnitchTheme.ink,
-          tabBarInactiveTintColor: SnitchTheme.muted,
-          tabBarStyle: {
-            backgroundColor: SnitchTheme.surface,
-            borderTopWidth: 2.5,
-            borderTopColor: SnitchTheme.ink,
-            height: 62 + bottomPad,
-            paddingTop: 10,
-            paddingBottom: bottomPad,
-          },
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '900',
-            letterSpacing: 0.4,
-            marginTop: 2,
-          },
-        }}>
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: 'Snitched Deals',
-            tabBarLabel: 'Deals',
-            tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons
-                name={focused ? 'pricetag' : 'pricetag-outline'}
-                size={size}
-                color={typeof color === 'string' ? color : SnitchTheme.ink}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="recipes"
-          options={{
-            title: 'Meal Swipe',
-            tabBarLabel: 'Recipes',
-            tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons
-                name={focused ? 'restaurant' : 'restaurant-outline'}
-                size={size}
-                color={typeof color === 'string' ? color : SnitchTheme.ink}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="setup"
-          options={{
-            title: 'Profile & Radar',
-            tabBarLabel: 'Setup',
-            tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons
-                name={focused ? 'settings' : 'settings-outline'}
-                size={size}
-                color={typeof color === 'string' ? color : SnitchTheme.ink}
-              />
-            ),
-          }}
-        />
+          headerShown: false,
+        }}
+        tabBar={(props) => <SnitchFloatingTabBar {...props} />}>
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="recipes" />
+        <Tabs.Screen name="setup" />
       </Tabs>
 
       <AuthOnboardingFlow
@@ -145,3 +138,43 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  floatingDockWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+  },
+  floatingCapsule: {
+    flexDirection: 'row',
+    width: '100%',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    padding: 5,
+    gap: 4,
+  },
+  tabPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 46,
+    borderRadius: 999,
+  },
+  tabPillActive: {
+    backgroundColor: SnitchTheme.lime,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
+  },
+  tabLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
+  },
+  tabLabelActive: {
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+});

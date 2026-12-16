@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -15,14 +14,12 @@ interface RadiusSliderProps {
   min?: number;
   max?: number;
   onChange: (km: number) => void;
-  onRelease: (km: number) => void;
+  onRelease?: (km: number) => void;
 }
-
-const QUICK_STOPS = [1, 3, 5, 10, 15];
 
 export function RadiusSlider({
   value,
-  min = 1,
+  min = 0.5,
   max = 15,
   onChange,
   onRelease,
@@ -40,7 +37,8 @@ export function RadiusSlider({
 
   const ratioToKm = (ratio: number) => {
     const clamped = Math.max(0, Math.min(1, ratio));
-    return Math.round(min + clamped * (max - min));
+    const raw = min + clamped * (max - min);
+    return Math.round(raw * 10) / 10;
   };
 
   const panResponder = useMemo(
@@ -70,10 +68,10 @@ export function RadiusSlider({
           }
         },
         onPanResponderRelease: () => {
-          onReleaseRef.current(latestValueRef.current);
+          onReleaseRef.current?.(latestValueRef.current);
         },
         onPanResponderTerminate: () => {
-          onReleaseRef.current(latestValueRef.current);
+          onReleaseRef.current?.(latestValueRef.current);
         },
       }),
     [min, max]
@@ -87,15 +85,15 @@ export function RadiusSlider({
     }
   };
 
-  const pct = ((value - min) / Math.max(1, max - min)) * 100;
-  const thumbLeft = Math.max(0, Math.min(trackWidth - 28, (pct / 100) * (trackWidth - 28)));
+  const pct = Math.max(0, Math.min(100, ((value - min) / Math.max(0.1, max - min)) * 100));
+  const thumbLeft = Math.max(0, Math.min(trackWidth - 30, (pct / 100) * (trackWidth - 30)));
 
   return (
     <View style={styles.wrap}>
       <View style={styles.headerRow}>
         <Text style={styles.label}>SEARCH RADIUS</Text>
         <View style={[styles.badge, STICKER_SM]}>
-          <Text style={styles.badgeText}>{value} km</Text>
+          <Text style={styles.badgeText}>{value.toFixed(1)} km</Text>
         </View>
       </View>
 
@@ -107,23 +105,6 @@ export function RadiusSlider({
           <View style={[styles.trackFill, { width: `${pct}%` }]} />
         </View>
         <View pointerEvents="none" style={[styles.thumb, STICKER_SM, { left: thumbLeft }]} />
-      </View>
-
-      <View style={styles.stopsRow}>
-        {QUICK_STOPS.map((km) => {
-          const active = value === km;
-          return (
-            <Pressable
-              key={km}
-              onPress={() => {
-                onChange(km);
-                onRelease(km);
-              }}
-              style={[styles.stopPill, active && styles.stopPillActive]}>
-              <Text style={[styles.stopText, active && styles.stopTextActive]}>{km} km</Text>
-            </Pressable>
-          );
-        })}
       </View>
     </View>
   );
@@ -149,20 +130,21 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '900',
     color: SnitchTheme.ink,
+    fontVariant: ['tabular-nums'],
   },
   trackTouchArea: {
-    height: 38,
+    height: 40,
     justifyContent: 'center',
     position: 'relative',
   },
   trackBg: {
-    height: 14,
+    height: 15,
     borderRadius: 999,
     backgroundColor: SnitchTheme.surface,
     borderWidth: 2,
@@ -175,36 +157,10 @@ const styles = StyleSheet.create({
   },
   thumb: {
     position: 'absolute',
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: 999,
     backgroundColor: SnitchTheme.yellow,
     top: 5,
-  },
-  stopsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  stopPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: SnitchTheme.surface,
-    borderWidth: 1.5,
-    borderColor: SnitchTheme.softBorder,
-  },
-  stopPillActive: {
-    backgroundColor: SnitchTheme.lavender,
-    borderColor: SnitchTheme.ink,
-  },
-  stopText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: SnitchTheme.muted,
-  },
-  stopTextActive: {
-    color: SnitchTheme.ink,
-    fontWeight: '900',
   },
 });

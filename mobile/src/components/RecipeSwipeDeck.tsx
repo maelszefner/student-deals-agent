@@ -72,6 +72,7 @@ export function RecipeSwipeDeck({
 
   const position = useRef(new Animated.ValueXY()).current;
   const isAnimating = useRef(false);
+  const pendingUndoOriginRef = useRef<number | null>(null);
 
   const deckSignature = recipes.map((r) => r.id).join('|');
   const prevSigRef = useRef(deckSignature);
@@ -79,12 +80,29 @@ export function RecipeSwipeDeck({
   useLayoutEffect(() => {
     if (deckSignature !== prevSigRef.current) {
       prevSigRef.current = deckSignature;
+      pendingUndoOriginRef.current = null;
       setCurrentIndex(0);
       setHistory([]);
     }
-    // Reset translation synchronously with index commit so there is zero 1-frame snap-back flash
-    position.setValue({ x: 0, y: 0 });
-    isAnimating.current = false;
+
+    if (pendingUndoOriginRef.current !== null) {
+      const originX = pendingUndoOriginRef.current;
+      pendingUndoOriginRef.current = null;
+      isAnimating.current = true;
+      position.setValue({ x: originX, y: 18 });
+      Animated.spring(position, {
+        toValue: { x: 0, y: 0 },
+        friction: 7,
+        tension: 65,
+        useNativeDriver: true,
+      }).start(() => {
+        isAnimating.current = false;
+      });
+    } else {
+      // Reset translation synchronously with index commit so there is zero 1-frame snap-back flash
+      position.setValue({ x: 0, y: 0 });
+      isAnimating.current = false;
+    }
   }, [currentIndex, deckSignature, position]);
 
   const currentRecipe = recipes[currentIndex];
@@ -150,6 +168,8 @@ export function RecipeSwipeDeck({
   const handleUndo = () => {
     if (isAnimating.current || history.length === 0 || currentIndex === 0) return;
     const last = history[history.length - 1];
+    pendingUndoOriginRef.current =
+      last.dir === 'right' ? SCREEN_WIDTH * 1.25 : -SCREEN_WIDTH * 1.25;
     setHistory((prev) => prev.slice(0, -1));
     setCurrentIndex((prev) => Math.max(0, prev - 1));
     onUndoLast(last.recipe, last.dir);
