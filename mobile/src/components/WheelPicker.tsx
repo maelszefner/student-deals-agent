@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
   Pressable,
@@ -14,6 +14,8 @@ import { SnitchTheme } from '@/theme';
 
 const ITEM_HEIGHT = 46;
 const VISIBLE_ITEMS = 5;
+const LOOP_CYCLES = 5;
+const MIDDLE_CYCLE = 2;
 
 export interface WheelItem<T> {
   label: string;
@@ -25,6 +27,7 @@ interface WheelPickerProps<T> {
   selectedValue: T;
   onValueChange: (value: T) => void;
   width?: DimensionValue;
+  loop?: boolean;
 }
 
 export function WheelPicker<T extends string | number>({
@@ -32,27 +35,55 @@ export function WheelPicker<T extends string | number>({
   selectedValue,
   onValueChange,
   width = '100%',
+  loop = false,
 }: WheelPickerProps<T>) {
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const isLoop = Boolean(loop && items.length >= 3);
+  const renderedItems = useMemo(
+    () => (isLoop ? Array.from({ length: LOOP_CYCLES }, () => items).flat() : items),
+    [items, isLoop]
+  );
 
   const selectedIndex = Math.max(
     0,
     items.findIndex((it) => it.value === selectedValue)
   );
+  const initialVirtualIndex = isLoop ? MIDDLE_CYCLE * items.length + selectedIndex : selectedIndex;
+
+  const scrollY = useRef(new Animated.Value(initialVirtualIndex * ITEM_HEIGHT)).current;
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
+    const startY = initialVirtualIndex * ITEM_HEIGHT;
+    scrollY.setValue(startY);
     const timer = setTimeout(() => {
       scrollRef.current?.scrollTo({
-        y: selectedIndex * ITEM_HEIGHT,
+        y: startY,
         animated: false,
       });
+      scrollY.setValue(startY);
     }, 30);
     return () => clearTimeout(timer);
   }, []);
 
   const commitOffset = (offsetY: number) => {
-    const idx = Math.max(0, Math.min(items.length - 1, Math.round(offsetY / ITEM_HEIGHT)));
+    const rawIdx = Math.round(offsetY / ITEM_HEIGHT);
+    if (isLoop) {
+      const n = items.length;
+      const clampedVirtual = Math.max(0, Math.min(renderedItems.length - 1, rawIdx));
+      const realIdx = ((clampedVirtual % n) + n) % n;
+      const item = items[realIdx];
+      if (item && item.value !== selectedValue) {
+        onValueChange(item.value);
+      }
+      if (Math.floor(clampedVirtual / n) !== MIDDLE_CYCLE) {
+        const recenterY = (MIDDLE_CYCLE * n + realIdx) * ITEM_HEIGHT;
+        scrollRef.current?.scrollTo({ y: recenterY, animated: false });
+        scrollY.setValue(recenterY);
+      }
+      return;
+    }
+
+    const idx = Math.max(0, Math.min(items.length - 1, rawIdx));
     const item = items[idx];
     if (item && item.value !== selectedValue) {
       onValueChange(item.value);
@@ -89,8 +120,8 @@ export function WheelPicker<T extends string | number>({
           { useNativeDriver: true }
         )}>
         <View style={{ height: ITEM_HEIGHT * 2 }} />
-        {items.map((item, realIndex) => {
-          const centerOffset = realIndex * ITEM_HEIGHT;
+        {renderedItems.map((item, virtualIndex) => {
+          const centerOffset = virtualIndex * ITEM_HEIGHT;
           const inputRange = [
             centerOffset - ITEM_HEIGHT * 2,
             centerOffset - ITEM_HEIGHT,
@@ -113,16 +144,19 @@ export function WheelPicker<T extends string | number>({
 
           return (
             <Pressable
-              key={`${String(item.value)}-${realIndex}`}
+              key={`${String(item.value)}-${virtualIndex}`}
               onPress={() => {
                 scrollRef.current?.scrollTo({
-                  y: realIndex * ITEM_HEIGHT,
+                  y: virtualIndex * ITEM_HEIGHT,
                   animated: true,
                 });
                 onValueChange(item.value);
               }}
               style={styles.itemRow}>
               <Animated.Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
                 style={[
                   styles.itemText,
                   {

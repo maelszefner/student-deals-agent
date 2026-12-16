@@ -225,9 +225,22 @@ export function InteractiveMapPicker({
       }
 
       if (state.refit) {
+        map.invalidateSize(false);
+        map.setView([lat, lon], map.getZoom(), { animate: false });
         map.fitBounds(radiusCircle.getBounds(), { padding: [18, 18], animate: false });
       }
     };
+
+    let resizeTimer = null;
+    window.addEventListener('resize', function() {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function() {
+        map.invalidateSize(false);
+        if (radiusCircle) {
+          map.fitBounds(radiusCircle.getBounds(), { padding: [18, 18], animate: false });
+        }
+      }, 80);
+    });
   </script>
 </body>
 </html>`;
@@ -254,6 +267,19 @@ export function InteractiveMapPicker({
       refit: centerMoved || radiusChangedSignificantly,
     });
     webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
+
+    if (!centerMoved) return;
+    const retryTimer = setTimeout(() => {
+      const refitPayload = JSON.stringify({
+        center,
+        radiusKm,
+        pins,
+        selectedNames,
+        refit: true,
+      });
+      webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${refitPayload}); } true;`);
+    }, 180);
+    return () => clearTimeout(retryTimer);
   }, [center, radiusKm, pins, selectedNames]);
 
   const handleLoadEnd = () => {

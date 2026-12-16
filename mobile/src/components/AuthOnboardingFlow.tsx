@@ -187,7 +187,7 @@ export function AuthOnboardingFlow({
   const [weeklySpend, setWeeklySpend] = useState(seedProfile.weeklySpend || 65);
   const [receiptRevealed, setReceiptRevealed] = useState(false);
   const [receiptDeployed, setReceiptDeployed] = useState(false);
-  const [selectedRewardId, setSelectedRewardId] = useState<string>('flights');
+  const [selectedRewardId, setSelectedRewardId] = useState<string>('gym_protein');
   const [goals, setGoals] = useState<string[]>(seedProfile.goals);
   const [foodLikes, setFoodLikes] = useState<string[]>(seedProfile.foodLikes);
   const [handoffStage, setHandoffStage] = useState<0 | 1 | 2 | 3>(0);
@@ -201,6 +201,7 @@ export function AuthOnboardingFlow({
   const locationGhostRef = useRef('');
   const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [mapSearchBottomY, setMapSearchBottomY] = useState(88);
   const suggestReqIdRef = useRef(0);
   const pickingSuggestionRef = useRef(false);
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
@@ -279,7 +280,7 @@ export function AuthOnboardingFlow({
       const matchedReward = SAVINGS_REWARD_OPTIONS.find((opt) =>
         seedProfile.goals.includes(opt.label)
       );
-      setSelectedRewardId(matchedReward?.id ?? 'flights');
+      setSelectedRewardId(matchedReward?.id ?? 'gym_protein');
       setGoals(seedProfile.goals);
       setFoodLikes(seedProfile.foodLikes);
 
@@ -739,7 +740,7 @@ export function AuthOnboardingFlow({
     setErrorMsg(null);
     try {
       const instantSeed = getSeedPinsNear(item.lat, item.lon, 15.5);
-      if (instantSeed.length > 0) setAllAreaPins(instantSeed);
+      setAllAreaPins(instantSeed);
 
       const pins15km = await fetchAreaSupermarkets15km(item.lat, item.lon);
       setAllAreaPins(pins15km);
@@ -1255,134 +1256,133 @@ export function AuthOnboardingFlow({
             {step === 'country' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <View style={{ flex: 1 }}>
-                  <View style={styles.formTopBody}>
-                    <Text style={styles.kicker}>Quick local setup</Text>
-                    <Text style={styles.headline}>Where are you</Text>
-                    <View style={styles.lavenderPillTitle}>
-                      <Text style={styles.headlineHighlight}>from?</Text>
-                    </View>
+                <View style={styles.countryBody}>
+                  <Text style={styles.kicker}>Quick local setup</Text>
+                  <Text style={styles.headline}>Where are you</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>from?</Text>
+                  </View>
+                  {!(countryFocused && countryInput.trim().length > 0) ? (
                     <Text style={styles.subExplain}>
                       Auto-sets your currency & weekly budget scale.
                     </Text>
+                  ) : null}
 
-                    {errorMsg ? (
-                      <View style={[styles.errorPill, STICKER_SM, { marginTop: 10 }]}>
-                        <Text style={styles.errorPillText}>{errorMsg}</Text>
-                      </View>
-                    ) : null}
-
-                    <View style={[styles.countryInputWrap, STICKER_CARD]}>
-                      <Text style={styles.countryInputFlag}>
-                        {matchedCountry ? matchedCountry.flag : '🌍'}
-                      </Text>
-                      <TextInput
-                        value={countryInput}
-                        onChangeText={(txt) => {
-                          setErrorMsg(null);
-                          setCountryInput(txt);
-                          setCountryFocused(true);
-                        }}
-                        onFocus={() => setCountryFocused(true)}
-                        placeholder="Type your country (e.g. Russia, Spain)..."
-                        placeholderTextColor={SnitchTheme.muted}
-                        autoCorrect={false}
-                        returnKeyType="done"
-                        onSubmitEditing={() => handleConfirmCountry()}
-                        style={styles.countryInputField}
-                      />
-                      {matchedCountry ? (
-                        <View style={styles.countryCurrPill}>
-                          <Text style={styles.countryCurrPillText}>{matchedCountry.currency}</Text>
-                        </View>
-                      ) : null}
-                      {countryInput.length > 0 ? (
-                        <Pressable
-                          onPress={() => {
-                            setCountryInput('');
-                            setCountryFocused(true);
-                            setErrorMsg(null);
-                          }}
-                          hitSlop={8}
-                          style={styles.mapClearBtn}>
-                          <Ionicons name="close-circle" size={18} color={SnitchTheme.muted} />
-                        </Pressable>
-                      ) : null}
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM, { marginTop: 10 }]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
                     </View>
+                  ) : null}
 
-                    {countryInput.trim().length > 0 && (!matchedCountry || countryFocused) ? (
-                      <View style={[styles.countrySuggestionsCard, STICKER_CARD]}>
-                        {countrySuggestions.length === 0 ? (
-                          <View style={styles.suggestionLoadingRow}>
-                            <Text style={styles.suggestionSecondary}>
-                              No matching country — try another spelling.
-                            </Text>
-                          </View>
-                        ) : (
-                          <ScrollView
-                            keyboardShouldPersistTaps="always"
-                            nestedScrollEnabled
-                            showsVerticalScrollIndicator={false}
-                            style={{ maxHeight: 185 }}>
-                            {countrySuggestions.map((item, idx) => (
-                              <Pressable
-                                key={item.code}
-                                onPressIn={() => {
-                                  setErrorMsg(null);
-                                  setCountryInput(item.name);
-                                  setCurrency(item.currency);
-                                  setWeeklySpend(getWeeklySpendProfile(item.currency).defaultValue);
-                                  setCountryFocused(false);
-                                  Keyboard.dismiss();
-                                }}
-                                style={[
-                                  styles.suggestionRow,
-                                  idx === countrySuggestions.length - 1 && { borderBottomWidth: 0 },
-                                ]}>
-                                <Text style={styles.countrySuggestFlag}>{item.flag}</Text>
-                                <View style={{ flex: 1 }}>
-                                  <Text numberOfLines={1} style={styles.suggestionPrimary}>
-                                    {item.name}
-                                  </Text>
-                                  <Text numberOfLines={1} style={styles.suggestionSecondary}>
-                                    {item.defaultCity}
-                                  </Text>
-                                </View>
-                                <View style={[styles.countryCurrTag, STICKER_SM]}>
-                                  <Text style={styles.countryCurrTagText}>
-                                    {item.currency} ({getCurrencySymbol(item.currency).trim()})
-                                  </Text>
-                                </View>
-                              </Pressable>
-                            ))}
-                          </ScrollView>
-                        )}
+                  <View style={[styles.countryInputWrap, STICKER_CARD]}>
+                    <Text style={styles.countryInputFlag}>
+                      {matchedCountry ? matchedCountry.flag : '🌍'}
+                    </Text>
+                    <TextInput
+                      value={countryInput}
+                      onChangeText={(txt) => {
+                        setErrorMsg(null);
+                        setCountryInput(txt);
+                        setCountryFocused(true);
+                      }}
+                      onFocus={() => setCountryFocused(true)}
+                      placeholder="Type your country (e.g. Russia, Spain)..."
+                      placeholderTextColor={SnitchTheme.muted}
+                      autoCorrect={false}
+                      returnKeyType="done"
+                      onSubmitEditing={() => handleConfirmCountry()}
+                      style={styles.countryInputField}
+                    />
+                    {matchedCountry ? (
+                      <View style={styles.countryCurrPill}>
+                        <Text style={styles.countryCurrPillText}>{matchedCountry.currency}</Text>
                       </View>
                     ) : null}
-
-                    {countryInput.trim().length === 0 ? (
-                      <View style={styles.countryQuickGrid}>
-                        {popularCountries.map((c) => (
-                          <Pressable
-                            key={c.code}
-                            onPress={() => {
-                              setErrorMsg(null);
-                              setCountryInput(c.name);
-                              setCurrency(c.currency);
-                              setWeeklySpend(getWeeklySpendProfile(c.currency).defaultValue);
-                              setCountryFocused(false);
-                              Keyboard.dismiss();
-                            }}
-                            style={[styles.countryQuickChip, STICKER_SM]}>
-                            <Text style={styles.countryQuickFlag}>{c.flag}</Text>
-                            <Text style={styles.countryQuickName}>
-                              {c.code === 'GB' ? 'UK' : c.code === 'US' ? 'USA' : c.name}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
+                    {countryInput.length > 0 ? (
+                      <Pressable
+                        onPress={() => {
+                          setCountryInput('');
+                          setCountryFocused(true);
+                          setErrorMsg(null);
+                        }}
+                        hitSlop={8}
+                        style={styles.mapClearBtn}>
+                        <Ionicons name="close-circle" size={18} color={SnitchTheme.muted} />
+                      </Pressable>
                     ) : null}
                   </View>
+
+                  {countryInput.trim().length > 0 && (!matchedCountry || countryFocused) ? (
+                    <View style={[styles.countrySuggestionsCard, STICKER_CARD]}>
+                      {countrySuggestions.length === 0 ? (
+                        <View style={styles.suggestionLoadingRow}>
+                          <Text style={styles.suggestionSecondary}>
+                            No matching country — try another spelling.
+                          </Text>
+                        </View>
+                      ) : (
+                        <ScrollView
+                          keyboardShouldPersistTaps="always"
+                          nestedScrollEnabled
+                          showsVerticalScrollIndicator={false}>
+                          {countrySuggestions.map((item, idx) => (
+                            <Pressable
+                              key={item.code}
+                              onPressIn={() => {
+                                setErrorMsg(null);
+                                setCountryInput(item.name);
+                                setCurrency(item.currency);
+                                setWeeklySpend(getWeeklySpendProfile(item.currency).defaultValue);
+                                setCountryFocused(false);
+                                Keyboard.dismiss();
+                              }}
+                              style={[
+                                styles.suggestionRow,
+                                idx === countrySuggestions.length - 1 && { borderBottomWidth: 0 },
+                              ]}>
+                              <Text style={styles.countrySuggestFlag}>{item.flag}</Text>
+                              <View style={{ flex: 1 }}>
+                                <Text numberOfLines={1} style={styles.suggestionPrimary}>
+                                  {item.name}
+                                </Text>
+                                <Text numberOfLines={1} style={styles.suggestionSecondary}>
+                                  {item.defaultCity}
+                                </Text>
+                              </View>
+                              <View style={[styles.countryCurrTag, STICKER_SM]}>
+                                <Text style={styles.countryCurrTagText}>
+                                  {item.currency} ({getCurrencySymbol(item.currency).trim()})
+                                </Text>
+                              </View>
+                            </Pressable>
+                          ))}
+                        </ScrollView>
+                      )}
+                    </View>
+                  ) : null}
+
+                  {countryInput.trim().length === 0 ? (
+                    <View style={styles.countryQuickGrid}>
+                      {popularCountries.map((c) => (
+                        <Pressable
+                          key={c.code}
+                          onPress={() => {
+                            setErrorMsg(null);
+                            setCountryInput(c.name);
+                            setCurrency(c.currency);
+                            setWeeklySpend(getWeeklySpendProfile(c.currency).defaultValue);
+                            setCountryFocused(false);
+                            Keyboard.dismiss();
+                          }}
+                          style={[styles.countryQuickChip, STICKER_SM]}>
+                          <Text style={styles.countryQuickFlag}>{c.flag}</Text>
+                          <Text style={styles.countryQuickName}>
+                            {c.code === 'GB' ? 'UK' : c.code === 'US' ? 'USA' : c.name}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
 
                 <Pressable
@@ -1390,7 +1390,7 @@ export function AuthOnboardingFlow({
                   style={[
                     styles.btnLimeFull,
                     STICKER_CARD,
-                    { marginTop: 10 },
+                    { flexShrink: 0, marginTop: 4 },
                     !matchedCountry && styles.btnDisabled,
                   ]}>
                   <Text style={styles.btnPillText}>
@@ -1418,18 +1418,21 @@ export function AuthOnboardingFlow({
 
                   <View style={styles.wheelsRow}>
                     <WheelPicker
+                      loop
                       items={DAY_ITEMS}
                       selectedValue={birthDay}
                       onValueChange={setBirthDay}
                       width="26%"
                     />
                     <WheelPicker
+                      loop
                       items={MONTH_ITEMS}
                       selectedValue={birthMonth}
                       onValueChange={setBirthMonth}
                       width="36%"
                     />
                     <WheelPicker
+                      loop
                       items={YEAR_ITEMS}
                       selectedValue={birthYear}
                       onValueChange={setBirthYear}
@@ -1599,6 +1602,7 @@ export function AuthOnboardingFlow({
 
                   <View style={{ width: '94%', marginTop: 14 }}>
                     <WheelPicker
+                      loop
                       items={savingsWheelItems}
                       selectedValue={selectedRewardId}
                       onValueChange={setSelectedRewardId}
@@ -1703,98 +1707,137 @@ export function AuthOnboardingFlow({
                     </View>
                   ) : null}
 
-                  <View style={styles.mapSearchAnchor}>
-                    <View style={styles.mapActionsRow}>
-                      <Pressable
-                        onPress={() => void handleUseMyLocation()}
-                        disabled={locatingGps || scanning}
-                        style={[styles.gpsCompactBtn, STICKER_SM]}>
-                        {locatingGps ? (
-                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                        ) : (
-                          <>
-                            <Ionicons name="locate" size={16} color={SnitchTheme.ink} />
-                            <Text style={styles.gpsCompactText}>GPS</Text>
-                          </>
-                        )}
-                      </Pressable>
+                  <View
+                    style={styles.mapActionsRow}
+                    onLayout={(e) => {
+                      const { y, height } = e.nativeEvent.layout;
+                      setMapSearchBottomY(y + height + 6);
+                    }}>
+                    <Pressable
+                      onPress={() => void handleUseMyLocation()}
+                      disabled={locatingGps || scanning}
+                      style={[styles.gpsCompactBtn, STICKER_SM]}>
+                      {locatingGps ? (
+                        <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                      ) : (
+                        <>
+                          <Ionicons name="locate" size={16} color={SnitchTheme.ink} />
+                          <Text style={styles.gpsCompactText}>GPS</Text>
+                        </>
+                      )}
+                    </Pressable>
 
-                      <View style={[styles.mapInputWrap, STICKER_SM]}>
-                        <TextInput
-                          value={locationQuery}
-                          onChangeText={setLocationQuery}
-                          placeholder={
-                            locationFocused && locationGhost
-                              ? locationGhost
-                              : 'City or postal code...'
+                    <View style={[styles.mapInputWrap, STICKER_SM]}>
+                      <TextInput
+                        value={locationQuery}
+                        onChangeText={setLocationQuery}
+                        placeholder={
+                          locationFocused && locationGhost
+                            ? locationGhost
+                            : 'City or postal code...'
+                        }
+                        placeholderTextColor={
+                          locationFocused && locationGhost
+                            ? 'rgba(7, 9, 36, 0.34)'
+                            : SnitchTheme.muted
+                        }
+                        returnKeyType="search"
+                        onSubmitEditing={() => void handleSearchAddress()}
+                        onFocus={() => {
+                          if (locationQuery.trim()) {
+                            locationGhostRef.current = locationQuery;
+                            setLocationGhost(locationQuery);
+                            setLocationQuery('');
+                          } else if (!locationGhostRef.current && resolvedLocation.city) {
+                            locationGhostRef.current = resolvedLocation.city;
+                            setLocationGhost(resolvedLocation.city);
                           }
-                          placeholderTextColor={
-                            locationFocused && locationGhost
-                              ? 'rgba(7, 9, 36, 0.34)'
-                              : SnitchTheme.muted
-                          }
-                          returnKeyType="search"
-                          onSubmitEditing={() => void handleSearchAddress()}
-                          onFocus={() => {
-                            if (locationQuery.trim()) {
-                              locationGhostRef.current = locationQuery;
-                              setLocationGhost(locationQuery);
-                              setLocationQuery('');
-                            } else if (!locationGhostRef.current && resolvedLocation.city) {
-                              locationGhostRef.current = resolvedLocation.city;
-                              setLocationGhost(resolvedLocation.city);
-                            }
-                            setLocationFocused(true);
-                          }}
-                          onBlur={() => {
+                          setLocationFocused(true);
+                        }}
+                        onBlur={() => {
+                          if (pickingSuggestionRef.current) return;
+                          setTimeout(() => {
                             if (pickingSuggestionRef.current) return;
-                            setTimeout(() => {
-                              if (pickingSuggestionRef.current) return;
-                              setLocationFocused(false);
-                              setLocationSuggestions([]);
-                              setLoadingSuggestions(false);
-                              setLocationQuery((cur) =>
-                                cur.trim() ? cur : locationGhostRef.current
-                              );
-                            }, 200);
+                            setLocationFocused(false);
+                            setLocationSuggestions([]);
+                            setLoadingSuggestions(false);
+                            setLocationQuery((cur) =>
+                              cur.trim() ? cur : locationGhostRef.current
+                            );
+                          }, 220);
+                        }}
+                        style={styles.mapInputField}
+                      />
+                      {locationQuery.length > 0 ? (
+                        <Pressable
+                          onPress={() => {
+                            setLocationQuery('');
+                            setLocationSuggestions([]);
                           }}
-                          style={styles.mapInputField}
-                        />
-                        {locationQuery.length > 0 ? (
-                          <Pressable
-                            onPress={() => {
-                              setLocationQuery('');
-                              setLocationSuggestions([]);
-                            }}
-                            hitSlop={8}
-                            style={styles.mapClearBtn}>
-                            <Ionicons name="close-circle" size={17} color={SnitchTheme.muted} />
-                          </Pressable>
-                        ) : null}
-                      </View>
-
-                      <Pressable
-                        onPress={() => void handleSearchAddress()}
-                        disabled={scanning}
-                        style={[styles.addChipBtn, STICKER_SM]}>
-                        <Ionicons name="search" size={18} color={SnitchTheme.ink} />
-                      </Pressable>
+                          hitSlop={8}
+                          style={styles.mapClearBtn}>
+                          <Ionicons name="close-circle" size={17} color={SnitchTheme.muted} />
+                        </Pressable>
+                      ) : null}
                     </View>
 
-                    {locationFocused &&
-                    (locationSuggestions.length > 0 ||
-                      (loadingSuggestions && locationQuery.trim().length >= 2)) ? (
-                      <View style={[styles.suggestionsCard, STICKER_CARD]}>
-                        {loadingSuggestions && locationSuggestions.length === 0 ? (
-                          <View style={styles.suggestionLoadingRow}>
-                            <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                            <Text style={styles.suggestionSecondary}>Searching places...</Text>
-                          </View>
-                        ) : (
-                          locationSuggestions.map((item, idx) => (
+                    <Pressable
+                      onPress={() => void handleSearchAddress()}
+                      disabled={scanning}
+                      style={[styles.addChipBtn, STICKER_SM]}>
+                      <Ionicons name="search" size={18} color={SnitchTheme.ink} />
+                    </Pressable>
+                  </View>
+
+                  <View
+                    style={{ flex: 1 }}
+                    pointerEvents={
+                      locationFocused &&
+                      (locationSuggestions.length > 0 ||
+                        (loadingSuggestions && locationQuery.trim().length >= 2))
+                        ? 'none'
+                        : 'auto'
+                    }>
+                    <InteractiveMapPicker
+                      center={center}
+                      radiusKm={radiusKm}
+                      pins={mapPins}
+                      selectedNames={selectedStores}
+                      style={{ flex: 1 }}
+                      onToggleStore={toggleStore}
+                    />
+                  </View>
+
+                  <RadiusSlider
+                    value={radiusKm}
+                    onChange={setRadiusKm}
+                  />
+
+                  {locationFocused &&
+                  (locationSuggestions.length > 0 ||
+                    (loadingSuggestions && locationQuery.trim().length >= 2)) ? (
+                    <View
+                      style={[
+                        styles.suggestionsCard,
+                        STICKER_CARD,
+                        { top: mapSearchBottomY },
+                      ]}>
+                      {loadingSuggestions && locationSuggestions.length === 0 ? (
+                        <View style={styles.suggestionLoadingRow}>
+                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                          <Text style={styles.suggestionSecondary}>Searching places...</Text>
+                        </View>
+                      ) : (
+                        <ScrollView
+                          keyboardShouldPersistTaps="always"
+                          nestedScrollEnabled
+                          showsVerticalScrollIndicator={false}
+                          style={{ maxHeight: 230 }}>
+                          {locationSuggestions.map((item, idx) => (
                             <Pressable
                               key={item.id}
                               onPressIn={() => {
+                                if (pickingSuggestionRef.current) return;
                                 pickingSuggestionRef.current = true;
                                 void handleSelectSuggestion(item);
                                 setTimeout(() => {
@@ -1821,35 +1864,11 @@ export function AuthOnboardingFlow({
                                 ) : null}
                               </View>
                             </Pressable>
-                          ))
-                        )}
-                      </View>
-                    ) : null}
-                  </View>
-
-                  <View
-                    style={{ flex: 1 }}
-                    pointerEvents={
-                      locationFocused &&
-                      (locationSuggestions.length > 0 ||
-                        (loadingSuggestions && locationQuery.trim().length >= 2))
-                        ? 'none'
-                        : 'auto'
-                    }>
-                    <InteractiveMapPicker
-                      center={center}
-                      radiusKm={radiusKm}
-                      pins={mapPins}
-                      selectedNames={selectedStores}
-                      style={{ flex: 1 }}
-                      onToggleStore={toggleStore}
-                    />
-                  </View>
-
-                  <RadiusSlider
-                    value={radiusKm}
-                    onChange={setRadiusKm}
-                  />
+                          ))}
+                        </ScrollView>
+                      )}
+                    </View>
+                  ) : null}
                 </View>
 
                 {isRadarOnly ? (
@@ -2837,6 +2856,7 @@ const styles = StyleSheet.create({
   },
   mapFixedBody: {
     flex: 1,
+    position: 'relative',
   },
   mapTitleRow: {
     flexDirection: 'row',
@@ -2848,10 +2868,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '900',
     color: SnitchTheme.ink,
-  },
-  mapSearchAnchor: {
-    position: 'relative',
-    zIndex: 40,
   },
   mapActionsRow: {
     flexDirection: 'row',
@@ -2882,14 +2898,13 @@ const styles = StyleSheet.create({
   },
   suggestionsCard: {
     position: 'absolute',
-    top: 50,
     left: 0,
     right: 0,
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     overflow: 'hidden',
-    zIndex: 60,
-    elevation: 14,
+    zIndex: 80,
+    elevation: 20,
   },
   suggestionLoadingRow: {
     flexDirection: 'row',
@@ -3057,6 +3072,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: SnitchTheme.muted,
   },
+  countryBody: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+    paddingTop: 10,
+    paddingBottom: 10,
+  },
   countryInputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3064,7 +3086,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 16,
     height: 58,
-    marginTop: 18,
+    marginTop: 16,
     gap: 10,
   },
   countryInputFlag: {
@@ -3091,6 +3113,8 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
   },
   countrySuggestionsCard: {
+    flexShrink: 1,
+    maxHeight: 210,
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     overflow: 'hidden',
