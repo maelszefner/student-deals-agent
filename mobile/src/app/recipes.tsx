@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CustomRecipeModal } from '@/components/CustomRecipeModal';
 import { RecipeSwipeDeck } from '@/components/RecipeSwipeDeck';
 import { DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
+import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
 import {
   getLovedRecipes,
   getSavedCustomRecipes,
@@ -35,6 +36,7 @@ import type { DealsPayload, Recipe, SwipeSignals, UserProfile } from '@/types';
 
 export default function RecipesScreen() {
   const insets = useSafeAreaInsets();
+  const { handleScroll, showTabBar } = useTabBarVisibility();
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
   const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
   const [lovedRecipes, setLovedRecipes] = useState<Recipe[]>([]);
@@ -101,6 +103,12 @@ export default function RecipesScreen() {
       loadRecipes(false);
     }, [loadRecipes])
   );
+
+  useEffect(() => {
+    if (viewMode === 'swipe') {
+      showTabBar();
+    }
+  }, [viewMode, showTabBar]);
 
   const lovedIds = useMemo(() => {
     return new Set(lovedRecipes.map((r) => r.id));
@@ -305,6 +313,8 @@ export default function RecipesScreen() {
           </View>
 
           <ScrollView
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
             contentContainerStyle={[
               styles.lovedScroll,
               { paddingBottom: Math.max(insets.bottom, 16) + 84 },

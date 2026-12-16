@@ -4,13 +4,14 @@ import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 type SnitchTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import { DEFAULT_CONFIG } from '@/config';
+import { TabBarVisibilityProvider, useTabBarVisibility } from '@/context/TabBarVisibilityContext';
 import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
 import { fetchConfig, hasCompletedOnboarding } from '@/storage';
 import { SnitchTheme, STICKER_CARD } from '@/theme';
@@ -37,10 +38,24 @@ const TAB_META: Record<
 };
 
 function SnitchFloatingTabBar({ state, emitter, navigateToTab, insets }: SnitchTabBarProps) {
-  const bottomOffset = Math.max(insets.bottom, 16) + 8;
+  const { translateY, opacity, isVisible, showTabBar } = useTabBarVisibility();
+  const bottomOffset = Math.max(insets.bottom, 8) + 4;
+
+  useEffect(() => {
+    showTabBar();
+  }, [state.index, showTabBar]);
 
   return (
-    <View pointerEvents="box-none" style={[styles.floatingDockWrap, { bottom: bottomOffset }]}>
+    <Animated.View
+      pointerEvents={isVisible ? 'box-none' : 'none'}
+      style={[
+        styles.floatingDockWrap,
+        {
+          bottom: bottomOffset,
+          opacity,
+          transform: [{ translateY }],
+        },
+      ]}>
       <View style={[styles.floatingCapsule, STICKER_CARD]}>
         {state.routes.map((route, index) => {
           const isFocused = state.index === index;
@@ -78,7 +93,7 @@ function SnitchFloatingTabBar({ state, emitter, navigateToTab, insets }: SnitchT
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -134,7 +149,9 @@ function AppNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppNavigator />
+      <TabBarVisibilityProvider>
+        <AppNavigator />
+      </TabBarVisibilityProvider>
     </SafeAreaProvider>
   );
 }

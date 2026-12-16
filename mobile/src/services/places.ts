@@ -23,7 +23,7 @@ export interface MapSupermarketPin {
   address?: string;
 }
 
-const CACHE_PREFIX = 'supermarkets_15km_v1_';
+const CACHE_PREFIX = 'supermarkets_15km_v2_';
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const OVERPASS_ENDPOINTS = [
@@ -50,7 +50,7 @@ export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: numb
 async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
-  timeoutMs = 6500
+  timeoutMs = 7500
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -228,9 +228,12 @@ function normalizeStoreName(tags: Record<string, string>): string | null {
   return raw.replace(/\s+/g, ' ');
 }
 
-async function raceOverpass15km(lat: number, lon: number): Promise<MapSupermarketPin[]> {
-  const query = `[out:json][timeout:6];(node["shop"="supermarket"](around:15000,${lat},${lon});way["shop"="supermarket"](around:15000,${lat},${lon}););out center 120;`;
-
+async function raceOverpassQuery(
+  query: string,
+  lat: number,
+  lon: number,
+  timeoutMs = 8000
+): Promise<MapSupermarketPin[]> {
   const attempts = OVERPASS_ENDPOINTS.map(async (endpoint) => {
     const resp = await fetchWithTimeout(
       endpoint,
@@ -242,7 +245,7 @@ async function raceOverpass15km(lat: number, lon: number): Promise<MapSupermarke
         },
         body: `data=${encodeURIComponent(query)}`,
       },
-      6500
+      timeoutMs
     );
     if (!resp.ok) throw new Error('Overpass HTTP error');
     const data = (await resp.json()) as { elements?: OverpassElement[] };
@@ -277,50 +280,120 @@ async function raceOverpass15km(lat: number, lon: number): Promise<MapSupermarke
   }
 }
 
+/**
+ * Optional Google Places API (New) lookup when EXPO_PUBLIC_GOOGLE_PLACES_API_KEY is configured.
+ * If unset, returns [] immediately so worldwide OSM 2-ring discovery works with zero setup.
+ */
+async function queryGooglePlacesSupermarkets(
+  lat: number,
+  lon: number
+): Promise<MapSupermarketPin[]> {
+  const apiKey = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY?.trim();
+  if (!apiKey) return [];
+
+  try {
+    const resp = await fetchWithTimeout(
+      'https://places.googleapis.com/v1/places:searchNearby',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask':
+            'places.id,places.displayName,places.formattedAddress,places.location',
+        },
+        body: JSON.stringify({
+          includedTypes: ['supermarket', 'grocery_store'],
+          maxResultCount: 20,
+          rankPreference: 'DISTANCE',
+          locationRestriction: {
+            circle: {
+              center: { latitude: lat, longitude: lon },
+              radius: 5000.0,
+            },
+          },
+        }),
+      },
+      6000
+    );
+
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as {
+      places?: Array<{
+        id?: string;
+        displayName?: { text?: string };
+        formattedAddress?: string;
+        location?: { latitude?: number; longitude?: number };
+      }>;
+    };
+
+    const pins: MapSupermarketPin[] = [];
+    for (const p of data.places ?? []) {
+      const name = p.displayName?.text?.trim();
+      const pLat = p.location?.latitude;
+      const pLon = p.location?.longitude;
+      if (!name || pLat === undefined || pLon === undefined) continue;
+      pins.push({
+        id: `gplaces-${p.id ?? `${pLat}-${pLon}`}`,
+        name,
+        lat: pLat,
+        lon: pLon,
+        distanceKm: haversineKm(lat, lon, pLat, pLon),
+        address: p.formattedAddress || undefined,
+      });
+    }
+    return pins;
+  } catch {
+    return [];
+  }
+}
+
 async function queryPhotonFallback15km(lat: number, lon: number): Promise<MapSupermarketPin[]> {
   const seen = new Set<string>();
   const pins: MapSupermarketPin[] = [];
 
   await Promise.all(
-    ['supermarket', 'supermercado', 'Mercadona', 'Lidl', 'Aldi'].map(async (term) => {
-      try {
-        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(term)}&lat=${lat}&lon=${lon}&limit=15`;
-        const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 5000);
-        if (!resp.ok) return;
-        const data = (await resp.json()) as {
-          features?: Array<{
-            geometry?: { coordinates?: [number, number] };
-            properties?: {
-              osm_id?: number;
-              name?: string;
-              street?: string;
-              housenumber?: string;
-            };
-          }>;
-        };
-        for (const feat of data.features ?? []) {
-          const coords = feat.geometry?.coordinates;
-          const props = feat.properties ?? {};
-          const name = (props.name || '').trim();
-          if (!coords || coords.length < 2 || !name) continue;
-          const distanceKm = haversineKm(lat, lon, coords[1], coords[0]);
-          if (distanceKm > 15.5) continue;
-          const k = `${name.toLowerCase()}-${coords[1].toFixed(3)}-${coords[0].toFixed(3)}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          pins.push({
-            id: `photon-${props.osm_id ?? k}`,
-            name,
-            lat: coords[1],
-            lon: coords[0],
-            distanceKm,
-            address: [props.street, props.housenumber].filter(Boolean).join(' ') || undefined,
-          });
+    ['supermarket', 'grocery', 'Lidl', 'Aldi', 'Carrefour', 'Mercadona', 'Tesco'].map(
+      async (term) => {
+        try {
+          const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(term)}&lat=${lat}&lon=${lon}&limit=15`;
+          const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 5000);
+          if (!resp.ok) return;
+          const data = (await resp.json()) as {
+            features?: Array<{
+              geometry?: { coordinates?: [number, number] };
+              properties?: {
+                osm_id?: number;
+                name?: string;
+                street?: string;
+                housenumber?: string;
+              };
+            }>;
+          };
+          for (const feat of data.features ?? []) {
+            const coords = feat.geometry?.coordinates;
+            const props = feat.properties ?? {};
+            const name = (props.name || '').trim();
+            if (!coords || coords.length < 2 || !name) continue;
+            const distanceKm = haversineKm(lat, lon, coords[1], coords[0]);
+            if (distanceKm > 15.5) continue;
+            const k = `${name.toLowerCase()}-${coords[1].toFixed(3)}-${coords[0].toFixed(3)}`;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            pins.push({
+              id: `photon-${props.osm_id ?? k}`,
+              name,
+              lat: coords[1],
+              lon: coords[0],
+              distanceKm,
+              address: [props.street, props.housenumber].filter(Boolean).join(' ') || undefined,
+            });
+          }
+        } catch {
+          // Ignore single-term failure.
         }
-      } catch {
-        // Ignore single-term failure.
       }
-    })
+    )
   );
 
   return pins;
@@ -335,15 +408,17 @@ export function getSeedPinsNear(lat: number, lon: number, maxKm = 15): MapSuperm
     .sort((a, b) => a.distanceKm - b.distanceKm);
 }
 
-function mergePins(primary: MapSupermarketPin[], secondary: MapSupermarketPin[]): MapSupermarketPin[] {
+function mergePinLists(...lists: MapSupermarketPin[][]): MapSupermarketPin[] {
   const seen = new Set<string>();
   const merged: MapSupermarketPin[] = [];
 
-  for (const pin of [...primary, ...secondary]) {
-    const key = `${pin.name.toLowerCase()}-${pin.lat.toFixed(3)}-${pin.lon.toFixed(3)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(pin);
+  for (const list of lists) {
+    for (const pin of list) {
+      const key = `${pin.name.toLowerCase()}-${pin.lat.toFixed(3)}-${pin.lon.toFixed(3)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(pin);
+    }
   }
   return merged.sort((a, b) => a.distanceKm - b.distanceKm);
 }
@@ -355,8 +430,11 @@ function getCacheKey(lat: number, lon: number): string {
 }
 
 /**
- * Fetches all supermarkets within 15 km using instant local seed + AsyncStorage cache,
- * falling back to fast parallel Overpass/Photon network lookup when uncached.
+ * Fetches supermarkets worldwide within 15 km using:
+ * 1. Instant local verified seed pins + v2 AsyncStorage cache
+ * 2. Uncapped 4.5 km Near Ring Overpass query (nwr supermarket|discount|grocery|convenience)
+ *    so 100% of nearby stores (like Mercadona Pallejà) are never truncated by OSM ID order
+ * 3. Outer 15 km Overpass query (high 800 cap) + optional Google Places API (New)
  */
 export async function fetchAreaSupermarkets15km(
   lat: number,
@@ -374,19 +452,28 @@ export async function fetchAreaSupermarkets15km(
           ...p,
           distanceKm: haversineKm(lat, lon, p.lat, p.lon),
         }));
-        return mergePins(recalculated, seedPins);
+        return mergePinLists(recalculated, seedPins);
       }
     }
   } catch {
     // Ignore cache read error.
   }
 
-  let livePins = await raceOverpass15km(lat, lon);
+  const nearQuery = `[out:json][timeout:8];nwr["shop"~"^(supermarket|discount|grocery|convenience)$"](around:4500,${lat},${lon});out center;`;
+  const outerQuery = `[out:json][timeout:8];(node["shop"~"^(supermarket|discount)$"](around:15000,${lat},${lon});way["shop"~"^(supermarket|discount)$"](around:15000,${lat},${lon}););out center 800;`;
+
+  const [googlePins, nearPins, outerPins] = await Promise.all([
+    queryGooglePlacesSupermarkets(lat, lon),
+    raceOverpassQuery(nearQuery, lat, lon, 8500),
+    raceOverpassQuery(outerQuery, lat, lon, 8500),
+  ]);
+
+  let livePins = mergePinLists(googlePins, nearPins, outerPins);
   if (livePins.length === 0) {
     livePins = await queryPhotonFallback15km(lat, lon);
   }
 
-  const combined = mergePins(livePins, seedPins);
+  const combined = mergePinLists(livePins, seedPins);
   if (combined.length > 0) {
     AsyncStorage.setItem(
       cacheKey,
@@ -411,7 +498,7 @@ export function filterSupermarketsByRadius(
   const pins = allPins
     .filter((p) => p.distanceKm <= radiusKm + 0.15)
     .sort((a, b) => a.distanceKm - b.distanceKm)
-    .slice(0, 60);
+    .slice(0, 120);
 
   const byKey = new Map<string, NearbySupermarket>();
   for (const pin of pins) {
@@ -440,7 +527,7 @@ export function filterSupermarketsByRadius(
 
   const supermarkets = Array.from(byKey.values())
     .sort((a, b) => a.distanceKm - b.distanceKm)
-    .slice(0, 25);
+    .slice(0, 40);
 
   if (supermarkets.length > 0) {
     return { pins, supermarkets, fallbackUsed: false };

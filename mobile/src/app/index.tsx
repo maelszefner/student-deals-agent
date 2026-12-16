@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import { DealDetailModal } from '@/components/DealDetailModal';
 import { DEFAULT_CONFIG, DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
+import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
 import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
 import { fetchConfig, fetchLatestDeals } from '@/storage';
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
@@ -24,6 +25,7 @@ import type { Deal, DealsPayload, UserConfig, UserProfile } from '@/types';
 
 export default function DealsScreen() {
   const insets = useSafeAreaInsets();
+  const { handleScroll } = useTabBarVisibility();
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
   const [userConfig, setUserConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
@@ -165,6 +167,8 @@ export default function DealsScreen() {
         data={filteredDeals}
         keyExtractor={(item) => item.id}
         renderItem={renderDeal}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.listContent,
           {

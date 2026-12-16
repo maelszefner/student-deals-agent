@@ -20,6 +20,7 @@ import {
   PRESET_SUPERMARKETS,
   RADIUS_OPTIONS,
 } from '@/config';
+import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
 import { DEFAULT_USER_PROFILE, getUserProfile, signOutUser } from '@/services/profile';
 import {
   checkOtaUpdateAsync,
@@ -41,6 +42,7 @@ const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: 
 
 export default function SetupScreen() {
   const insets = useSafeAreaInsets();
+  const { handleScroll } = useTabBarVisibility();
   const [config, setConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [customMarket, setCustomMarket] = useState('');
@@ -207,6 +209,8 @@ export default function SetupScreen() {
   return (
     <ScrollView
       style={styles.container}
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
       contentContainerStyle={[
         styles.content,
         {
