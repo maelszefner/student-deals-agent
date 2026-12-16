@@ -28,8 +28,6 @@ import { WheelPicker, type WheelItem } from '@/components/WheelPicker';
 import { getCurrencySymbol, getWeeklySpendProfile, DEFAULT_CONFIG } from '@/config';
 import {
   findExactCountry,
-  POPULAR_COUNTRY_CODES,
-  COUNTRIES,
   searchCountries,
   type CountryOption,
 } from '@/data/countries';
@@ -406,13 +404,6 @@ export function AuthOnboardingFlow({
 
   const matchedCountry = useMemo(() => findExactCountry(countryInput), [countryInput]);
   const countrySuggestions = useMemo(() => searchCountries(countryInput), [countryInput]);
-  const popularCountries = useMemo(
-    () =>
-      POPULAR_COUNTRY_CODES.map((code) => COUNTRIES.find((c) => c.code === code)).filter(
-        (c): c is CountryOption => Boolean(c)
-      ),
-    []
-  );
 
   const savingsWheelItems = useMemo<Array<WheelItem<string>>>(
     () => SAVINGS_REWARD_OPTIONS.map((opt) => ({ label: opt.wheelLabel, value: opt.id })),
@@ -550,7 +541,7 @@ export function AuthOnboardingFlow({
         setLocationSuggestions(items);
         setLoadingSuggestions(false);
       });
-    }, 220);
+    }, 150);
 
     return () => {
       clearTimeout(timer);
@@ -1295,6 +1286,7 @@ export function AuthOnboardingFlow({
                       onFocus={() => setCountryFocused(true)}
                       placeholder="Type your country (e.g. Russia, Spain)..."
                       placeholderTextColor={SnitchTheme.muted}
+                      autoFocus
                       autoCorrect={false}
                       returnKeyType="done"
                       onSubmitEditing={() => handleConfirmCountry()}
@@ -1365,29 +1357,6 @@ export function AuthOnboardingFlow({
                           ))}
                         </ScrollView>
                       )}
-                    </View>
-                  ) : null}
-
-                  {countryInput.trim().length === 0 ? (
-                    <View style={styles.countryQuickGrid}>
-                      {popularCountries.map((c) => (
-                        <Pressable
-                          key={c.code}
-                          onPress={() => {
-                            setErrorMsg(null);
-                            setCountryInput(c.name);
-                            setCurrency(c.currency);
-                            setWeeklySpend(getWeeklySpendProfile(c.currency).defaultValue);
-                            setCountryFocused(false);
-                            Keyboard.dismiss();
-                          }}
-                          style={[styles.countryQuickChip, STICKER_SM]}>
-                          <Text style={styles.countryQuickFlag}>{c.flag}</Text>
-                          <Text style={styles.countryQuickName}>
-                            {c.code === 'GB' ? 'UK' : c.code === 'US' ? 'USA' : c.name}
-                          </Text>
-                        </Pressable>
-                      ))}
                     </View>
                   ) : null}
                 </View>
@@ -1752,6 +1721,7 @@ export function AuthOnboardingFlow({
                             ? 'rgba(7, 9, 36, 0.34)'
                             : SnitchTheme.muted
                         }
+                        autoCorrect={false}
                         returnKeyType="search"
                         onSubmitEditing={() => void handleSearchAddress()}
                         onFocus={() => {
@@ -1847,6 +1817,11 @@ export function AuthOnboardingFlow({
                                   </Text>
                                 ) : null}
                               </View>
+                              <Ionicons
+                                name="arrow-forward-circle-outline"
+                                size={18}
+                                color={SnitchTheme.muted}
+                              />
                             </Pressable>
                           ))}
                         </ScrollView>
@@ -3155,30 +3130,6 @@ const styles = StyleSheet.create({
   },
   countryCurrTagText: {
     fontSize: 11,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-  },
-  countryQuickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    justifyContent: 'center',
-    marginTop: 18,
-  },
-  countryQuickChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 999,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-  },
-  countryQuickFlag: {
-    fontSize: 17,
-  },
-  countryQuickName: {
-    fontSize: 13,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },

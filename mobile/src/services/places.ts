@@ -91,48 +91,137 @@ async function fetchWithTimeout(
   }
 }
 
+async function fetchOpenMeteoLocations(
+  query: string,
+  limit = 6
+): Promise<LocationSuggestion[]> {
+  try {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=${limit}&language=en&format=json`;
+    const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 3500);
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as {
+      results?: Array<{
+        id?: number;
+        name: string;
+        admin1?: string;
+        admin2?: string;
+        country?: string;
+        postcodes?: string[];
+        latitude: number;
+        longitude: number;
+      }>;
+    };
+    return (data.results ?? [])
+      .filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude) && Boolean(r.name))
+      .map((r, i) => ({
+        id: `om-${r.id ?? i}-${r.latitude.toFixed(4)}-${r.longitude.toFixed(4)}`,
+        primaryText: r.name,
+        secondaryText: [r.postcodes?.[0], r.admin1, r.country].filter(Boolean).join(', '),
+        lat: r.latitude,
+        lon: r.longitude,
+        city: r.name,
+        postalCode: r.postcodes?.[0] ?? '',
+        country: r.country ?? '',
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchArcGisLocations(
+  query: string,
+  limit = 5,
+  bias?: { lat: number; lon: number }
+): Promise<LocationSuggestion[]> {
+  try {
+    const biasParam = bias ? `&location=${bias.lon.toFixed(4)},${bias.lat.toFixed(4)}` : '';
+    const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(query)}&f=json&maxLocations=${limit}&outFields=Match_addr,City,Postal,Region,Country,Addr_type&category=City,Subregion,Neighborhood,Postal,Street+Address${biasParam}`;
+    const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 4000);
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as {
+      candidates?: Array<{
+        address?: string;
+        location?: { x?: number; y?: number };
+        attributes?: {
+          Match_addr?: string;
+          City?: string;
+          Postal?: string;
+          Region?: string;
+          Country?: string;
+          Addr_type?: string;
+        };
+      }>;
+    };
+
+    const items: LocationSuggestion[] = [];
+    for (let i = 0; i < (data.candidates?.length ?? 0); i++) {
+      const c = data.candidates![i];
+      const lat = c.location?.y;
+      const lon = c.location?.x;
+      if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+        continue;
+      }
+      const attrs = c.attributes ?? {};
+      const addrFirst = (c.address ?? '').split(',')[0]?.trim() || '';
+      const primaryText = attrs.City || addrFirst || query;
+      const city = attrs.City || primaryText;
+      const secondaryParts = [
+        attrs.Postal && attrs.Postal !== primaryText ? attrs.Postal : '',
+        attrs.Region && attrs.Region !== primaryText ? attrs.Region : '',
+        attrs.Country && attrs.Country !== primaryText ? attrs.Country : '',
+      ].filter(Boolean);
+      const secondaryText =
+        secondaryParts.length > 0
+          ? secondaryParts.join(', ')
+          : (c.address ?? '').split(',').slice(1).join(',').trim();
+
+      items.push({
+        id: `ag-${i}-${lat.toFixed(4)}-${lon.toFixed(4)}`,
+        primaryText,
+        secondaryText,
+        lat,
+        lon,
+        city,
+        postalCode: attrs.Postal || '',
+        country: attrs.Country || '',
+      });
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+function dedupeSuggestions(items: LocationSuggestion[], max = 5): LocationSuggestion[] {
+  const seen = new Set<string>();
+  const out: LocationSuggestion[] = [];
+  for (const item of items) {
+    const key = `${item.primaryText.toLowerCase()}|${item.secondaryText.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 export async function geocodeLocation(query: string): Promise<GeocodedLocation> {
   const trimmed = query.trim();
   if (!trimmed) {
     throw new Error('Enter a city, neighborhood, or postal code.');
   }
 
-  try {
-    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`;
-    const resp = await fetchWithTimeout(photonUrl, { headers: { Accept: 'application/json' } }, 6500);
-    if (resp.ok) {
-      const data = (await resp.json()) as {
-        features?: Array<{
-          geometry?: { coordinates?: [number, number] };
-          properties?: {
-            name?: string;
-            city?: string;
-            town?: string;
-            village?: string;
-            state?: string;
-            postcode?: string;
-            country?: string;
-          };
-        }>;
-      };
-      const feature = data.features?.[0];
-      const coords = feature?.geometry?.coordinates;
-      if (coords && coords.length >= 2) {
-        const props = feature?.properties ?? {};
-        const city =
-          props.city || props.town || props.village || props.name || props.state || trimmed;
-        return {
-          lat: coords[1],
-          lon: coords[0],
-          city,
-          postalCode: props.postcode || '',
-          country: props.country || '',
-          displayName: [city, props.postcode, props.country].filter(Boolean).join(', '),
-        };
-      }
-    }
-  } catch {
-    // Fall through to Nominatim.
+  const quick = await suggestLocations(trimmed);
+  if (quick.length > 0) {
+    const first = quick[0];
+    return {
+      lat: first.lat,
+      lon: first.lon,
+      city: first.city,
+      postalCode: first.postalCode,
+      country: first.country,
+      displayName: [first.primaryText, first.secondaryText].filter(Boolean).join(', '),
+    };
   }
 
   const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q=${encodeURIComponent(trimmed)}`;
@@ -144,7 +233,7 @@ export async function geocodeLocation(query: string): Promise<GeocodedLocation> 
         'User-Agent': 'StudentDealsApp/1.0 (student-deals-agent)',
       },
     },
-    7500
+    5500
   );
 
   if (!resp.ok) {
@@ -184,33 +273,6 @@ export async function geocodeLocation(query: string): Promise<GeocodedLocation> 
   };
 }
 
-const ALLOWED_LOCATION_KEYS = new Set(['place', 'boundary', 'highway']);
-const ALLOWED_LOCATION_TYPES = new Set([
-  'city',
-  'town',
-  'village',
-  'suburb',
-  'district',
-  'locality',
-  'county',
-  'state',
-  'country',
-  'street',
-  'postcode',
-  'house',
-]);
-const REJECTED_POI_KEYS = new Set([
-  'shop',
-  'amenity',
-  'tourism',
-  'leisure',
-  'office',
-  'craft',
-  'healthcare',
-  'sport',
-  'building',
-]);
-
 export async function suggestLocations(
   query: string,
   bias?: { lat: number; lon: number }
@@ -218,88 +280,29 @@ export async function suggestLocations(
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  const dedupePush = (list: LocationSuggestion[], seen: Set<string>, item: LocationSuggestion) => {
-    const key = `${item.primaryText.toLowerCase()}|${item.secondaryText.toLowerCase()}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    list.push(item);
-  };
+  const hasDigits = /\d/.test(trimmed);
+
+  if (!hasDigits) {
+    const omResults = await fetchOpenMeteoLocations(trimmed, 6);
+    if (omResults.length >= 2) {
+      return dedupeSuggestions(omResults, 5);
+    }
+    const agResults = await fetchArcGisLocations(trimmed, 5, bias);
+    const combined = dedupeSuggestions([...omResults, ...agResults], 5);
+    if (combined.length > 0) return combined;
+  } else {
+    const agResults = await fetchArcGisLocations(trimmed, 5, bias);
+    if (agResults.length > 0) {
+      return dedupeSuggestions(agResults, 5);
+    }
+    const omResults = await fetchOpenMeteoLocations(trimmed, 5);
+    if (omResults.length > 0) {
+      return dedupeSuggestions(omResults, 5);
+    }
+  }
 
   const results: LocationSuggestion[] = [];
   const seen = new Set<string>();
-
-  try {
-    const biasParam = bias ? `&lat=${bias.lat.toFixed(4)}&lon=${bias.lon.toFixed(4)}` : '';
-    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=10${biasParam}`;
-    const resp = await fetchWithTimeout(photonUrl, { headers: { Accept: 'application/json' } }, 4500);
-    if (resp.ok) {
-      const data = (await resp.json()) as {
-        features?: Array<{
-          geometry?: { coordinates?: [number, number] };
-          properties?: {
-            osm_id?: number;
-            osm_key?: string;
-            type?: string;
-            name?: string;
-            city?: string;
-            town?: string;
-            village?: string;
-            municipality?: string;
-            state?: string;
-            postcode?: string;
-            country?: string;
-          };
-        }>;
-      };
-
-      for (let i = 0; i < (data.features?.length ?? 0); i++) {
-        const feature = data.features![i];
-        const coords = feature?.geometry?.coordinates;
-        if (!coords || coords.length < 2) continue;
-
-        const props = feature?.properties ?? {};
-        const osmKey = (props.osm_key ?? '').toLowerCase();
-        const type = (props.type ?? '').toLowerCase();
-
-        if (REJECTED_POI_KEYS.has(osmKey) && type !== 'house' && type !== 'postcode') {
-          continue;
-        }
-        if (!ALLOWED_LOCATION_KEYS.has(osmKey) && !ALLOWED_LOCATION_TYPES.has(type)) {
-          continue;
-        }
-
-        const primaryText =
-          props.name || props.city || props.town || props.village || props.postcode || trimmed;
-        const city =
-          props.city || props.town || props.village || props.municipality || props.name || props.state || trimmed;
-        const secondaryText = [
-          props.postcode,
-          props.city && props.city !== primaryText ? props.city : '',
-          props.state,
-          props.country,
-        ]
-          .filter(Boolean)
-          .join(', ');
-
-        dedupePush(results, seen, {
-          id: `ph-${props.osm_id ?? i}-${coords[1].toFixed(4)}-${coords[0].toFixed(4)}`,
-          primaryText,
-          secondaryText,
-          lat: coords[1],
-          lon: coords[0],
-          city,
-          postalCode: props.postcode || '',
-          country: props.country || '',
-        });
-
-        if (results.length >= 5) return results;
-      }
-      if (results.length > 0) return results;
-    }
-  } catch {
-    // Silent fallback to Nominatim
-  }
-
   try {
     const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&q=${encodeURIComponent(trimmed)}`;
     const resp = await fetchWithTimeout(
@@ -310,7 +313,7 @@ export async function suggestLocations(
           'User-Agent': 'StudentDealsApp/1.0 (student-deals-agent)',
         },
       },
-      4500
+      4000
     );
     if (!resp.ok) return results;
 
@@ -352,7 +355,7 @@ export async function suggestLocations(
         .filter(Boolean)
         .join(', ');
 
-      dedupePush(results, seen, {
+      const candidate: LocationSuggestion = {
         id: `nm-${row.place_id ?? i}-${row.lat}-${row.lon}`,
         primaryText,
         secondaryText,
@@ -361,8 +364,12 @@ export async function suggestLocations(
         city,
         postalCode: addr.postcode || '',
         country: addr.country || '',
-      });
-
+      };
+      const key = `${candidate.primaryText.toLowerCase()}|${candidate.secondaryText.toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        results.push(candidate);
+      }
       if (results.length >= 5) break;
     }
   } catch {
