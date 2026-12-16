@@ -89,6 +89,11 @@ export interface Recipe {
   tags?: string[];
   supermarketsUsed?: string[];
   isSingleStore?: boolean;
+  isWildcard?: boolean;
+  wildcardStyle?: string;
+  wildcardHighlight?: string;
+  discountedRatio?: number;
+  matchScore?: number;
 }
 
 export interface SwipeSignals {
@@ -96,6 +101,23 @@ export interface SwipeSignals {
   dislikedTags: Record<string, number>;
   likedIngredients: Record<string, number>;
   dislikedIngredients: Record<string, number>;
+  tagWeights: Record<string, number>;
+  unlockedStyles: string[];
+  seenWildcards: string[];
+  lastUpdatedAt?: string;
+  totalRight: number;
+  totalLeft: number;
+}
+
+export interface UserPreferencesPayload {
+  updatedAt: string;
+  foodLikes: string[];
+  goals: string[];
+  tagWeights: Record<string, number>;
+  topWeightedTags: Array<{ tag: string; weight: number }>;
+  avoidedTags: Array<{ tag: string; weight: number }>;
+  explorationCandidates: string[];
+  unlockedStyles: string[];
   totalRight: number;
   totalLeft: number;
 }

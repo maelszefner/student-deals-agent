@@ -274,7 +274,8 @@
         "Pour in crushed tomatoes, garlic, and oregano; simmer for 5 minutes until thickened.",
         "Fold in baby spinach and cooked penne, top with grated cheddar, cover for 3 minutes until melted, and serve."
       ],
-      "studentTip": "Save half the chicken thighs and tomato jar for Recipe 2 and Recipe 3 to hit zero ingredient waste this week."
+      "studentTip": "Save half the chicken thighs and tomato jar for Recipe 2 and Recipe 3 to hit zero ingredient waste this week.",
+      "tags": ["italian pasta", "high-protein", "cheesy comfort", "chicken"]
     },
     {
       "id": "recipe-2",
@@ -335,7 +336,8 @@
         "Add drained chickpeas and remaining crushed tomatoes; simmer for 8 minutes.",
         "Stir in remaining baby spinach until wilted and spoon over hot basmati rice."
       ],
-      "studentTip": "Packs cleanly into meal-prep containers and stays fresh in the fridge for up to 4 days."
+      "studentTip": "Packs cleanly into meal-prep containers and stays fresh in the fridge for up to 4 days.",
+      "tags": ["vegan", "rice bowls", "15-min dorm", "mediterranean"]
     },
     {
       "id": "recipe-3",
@@ -389,7 +391,8 @@
         "Stir in basmati rice and hot stock, nestle chicken thighs on top, cover and simmer on low for 14 minutes.",
         "Sprinkle remaining grated cheddar over the rice and rest 2 minutes before serving."
       ],
-      "studentTip": "Cooking the rice directly in the chicken pan absorbs all the flavor and leaves only one pot to wash."
+      "studentTip": "Cooking the rice directly in the chicken pan absorbs all the flavor and leaves only one pot to wash.",
+      "tags": ["high-protein", "rice bowls", "chicken", "cheesy comfort"]
     }
   ]
 }

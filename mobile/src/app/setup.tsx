@@ -24,6 +24,7 @@ import {
 import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
 import {
   DEFAULT_USER_PROFILE,
+  FOOD_LIKE_OPTIONS,
   deleteUserAccount,
   getUserProfile,
   signOutUser,
@@ -334,8 +335,8 @@ export default function SetupScreen() {
           <Text style={styles.radarCtaTitle}>Meal preferences</Text>
           <Text style={styles.radarCtaSub}>
             {profile.foodLikes.length > 0
-              ? `${profile.foodLikes.length} cooking styles picked · Tap to explore 61 styles`
-              : 'Explore 61 cooking styles in the honeycomb picker'}
+              ? `${profile.foodLikes.length} cooking styles picked · Tap to explore ${FOOD_LIKE_OPTIONS.length} styles`
+              : `Explore ${FOOD_LIKE_OPTIONS.length} cooking styles in the honeycomb picker`}
           </Text>
         </View>
         <View style={[styles.radarIconBox, STICKER_SM]}>

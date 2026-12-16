@@ -23,16 +23,29 @@ import {
 } from '@/services/customRecipes';
 import {
   buildPersonalizedMealDeck,
+  buildUserPreferencesPayload,
   EMPTY_SWIPE_SIGNALS,
   enrichRecipe,
   getSwipeSignals,
   recordRecipeSwipe,
   undoRecipeSwipe,
 } from '@/services/mealEngine';
-import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
-import { fetchLatestDeals } from '@/storage';
+import { DEFAULT_USER_PROFILE, getUserProfile, saveUserProfile } from '@/services/profile';
+import {
+  fetchLatestDeals,
+  getSavedGitHubToken,
+  saveUserPreferencesSnapshot,
+} from '@/storage';
 import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { DealsPayload, Recipe, SwipeSignals, UserProfile } from '@/types';
+
+interface AggregatedGroceryItem {
+  key: string;
+  name: string;
+  amounts: string[];
+  supermarket: string | null;
+  onSale: boolean;
+}
 
 export default function RecipesScreen() {
   const insets = useSafeAreaInsets();
@@ -57,6 +70,8 @@ export default function RecipesScreen() {
   );
   const [batchNumber, setBatchNumber] = useState(0);
   const [viewMode, setViewMode] = useState<'swipe' | 'loved'>('swipe');
+  const [cookbookSubTab, setCookbookSubTab] = useState<'cookbook' | 'grocery'>('cookbook');
+  const [checkedGrocery, setCheckedGrocery] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
   const [showGenerator, setShowGenerator] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
@@ -114,6 +129,15 @@ export default function RecipesScreen() {
     return new Set(lovedRecipes.map((r) => r.id));
   }, [lovedRecipes]);
 
+  const syncPrefsSnapshot = useCallback(
+    async (foodLikes: string[], goals: string[], nextSignals: SwipeSignals) => {
+      const prefs = buildUserPreferencesPayload(foodLikes, goals, nextSignals);
+      const token = await getSavedGitHubToken();
+      await saveUserPreferencesSnapshot(prefs, token);
+    },
+    []
+  );
+
   const handleCreatedCustom = async (recipe: Recipe) => {
     const enriched = enrichRecipe(recipe, payload.deals);
     const updatedCustom = [enriched, ...customRecipes];
@@ -126,20 +150,33 @@ export default function RecipesScreen() {
   };
 
   const handleSwipeRight = async (recipe: Recipe) => {
-    const nextSignals = await recordRecipeSwipe(recipe, 'right');
+    const { signals: nextSignals, unlockedStyle } = await recordRecipeSwipe(recipe, 'right');
     signalsRef.current = nextSignals;
     setSignals(nextSignals);
+
     if (!lovedIds.has(recipe.id)) {
       const updated = [recipe, ...lovedRecipes];
       setLovedRecipes(updated);
       await saveLovedRecipes(updated);
     }
+
+    let updatedFoodLikes = profile.foodLikes;
+    if (unlockedStyle && !profile.foodLikes.includes(unlockedStyle)) {
+      updatedFoodLikes = [...profile.foodLikes, unlockedStyle];
+      const nextProf: UserProfile = { ...profile, foodLikes: updatedFoodLikes };
+      setProfile(nextProf);
+      await saveUserProfile(nextProf);
+      setStatusNote(`Unlocked "${unlockedStyle}" in your taste profile!`);
+    }
+
+    void syncPrefsSnapshot(updatedFoodLikes, profile.goals, nextSignals);
   };
 
   const handleSwipeLeft = async (recipe: Recipe) => {
-    const nextSignals = await recordRecipeSwipe(recipe, 'left');
+    const { signals: nextSignals } = await recordRecipeSwipe(recipe, 'left');
     signalsRef.current = nextSignals;
     setSignals(nextSignals);
+    void syncPrefsSnapshot(profile.foodLikes, profile.goals, nextSignals);
   };
 
   const handleUndoLast = async (recipe: Recipe, dir: 'left' | 'right') => {
@@ -151,6 +188,7 @@ export default function RecipesScreen() {
       setLovedRecipes(updated);
       await saveLovedRecipes(updated);
     }
+    void syncPrefsSnapshot(profile.foodLikes, profile.goals, nextSignals);
   };
 
   const handleLoadMoreBatch = () => {
@@ -179,17 +217,76 @@ export default function RecipesScreen() {
     setExpandedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const groceryGroups = useMemo(() => {
+    const map = new Map<string, AggregatedGroceryItem>();
+
+    for (const recipe of lovedRecipes) {
+      for (const ing of recipe.ingredients) {
+        const cleanName = ing.name.trim();
+        const store = ing.onSale && ing.supermarket ? ing.supermarket.trim() : null;
+        const key = `${store ?? 'pantry'}::${cleanName.toLowerCase()}`;
+        const existing = map.get(key);
+        if (existing) {
+          if (!existing.amounts.includes(ing.amount)) {
+            existing.amounts.push(ing.amount);
+          }
+        } else {
+          map.set(key, {
+            key,
+            name: cleanName,
+            amounts: [ing.amount],
+            supermarket: store,
+            onSale: Boolean(ing.onSale),
+          });
+        }
+      }
+    }
+
+    const byStore: Record<string, AggregatedGroceryItem[]> = {};
+    const pantry: AggregatedGroceryItem[] = [];
+
+    for (const item of map.values()) {
+      if (item.onSale && item.supermarket) {
+        if (!byStore[item.supermarket]) byStore[item.supermarket] = [];
+        byStore[item.supermarket].push(item);
+      } else {
+        pantry.push(item);
+      }
+    }
+
+    return {
+      storeEntries: Object.entries(byStore).sort((a, b) => b[1].length - a[1].length),
+      pantry,
+      totalCount: map.size,
+    };
+  }, [lovedRecipes]);
+
+  const toggleGroceryCheck = (key: string) => {
+    setCheckedGrocery((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const renderLovedCard = (recipe: Recipe) => {
     const isExpanded = Boolean(expandedSteps[recipe.id]);
     const macros = recipe.macros;
+    const discountPct = recipe.discountedRatio ?? 75;
 
     return (
       <View key={recipe.id} style={[styles.lovedCard, STICKER_CARD]}>
         <View style={styles.lovedHeaderRow}>
-          <View style={[styles.costBadge, STICKER_SM]}>
-            <Text style={styles.costBadgeText}>
-              {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / serv
-            </Text>
+          <View style={styles.lovedBadgesRow}>
+            <View style={[styles.costBadge, STICKER_SM]}>
+              <Text style={styles.costBadgeText}>
+                {formatMoney(recipe.estimatedCostPerServing, payload.currency)} / serv
+              </Text>
+            </View>
+            <View style={[styles.dealsBadge, STICKER_SM]}>
+              <Text style={styles.costBadgeText}>{discountPct}% deals</Text>
+            </View>
+            {recipe.isWildcard && recipe.wildcardStyle ? (
+              <View style={[styles.wildcardMiniPill, STICKER_SM]}>
+                <Text style={styles.wildcardMiniText}>✨ {recipe.wildcardStyle}</Text>
+              </View>
+            ) : null}
           </View>
           <Pressable
             onPress={() => void handleRemoveLoved(recipe.id)}
@@ -269,7 +366,6 @@ export default function RecipesScreen() {
             onOpenGenerator={() => setShowGenerator(true)}
           />
 
-          {/* Compact bottom dock — cleanly replaces stacked selectors */}
           <View style={styles.bottomDock}>
             <Pressable
               onPress={() => setShowGenerator(true)}
@@ -284,7 +380,7 @@ export default function RecipesScreen() {
               <View style={styles.heartBadge}>
                 <Ionicons name="heart" size={13} color="#FFFFFF" />
               </View>
-              <Text style={styles.dockBtnText}>Saved ({lovedRecipes.length})</Text>
+              <Text style={styles.dockBtnText}>Cookbook ({lovedRecipes.length})</Text>
             </Pressable>
           </View>
         </View>
@@ -312,6 +408,30 @@ export default function RecipesScreen() {
             </Pressable>
           </View>
 
+          <View style={styles.subTabsRow}>
+            <Pressable
+              onPress={() => setCookbookSubTab('cookbook')}
+              style={[
+                styles.subTabPill,
+                STICKER_SM,
+                cookbookSubTab === 'cookbook' && styles.subTabPillActive,
+              ]}>
+              <Ionicons name="book-outline" size={15} color={SnitchTheme.ink} />
+              <Text style={styles.subTabText}>Cookbook ({lovedRecipes.length})</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setCookbookSubTab('grocery')}
+              style={[
+                styles.subTabPill,
+                STICKER_SM,
+                cookbookSubTab === 'grocery' && styles.subTabPillActive,
+              ]}>
+              <Ionicons name="cart-outline" size={15} color={SnitchTheme.ink} />
+              <Text style={styles.subTabText}>Grocery List ({groceryGroups.totalCount})</Text>
+            </Pressable>
+          </View>
+
           <ScrollView
             onScroll={handleScroll}
             scrollEventThrottle={16}
@@ -326,20 +446,88 @@ export default function RecipesScreen() {
                 tintColor={SnitchTheme.ink}
               />
             }>
-            {lovedRecipes.length > 0 ? (
-              lovedRecipes.map(renderLovedCard)
-            ) : (
+            {lovedRecipes.length === 0 ? (
               <View style={[styles.emptyLovedBox, STICKER_CARD]}>
                 <Ionicons name="heart-outline" size={40} color={SnitchTheme.pink} />
-                <Text style={styles.emptyLovedTitle}>No saved recipes yet</Text>
+                <Text style={styles.emptyLovedTitle}>Your Cookbook is empty</Text>
                 <Text style={styles.emptyLovedSub}>
-                  Swipe right on meals you want to cook this week and we’ll learn your taste too.
+                  Swipe right on recipes you love to save them here and auto-build your supermarket grocery list.
                 </Text>
                 <Pressable
                   onPress={() => setViewMode('swipe')}
                   style={[styles.backToDeckBtn, STICKER_CARD]}>
                   <Text style={styles.backToDeckText}>Start swiping</Text>
                 </Pressable>
+              </View>
+            ) : cookbookSubTab === 'cookbook' ? (
+              lovedRecipes.map(renderLovedCard)
+            ) : (
+              <View style={styles.groceryWrap}>
+                {groceryGroups.storeEntries.map(([store, items]) => (
+                  <View key={store} style={[styles.groceryCard, STICKER_CARD]}>
+                    <View style={styles.groceryHeader}>
+                      <View style={[styles.storeHeaderBadge, STICKER_SM]}>
+                        <Text style={styles.storeHeaderBadgeText}>{store.toUpperCase()}</Text>
+                      </View>
+                      <Text style={styles.groceryCount}>{items.length} discounted</Text>
+                    </View>
+
+                    {items.map((item) => {
+                      const checked = Boolean(checkedGrocery[item.key]);
+                      return (
+                        <Pressable
+                          key={item.key}
+                          onPress={() => toggleGroceryCheck(item.key)}
+                          style={styles.groceryRow}>
+                          <Ionicons
+                            name={checked ? 'checkbox' : 'square-outline'}
+                            size={20}
+                            color={checked ? SnitchTheme.muted : SnitchTheme.ink}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.groceryName, checked && styles.groceryChecked]}>
+                              {item.name}
+                            </Text>
+                            <Text style={styles.groceryAmt}>{item.amounts.join(' + ')}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
+
+                {groceryGroups.pantry.length > 0 ? (
+                  <View style={[styles.groceryCard, STICKER_CARD]}>
+                    <View style={styles.groceryHeader}>
+                      <View style={[styles.storeHeaderBadge, STICKER_SM, { backgroundColor: SnitchTheme.lavender }]}>
+                        <Text style={styles.storeHeaderBadgeText}>PANTRY STAPLES</Text>
+                      </View>
+                      <Text style={styles.groceryCount}>{groceryGroups.pantry.length} items</Text>
+                    </View>
+
+                    {groceryGroups.pantry.map((item) => {
+                      const checked = Boolean(checkedGrocery[item.key]);
+                      return (
+                        <Pressable
+                          key={item.key}
+                          onPress={() => toggleGroceryCheck(item.key)}
+                          style={styles.groceryRow}>
+                          <Ionicons
+                            name={checked ? 'checkbox' : 'square-outline'}
+                            size={20}
+                            color={checked ? SnitchTheme.muted : SnitchTheme.ink}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.groceryName, checked && styles.groceryChecked]}>
+                              {item.name}
+                            </Text>
+                            <Text style={styles.groceryAmt}>{item.amounts.join(' + ')}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
               </View>
             )}
           </ScrollView>
@@ -432,7 +620,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 10,
+    paddingBottom: 8,
   },
   dockBackBtn: {
     flex: 1,
@@ -454,6 +642,30 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: 18,
   },
+  subTabsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  subTabPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.surface,
+  },
+  subTabPillActive: {
+    backgroundColor: SnitchTheme.lavender,
+  },
+  subTabText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
   lovedScroll: {
     paddingHorizontal: 16,
     paddingBottom: 24,
@@ -470,11 +682,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
+  lovedBadgesRow: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    flex: 1,
+  },
   costBadge: {
     backgroundColor: SnitchTheme.lime,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
+  },
+  dealsBadge: {
+    backgroundColor: SnitchTheme.yellow,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  wildcardMiniPill: {
+    backgroundColor: '#9B6BFF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  wildcardMiniText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
   },
   costBadgeText: {
     fontSize: 11,
@@ -529,6 +765,57 @@ const styles = StyleSheet.create({
     color: SnitchTheme.muted,
     fontWeight: '600',
   },
+  groceryWrap: {
+    gap: 12,
+  },
+  groceryCard: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 24,
+    padding: 16,
+    gap: 10,
+  },
+  groceryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  storeHeaderBadge: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  storeHeaderBadgeText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  groceryCount: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
+  },
+  groceryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  groceryName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+  },
+  groceryChecked: {
+    textDecorationLine: 'line-through',
+    color: SnitchTheme.muted,
+  },
+  groceryAmt: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: SnitchTheme.muted,
+  },
   emptyLovedBox: {
     backgroundColor: SnitchTheme.surface,
     borderRadius: 26,
@@ -552,8 +839,8 @@ const styles = StyleSheet.create({
     marginTop: 6,
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
   },
   backToDeckText: {
     fontSize: 14,

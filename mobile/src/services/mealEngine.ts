@@ -1,7 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { generateCustomRecipe } from '@/services/customRecipes';
-import type { Deal, Recipe, RecipeMacros, SwipeSignals } from '@/types';
+import { FOOD_LIKE_OPTIONS } from '@/services/profile';
+import type {
+  Deal,
+  Recipe,
+  RecipeMacros,
+  SwipeSignals,
+  UserPreferencesPayload,
+} from '@/types';
 
 const SWIPE_SIGNALS_KEY = 'student_deals_swipe_signals_v1';
 
@@ -10,6 +17,9 @@ export const EMPTY_SWIPE_SIGNALS: SwipeSignals = {
   dislikedTags: {},
   likedIngredients: {},
   dislikedIngredients: {},
+  tagWeights: {},
+  unlockedStyles: [],
+  seenWildcards: [],
   totalRight: 0,
   totalLeft: 0,
 };
@@ -24,6 +34,10 @@ export async function getSwipeSignals(): Promise<SwipeSignals> {
       dislikedTags: parsed.dislikedTags ?? {},
       likedIngredients: parsed.likedIngredients ?? {},
       dislikedIngredients: parsed.dislikedIngredients ?? {},
+      tagWeights: parsed.tagWeights ?? {},
+      unlockedStyles: Array.isArray(parsed.unlockedStyles) ? parsed.unlockedStyles : [],
+      seenWildcards: Array.isArray(parsed.seenWildcards) ? parsed.seenWildcards : [],
+      lastUpdatedAt: parsed.lastUpdatedAt,
       totalRight: parsed.totalRight ?? 0,
       totalLeft: parsed.totalLeft ?? 0,
     };
@@ -43,6 +57,7 @@ function normalizeTag(raw: string): string {
 export function inferRecipeTags(recipe: Recipe): string[] {
   const haystack = [
     recipe.title,
+    recipe.wildcardStyle ?? '',
     ...recipe.overlappingDealItems,
     ...recipe.ingredients.map((i) => i.name),
   ]
@@ -51,19 +66,19 @@ export function inferRecipeTags(recipe: Recipe): string[] {
 
   const tags = new Set<string>(recipe.tags?.map(normalizeTag) ?? []);
   const rules: Array<[string, string[]]> = [
-    ['japanese', ['japanese', 'teriyaki', 'ramen', 'donburi', 'shoyu', 'tokyo', 'soy', 'miso', 'katsu', 'sushi', 'poke']],
-    ['italian pasta', ['pasta', 'penne', 'spaghetti', 'italian', 'trattoria', 'arrabbiata', 'oregano', 'pizza', 'baked pasta']],
-    ['mexican', ['mexican', 'burrito', 'taco', 'tacos', 'tex-mex', 'fiesta', 'cumin', 'chili']],
+    ['japanese', ['japanese', 'teriyaki', 'ramen', 'donburi', 'shoyu', 'tokyo', 'soy', 'miso', 'katsu', 'sushi', 'poke', 'bento']],
+    ['italian pasta', ['pasta', 'penne', 'spaghetti', 'italian', 'trattoria', 'arrabbiata', 'oregano', 'pizza', 'baked pasta', 'lasagna', 'gnocchi', 'risotto']],
+    ['mexican', ['mexican', 'burrito', 'taco', 'tacos', 'tex-mex', 'fajita', 'quesadilla', 'fiesta', 'cumin', 'chili']],
     ['high-protein', ['chicken', 'protein', 'gym', 'chickpea', 'cheddar', 'macro', 'steak', 'beef', 'keto', 'low-carb']],
-    ['spicy asian', ['spicy', 'wok', 'stir-fry', 'thai', 'korean', 'seoul', 'bangkok', 'pho', 'vietnamese', 'noodles', 'dim sum', 'chinese']],
-    ['mediterranean', ['mediterranean', 'greek', 'olive', 'aegean', 'lemon', 'tapas', 'paella', 'lebanese', 'turkish', 'moroccan']],
-    ['indian curry', ['curry', 'masala', 'tikka', 'indian']],
-    ['vegan', ['vegan', 'plant', 'vegetarian', 'chickpea', 'spinach', 'tofu', 'salad', 'high-fiber', 'healthy']],
-    ['cheesy comfort', ['cheddar', 'cheese', 'cheesy', 'bake', 'melt', 'burger', 'sandwich', 'pizza']],
-    ['15-min dorm', ['15-min', '15 min', 'dorm', 'one-pan', 'one-pot', 'quick', 'air fryer', 'wrap', 'meal prep', 'budget']],
+    ['spicy asian', ['spicy', 'wok', 'stir-fry', 'thai', 'korean', 'seoul', 'bangkok', 'pho', 'vietnamese', 'noodles', 'dim sum', 'chinese', 'sichuan', 'cantonese', 'malaysian']],
+    ['mediterranean', ['mediterranean', 'greek', 'olive', 'aegean', 'lemon', 'tapas', 'paella', 'lebanese', 'turkish', 'moroccan', 'israeli', 'pintxos']],
+    ['indian curry', ['curry', 'masala', 'tikka', 'indian', 'indonesian']],
+    ['vegan', ['vegan', 'plant', 'vegetarian', 'chickpea', 'spinach', 'tofu', 'salad', 'high-fiber', 'healthy', 'dairy-free']],
+    ['cheesy comfort', ['cheddar', 'cheese', 'cheesy', 'bake', 'melt', 'burger', 'sandwich', 'pizza', 'lasagna', 'georgian']],
+    ['15-min dorm', ['15-min', '15 min', 'dorm', 'one-pan', 'one-pot', 'quick', 'air fryer', 'sheet pan', 'wrap', 'meal prep', 'budget', '5-ingredient', 'zero-waste']],
     ['chicken', ['chicken']],
     ['rice bowls', ['rice', 'bowl', 'bowls', 'donburi', 'poke']],
-    ['seafood', ['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'seafood', 'paella', 'poke']],
+    ['seafood', ['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'seafood', 'paella', 'poke', 'nordic', 'pescatarian']],
     ['soups & stews', ['soup', 'stew', 'broth', 'pho', 'ramen', 'slow cooker']],
     ['breakfast', ['breakfast', 'brunch', 'egg', 'oat', 'pancake', 'smoothie']],
   ];
@@ -72,6 +87,9 @@ export function inferRecipeTags(recipe: Recipe): string[] {
     if (keywords.some((kw) => haystack.includes(kw))) {
       tags.add(tag);
     }
+  }
+  if (recipe.wildcardStyle) {
+    tags.add(normalizeTag(recipe.wildcardStyle));
   }
   return Array.from(tags);
 }
@@ -84,6 +102,13 @@ export function extractSupermarketsUsed(recipe: Recipe): string[] {
     }
   }
   return Array.from(stores);
+}
+
+export function computeDiscountedRatio(recipe: Recipe): number {
+  const total = recipe.ingredients.length;
+  if (total === 0) return 0;
+  const onSale = recipe.ingredients.filter((i) => i.onSale).length;
+  return Math.round((onSale / total) * 100);
 }
 
 export function computeRecipeMacros(recipe: Recipe, deals: Deal[]): RecipeMacros {
@@ -116,7 +141,6 @@ export function computeRecipeMacros(recipe: Recipe, deals: Deal[]): RecipeMacros
 
     if (matchedDeal?.macros) {
       matchedCount += 1;
-      // Estimate ~150g average ingredient contribution across the recipe batch
       const factor = matchedDeal.category === 'Produce' ? 1.0 : 1.8;
       totalCalories += matchedDeal.macros.caloriesPer100g * factor;
       totalProtein += matchedDeal.macros.proteinG * factor;
@@ -137,7 +161,6 @@ export function computeRecipeMacros(recipe: Recipe, deals: Deal[]): RecipeMacros
   }
 
   const servings = Math.max(1, recipe.servings);
-  // Add small ~55 kcal/serving pantry oil/seasoning allowance
   return {
     caloriesPerServing: Math.round(totalCalories / servings + 55),
     proteinG: Math.round((totalProtein / servings) * 10) / 10,
@@ -149,45 +172,110 @@ export function computeRecipeMacros(recipe: Recipe, deals: Deal[]): RecipeMacros
 
 export function enrichRecipe(recipe: Recipe, deals: Deal[]): Recipe {
   const supermarketsUsed = extractSupermarketsUsed(recipe);
+  const discountedRatio = computeDiscountedRatio(recipe);
   return {
     ...recipe,
     macros: computeRecipeMacros(recipe, deals),
     tags: inferRecipeTags(recipe),
     supermarketsUsed,
     isSingleStore: supermarketsUsed.length <= 1,
+    discountedRatio,
   };
+}
+
+/**
+ * Seeds initial positive weights from onboarding/honeycomb foodLikes (+3.0 each)
+ * unless already penalized below zero by explicit left swipes.
+ */
+export function buildEffectiveWeightVector(
+  foodLikes: string[],
+  signals: SwipeSignals
+): Record<string, number> {
+  const weights: Record<string, number> = { ...(signals.tagWeights ?? {}) };
+  for (const like of foodLikes) {
+    const key = normalizeTag(like);
+    if (!key) continue;
+    const existing = weights[key];
+    if (existing === undefined) {
+      weights[key] = 3.0;
+    } else if (existing >= 0 && existing < 3.0) {
+      weights[key] = 3.0;
+    }
+  }
+  return weights;
 }
 
 export async function recordRecipeSwipe(
   recipe: Recipe,
   direction: 'right' | 'left'
-): Promise<SwipeSignals> {
+): Promise<{ signals: SwipeSignals; unlockedStyle: string | null }> {
   const signals = await getSwipeSignals();
   const tags = inferRecipeTags(recipe);
-  const delta = 2;
+  const nextWeights: Record<string, number> = {};
+
+  // Apply gentle time decay on every swipe so old dislikes gradually fade and recent choices lead
+  for (const [tag, weight] of Object.entries(signals.tagWeights ?? {})) {
+    const decayed = weight < 0 ? weight * 0.96 : weight * 0.99;
+    if (Math.abs(decayed) >= 0.05) {
+      nextWeights[tag] = Math.round(decayed * 100) / 100;
+    }
+  }
+
+  let unlockedStyle: string | null = null;
+  const nextUnlocked = [...(signals.unlockedStyles ?? [])];
+  const nextSeenWildcards = [...(signals.seenWildcards ?? [])];
+
+  if (recipe.isWildcard && recipe.wildcardStyle) {
+    const styleName = recipe.wildcardStyle.trim();
+    if (!nextSeenWildcards.includes(styleName)) {
+      nextSeenWildcards.push(styleName);
+      if (nextSeenWildcards.length > 25) nextSeenWildcards.shift();
+    }
+  }
 
   if (direction === 'right') {
     signals.totalRight += 1;
     for (const tag of tags) {
-      signals.likedTags[tag] = (signals.likedTags[tag] ?? 0) + delta;
+      signals.likedTags[tag] = (signals.likedTags[tag] ?? 0) + 1;
+      const updated = Math.min(12, (nextWeights[tag] ?? 0) + 1.5);
+      nextWeights[tag] = Math.round(updated * 100) / 100;
     }
     for (const item of recipe.overlappingDealItems) {
       const key = normalizeTag(item);
-      signals.likedIngredients[key] = (signals.likedIngredients[key] ?? 0) + delta;
+      signals.likedIngredients[key] = (signals.likedIngredients[key] ?? 0) + 1;
+    }
+
+    if (recipe.isWildcard && recipe.wildcardStyle) {
+      unlockedStyle = recipe.wildcardStyle.trim();
+      const styleKey = normalizeTag(unlockedStyle);
+      nextWeights[styleKey] = Math.min(12, Math.round(((nextWeights[styleKey] ?? 0) + 3.0) * 100) / 100);
+      if (!nextUnlocked.includes(unlockedStyle)) {
+        nextUnlocked.push(unlockedStyle);
+      }
     }
   } else {
     signals.totalLeft += 1;
     for (const tag of tags) {
-      signals.dislikedTags[tag] = (signals.dislikedTags[tag] ?? 0) + delta;
+      signals.dislikedTags[tag] = (signals.dislikedTags[tag] ?? 0) + 1;
+      const updated = Math.max(-6, (nextWeights[tag] ?? 0) - 1.0);
+      nextWeights[tag] = Math.round(updated * 100) / 100;
     }
     for (const item of recipe.overlappingDealItems) {
       const key = normalizeTag(item);
-      signals.dislikedIngredients[key] = (signals.dislikedIngredients[key] ?? 0) + delta;
+      signals.dislikedIngredients[key] = (signals.dislikedIngredients[key] ?? 0) - 1;
     }
   }
 
-  await saveSwipeSignals(signals);
-  return signals;
+  const nextSignals: SwipeSignals = {
+    ...signals,
+    tagWeights: nextWeights,
+    unlockedStyles: nextUnlocked,
+    seenWildcards: nextSeenWildcards,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+
+  await saveSwipeSignals(nextSignals);
+  return { signals: nextSignals, unlockedStyle };
 }
 
 export async function undoRecipeSwipe(
@@ -196,26 +284,108 @@ export async function undoRecipeSwipe(
 ): Promise<SwipeSignals> {
   const signals = await getSwipeSignals();
   const tags = inferRecipeTags(recipe);
+  const nextWeights: Record<string, number> = { ...(signals.tagWeights ?? {}) };
+  let nextUnlocked = [...(signals.unlockedStyles ?? [])];
 
   if (direction === 'right') {
     signals.totalRight = Math.max(0, signals.totalRight - 1);
     for (const tag of tags) {
-      signals.likedTags[tag] = Math.max(0, (signals.likedTags[tag] ?? 0) - 2);
+      signals.likedTags[tag] = Math.max(0, (signals.likedTags[tag] ?? 0) - 1);
+      nextWeights[tag] = Math.round(((nextWeights[tag] ?? 0) - 1.5) * 100) / 100;
+    }
+    if (recipe.isWildcard && recipe.wildcardStyle) {
+      const styleName = recipe.wildcardStyle.trim();
+      const styleKey = normalizeTag(styleName);
+      nextWeights[styleKey] = Math.round(((nextWeights[styleKey] ?? 0) - 3.0) * 100) / 100;
+      nextUnlocked = nextUnlocked.filter((s) => s !== styleName);
     }
   } else {
     signals.totalLeft = Math.max(0, signals.totalLeft - 1);
     for (const tag of tags) {
-      signals.dislikedTags[tag] = Math.max(0, (signals.dislikedTags[tag] ?? 0) - 2);
+      signals.dislikedTags[tag] = Math.max(0, (signals.dislikedTags[tag] ?? 0) - 1);
+      nextWeights[tag] = Math.round(((nextWeights[tag] ?? 0) + 1.0) * 100) / 100;
     }
   }
 
-  await saveSwipeSignals(signals);
-  return signals;
+  const nextSignals: SwipeSignals = {
+    ...signals,
+    tagWeights: nextWeights,
+    unlockedStyles: nextUnlocked,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+
+  await saveSwipeSignals(nextSignals);
+  return nextSignals;
+}
+
+export function getExplorationCandidates(
+  foodLikes: string[],
+  signals: SwipeSignals,
+  limit = 6
+): string[] {
+  const likeSet = new Set([
+    ...foodLikes.map(normalizeTag),
+    ...(signals.unlockedStyles ?? []).map(normalizeTag),
+  ]);
+  const seenSet = new Set((signals.seenWildcards ?? []).map(normalizeTag));
+  const weights = signals.tagWeights ?? {};
+
+  const fresh = FOOD_LIKE_OPTIONS.filter((opt) => {
+    const key = normalizeTag(opt.label);
+    const w = weights[key] ?? 0;
+    return !likeSet.has(key) && !seenSet.has(key) && Math.abs(w) < 0.5;
+  });
+
+  if (fresh.length >= limit) {
+    return fresh.slice(0, limit).map((o) => o.label);
+  }
+
+  // Fall back to anything not currently in user's foodLikes or strongly disliked
+  const secondary = FOOD_LIKE_OPTIONS.filter((opt) => {
+    const key = normalizeTag(opt.label);
+    const w = weights[key] ?? 0;
+    return !likeSet.has(key) && w > -1.0;
+  });
+
+  return secondary.slice(0, limit).map((o) => o.label);
+}
+
+export function buildUserPreferencesPayload(
+  foodLikes: string[],
+  goals: string[],
+  signals: SwipeSignals
+): UserPreferencesPayload {
+  const weights = buildEffectiveWeightVector(foodLikes, signals);
+  const sorted = Object.entries(weights).sort((a, b) => b[1] - a[1]);
+
+  const topWeightedTags = sorted
+    .filter(([, weight]) => weight > 0)
+    .slice(0, 12)
+    .map(([tag, weight]) => ({ tag, weight }));
+
+  const avoidedTags = sorted
+    .filter(([, weight]) => weight < 0)
+    .reverse()
+    .slice(0, 8)
+    .map(([tag, weight]) => ({ tag, weight }));
+
+  return {
+    updatedAt: new Date().toISOString(),
+    foodLikes,
+    goals,
+    tagWeights: weights,
+    topWeightedTags,
+    avoidedTags,
+    explorationCandidates: getExplorationCandidates(foodLikes, signals, 6),
+    unlockedStyles: signals.unlockedStyles ?? [],
+    totalRight: signals.totalRight,
+    totalLeft: signals.totalLeft,
+  };
 }
 
 function buildSingleStoreCandidates(
   deals: Deal[],
-  foodLikes: string[],
+  topVibes: string[],
   batchNumber: number
 ): Recipe[] {
   const byStore = new Map<string, Deal[]>();
@@ -229,8 +399,7 @@ function buildSingleStoreCandidates(
   let idx = 0;
   for (const [store, storeDeals] of byStore.entries()) {
     if (storeDeals.length < 2) continue;
-    const vibe =
-      foodLikes[(idx + batchNumber) % Math.max(1, foodLikes.length)] || 'High-Protein';
+    const vibe = topVibes[(idx + batchNumber) % Math.max(1, topVibes.length)] || 'High-Protein';
     const generated = generateCustomRecipe(vibe, storeDeals, idx + batchNumber);
     candidates.push({
       ...generated,
@@ -243,29 +412,49 @@ function buildSingleStoreCandidates(
   return candidates;
 }
 
-function buildFoodLikeCandidates(
+function buildExploitCandidates(
   deals: Deal[],
-  foodLikes: string[],
-  signals: SwipeSignals,
+  topVibes: string[],
   batchNumber: number
 ): Recipe[] {
-  const rankedTags = Object.entries(signals.likedTags)
-    .sort((a, b) => b[1] - a[1])
-    .map(([tag]) => tag);
-
-  const vibes = Array.from(new Set([...foodLikes, ...rankedTags, 'Japanese', 'Mexican', 'Mediterranean', '15-Min Dorm']));
+  const vibes = topVibes.length > 0 ? topVibes : ['High-Protein', 'Italian Pasta', 'Mexican', '15-Min Dorm'];
   const results: Recipe[] = [];
-  const startOffset = batchNumber * 3;
+  const startOffset = batchNumber * 4;
 
-  for (let i = 0; i < 4; i += 1) {
-    const vibe = vibes[(startOffset + i) % vibes.length] || 'High-Protein';
+  for (let i = 0; i < 6; i += 1) {
+    const vibe = vibes[(startOffset + i) % vibes.length];
     const generated = generateCustomRecipe(vibe, deals, startOffset + i);
     results.push({
       ...generated,
-      id: `auto-batch${batchNumber}-${vibe.toLowerCase().replace(/[^a-z0-9]/g, '')}-${i}`,
+      id: `exploit-b${batchNumber}-${vibe.toLowerCase().replace(/[^a-z0-9]/g, '')}-${i}`,
     });
   }
   return results;
+}
+
+function buildWildcardCandidates(
+  deals: Deal[],
+  foodLikes: string[],
+  signals: SwipeSignals,
+  batchNumber: number,
+  count: number
+): Recipe[] {
+  const pool = getExplorationCandidates(foodLikes, signals, 12);
+  if (pool.length === 0) return [];
+
+  const cards: Recipe[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const style = pool[(batchNumber * count + i) % pool.length];
+    const generated = generateCustomRecipe(style, deals, batchNumber + i, {
+      isWildcard: true,
+      wildcardStyle: style,
+    });
+    cards.push({
+      ...generated,
+      id: `wildcard-b${batchNumber}-${style.toLowerCase().replace(/[^a-z0-9]/g, '')}-${i}`,
+    });
+  }
+  return cards;
 }
 
 function computeGoalScore(recipe: Recipe, goals: string[]): number {
@@ -306,6 +495,11 @@ function computeGoalScore(recipe: Recipe, goals: string[]): number {
   return bonus;
 }
 
+/**
+ * 80/20 Explore-vs-Exploit Meal Engine:
+ * - 80% Exploitation (4 of every 5 cards): ranked by tag affinity weights + % discounted ingredients + goals.
+ * - 20% Exploration (every 5th card): Wildcard discoveries from untried cooking styles in the 101-style pool.
+ */
 export function buildPersonalizedMealDeck(
   deals: Deal[],
   baseRecipes: Recipe[],
@@ -315,71 +509,105 @@ export function buildPersonalizedMealDeck(
   signals: SwipeSignals,
   batchNumber = 0
 ): Recipe[] {
-  const normalizedLikes = foodLikes.map(normalizeTag);
+  const effectiveWeights = buildEffectiveWeightVector(foodLikes, signals);
+  const topVibes = Object.entries(effectiveWeights)
+    .filter(([, w]) => w > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([tag]) => tag);
 
-  const singleStoreMeals = buildSingleStoreCandidates(deals, foodLikes, batchNumber);
-  const likeMeals = buildFoodLikeCandidates(deals, foodLikes, signals, batchNumber);
+  const singleStoreMeals = buildSingleStoreCandidates(deals, topVibes, batchNumber);
+  const exploitGenerated = buildExploitCandidates(deals, topVibes, batchNumber);
 
-  const rawPool =
+  const rawExploitPool =
     batchNumber === 0
-      ? [...baseRecipes, ...singleStoreMeals, ...likeMeals]
-      : [...singleStoreMeals, ...likeMeals, ...baseRecipes];
+      ? [...baseRecipes.filter((r) => !r.isWildcard), ...singleStoreMeals, ...exploitGenerated]
+      : [...singleStoreMeals, ...exploitGenerated, ...baseRecipes.filter((r) => !r.isWildcard)];
 
-  const seenTitles = new Set(batchNumber === 0 ? customRecipes.map((r) => r.title.toLowerCase()) : []);
-  const uniquePool: Recipe[] = [];
+  const seenTitles = new Set(
+    batchNumber === 0 ? customRecipes.map((r) => r.title.toLowerCase()) : []
+  );
 
-  for (const recipe of rawPool) {
-    const key = recipe.title.toLowerCase();
-    if (seenTitles.has(key)) continue;
-    seenTitles.add(key);
-    uniquePool.push(enrichRecipe(recipe, deals));
+  const enrichedExploit: Recipe[] = [];
+  for (const recipe of rawExploitPool) {
+    const titleKey = recipe.title.toLowerCase();
+    if (seenTitles.has(titleKey)) continue;
+    seenTitles.add(titleKey);
+    enrichedExploit.push(enrichRecipe(recipe, deals));
   }
 
-  const scoreRecipe = (recipe: Recipe): number => {
+  const scoreExploit = (recipe: Recipe): number => {
     let score = 0;
 
-    // 1. Prioritize same-supermarket meals (while keeping mixed-store meals in deck)
-    const storeCount = recipe.supermarketsUsed?.length ?? 0;
-    if (storeCount <= 1) score += 35;
-    else if (storeCount === 2) score += 15;
-
-    // 2. Match user's onboarding foodLikes (tags + title/ingredient substring fallback across 61 styles)
+    // 1. Dynamic preference weight vector affinity
     const tags = recipe.tags ?? [];
-    const textHaystack = `${recipe.title} ${recipe.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
-    for (const like of normalizedLikes) {
-      const tokens = like.split(/[\s&/-]+/).filter((t) => t.length >= 3);
-      if (
-        tags.some((t) => t.includes(like) || like.includes(t)) ||
-        tokens.some((tok) => textHaystack.includes(tok))
-      ) {
-        score += 20;
+    for (const tag of tags) {
+      const w = effectiveWeights[tag] ?? 0;
+      score += w * 14;
+    }
+
+    // Also match foodLikes substring if exact tag key differed
+    const textHaystack = `${recipe.title} ${tags.join(' ')}`.toLowerCase();
+    for (const like of foodLikes) {
+      const l = normalizeTag(like);
+      if (l.length >= 3 && textHaystack.includes(l) && !tags.includes(l)) {
+        score += 18;
       }
     }
 
-    // 3. Consider user's onboarding goals
-    score += computeGoalScore(recipe, goals);
+    // 2. Discounted ingredients percentage (up to +45)
+    score += (recipe.discountedRatio ?? 50) * 0.45;
 
-    // 4. Learn from swipe right / swipe left history
-    for (const tag of tags) {
-      score += (signals.likedTags[tag] ?? 0) * 8;
-      score -= (signals.dislikedTags[tag] ?? 0) * 7;
-    }
+    // 3. Same-supermarket efficiency bonus
+    const storeCount = recipe.supermarketsUsed?.length ?? 0;
+    if (storeCount <= 1) score += 28;
+    else if (storeCount === 2) score += 10;
+
+    // 4. Goals + ingredient swipe history + cost efficiency
+    score += computeGoalScore(recipe, goals);
     for (const item of recipe.overlappingDealItems) {
       const k = normalizeTag(item);
       score += (signals.likedIngredients[k] ?? 0) * 4;
-      score -= (signals.dislikedIngredients[k] ?? 0) * 4;
+      score -= Math.abs(signals.dislikedIngredients[k] ?? 0) * 4;
     }
-
-    // 5. Budget efficiency bonus
     score += Math.max(0, 10 - recipe.estimatedCostPerServing * 3);
+
     return score;
   };
 
-  const rankedPool = uniquePool.sort((a, b) => scoreRecipe(b) - scoreRecipe(a));
+  const rankedExploit = enrichedExploit
+    .map((r) => ({ ...r, matchScore: Math.round(scoreExploit(r)) }))
+    .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
+
+  // Take 8 Exploitation cards + 2 Exploration (Wildcard) cards -> 10 cards (exact 80/20 split)
+  const exploitSlice = rankedExploit.slice(0, 8);
+  const cloudWildcards = baseRecipes
+    .filter((r) => Boolean(r.isWildcard))
+    .map((r) => enrichRecipe(r, deals));
+  const generatedWildcards = buildWildcardCandidates(deals, foodLikes, signals, batchNumber, 2).map(
+    (r) => enrichRecipe(r, deals)
+  );
+  const wildcardPool =
+    batchNumber === 0 ? [...cloudWildcards, ...generatedWildcards] : generatedWildcards;
+
+  const deck: Recipe[] = [];
+  let eIdx = 0;
+  let wIdx = 0;
+
+  while (eIdx < exploitSlice.length || wIdx < wildcardPool.length) {
+    for (let k = 0; k < 4 && eIdx < exploitSlice.length; k += 1) {
+      deck.push(exploitSlice[eIdx]);
+      eIdx += 1;
+    }
+    if (wIdx < wildcardPool.length) {
+      deck.push(wildcardPool[wIdx]);
+      wIdx += 1;
+    }
+  }
+
   if (batchNumber > 0) {
-    return rankedPool.slice(0, 8);
+    return deck;
   }
 
   const enrichedCustom = customRecipes.map((r) => enrichRecipe(r, deals));
-  return [...enrichedCustom, ...rankedPool];
+  return [...enrichedCustom, ...deck];
 }

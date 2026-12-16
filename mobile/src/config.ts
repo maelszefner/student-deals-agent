@@ -11,6 +11,7 @@ export const STORE_TILES_CDN_BASE = `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}
 export const STORE_TILES_RAW_BASE = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/data/stores`;
 
 export const GITHUB_CONTENTS_CONFIG_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/data/config.json`;
+export const GITHUB_CONTENTS_PREFS_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/data/user_preferences.json`;
 export const GITHUB_WORKFLOW_DISPATCH_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/proactive.yml/dispatches`;
 
 export const PRESET_SUPERMARKETS = [

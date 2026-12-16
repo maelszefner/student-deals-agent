@@ -207,8 +207,10 @@ export function RecipeSwipeDeck({
 
   const renderCardFace = (recipe: Recipe, isTop: boolean) => {
     const isCustom = recipe.id.startsWith('custom-');
+    const isWildcard = Boolean(recipe.isWildcard);
     const isAlreadyLoved = lovedIds.has(recipe.id);
     const stores = recipe.supermarketsUsed ?? [];
+    const discountedPct = recipe.discountedRatio ?? 75;
     const singleStoreLabel =
       stores.length === 1
         ? `1 STORE · ${stores[0].toUpperCase()}`
@@ -224,29 +226,51 @@ export function RecipeSwipeDeck({
       fiberG: 6,
     };
 
-    return (
+    const body = (
       <View style={styles.cardInner}>
         <View style={styles.cardTopRow}>
           <View style={styles.badgesLeft}>
+            {isWildcard ? (
+              <View
+                style={[
+                  styles.pillBadge,
+                  STICKER_SM,
+                  { backgroundColor: '#9B6BFF' },
+                ]}>
+                <Text style={[styles.pillBadgeText, { color: '#FFFFFF' }]}>
+                  ✨ WILDCARD · TRY {(recipe.wildcardStyle ?? 'NEW').toUpperCase()}
+                </Text>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.pillBadge,
+                  STICKER_SM,
+                  {
+                    backgroundColor: isCustom
+                      ? SnitchTheme.pink
+                      : stores.length <= 1
+                        ? SnitchTheme.lime
+                        : SnitchTheme.lavender,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.pillBadgeText,
+                    { color: isCustom ? '#FFFFFF' : SnitchTheme.ink },
+                  ]}>
+                  {isCustom ? 'CUSTOM' : singleStoreLabel}
+                </Text>
+              </View>
+            )}
+
             <View
               style={[
                 styles.pillBadge,
                 STICKER_SM,
-                {
-                  backgroundColor: isCustom
-                    ? SnitchTheme.pink
-                    : stores.length <= 1
-                      ? SnitchTheme.lime
-                      : SnitchTheme.lavender,
-                },
+                { backgroundColor: SnitchTheme.yellow },
               ]}>
-              <Text
-                style={[
-                  styles.pillBadgeText,
-                  { color: isCustom ? '#FFFFFF' : SnitchTheme.ink },
-                ]}>
-                {isCustom ? 'CUSTOM' : singleStoreLabel}
-              </Text>
+              <Text style={styles.pillBadgeText}>{discountedPct}% DEALS</Text>
             </View>
 
             <View
@@ -271,6 +295,20 @@ export function RecipeSwipeDeck({
         <Text style={styles.cardTitle} numberOfLines={2}>
           {recipe.title}
         </Text>
+
+        {isWildcard ? (
+          <View style={[styles.wildcardBanner, STICKER_SM]}>
+            <Ionicons name="compass" size={17} color={SnitchTheme.ink} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.wildcardBannerTitle} numberOfLines={1}>
+                {recipe.wildcardHighlight || 'Cheap discounted deals make this style easy to try'}
+              </Text>
+              <Text style={styles.wildcardBannerSub}>
+                Swipe right to unlock {recipe.wildcardStyle || 'this cuisine'} in your taste profile
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.metaPillsRow}>
           <View style={[styles.metaPill, STICKER_SM]}>
@@ -302,24 +340,36 @@ export function RecipeSwipeDeck({
           </View>
         </View>
 
-        <View style={[styles.tipBox, STICKER_SM]}>
-          <Ionicons name="bulb" size={16} color={SnitchTheme.ink} />
-          <Text style={styles.tipText} numberOfLines={2}>
-            {recipe.studentTip}
-          </Text>
-        </View>
+        {!isWildcard ? (
+          <View style={[styles.tipBox, STICKER_SM]}>
+            <Ionicons name="bulb" size={16} color={SnitchTheme.ink} />
+            <Text style={styles.tipText} numberOfLines={2}>
+              {recipe.studentTip}
+            </Text>
+          </View>
+        ) : null}
 
         {isTop ? (
           <Pressable
             onPress={() => setInspectingRecipe(recipe)}
             style={[styles.stepsBtn, STICKER_SM]}>
             <Text style={styles.stepsBtnText}>
-              View ingredients & {recipe.steps.length} steps
+              Tap anywhere · {recipe.steps.length} steps &amp; deal breakdown
             </Text>
             <Ionicons name="chevron-up" size={16} color={SnitchTheme.ink} />
           </Pressable>
         ) : null}
       </View>
+    );
+
+    if (!isTop) return body;
+
+    return (
+      <Pressable
+        onPress={() => setInspectingRecipe(recipe)}
+        style={{ flex: 1 }}>
+        {body}
+      </Pressable>
     );
   };
 
@@ -592,6 +642,26 @@ const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: '900',
     color: SnitchTheme.ink,
+  },
+  wildcardBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: SnitchTheme.yellow,
+    borderRadius: 16,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  wildcardBannerTitle: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  wildcardBannerSub: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: SnitchTheme.ink,
+    marginTop: 1,
   },
   metaPillsRow: {
     flexDirection: 'row',

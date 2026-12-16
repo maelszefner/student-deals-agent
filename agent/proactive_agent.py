@@ -38,6 +38,7 @@ from google.genai import types  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 CONFIG_PATH = DATA_DIR / "config.json"
+PREFS_PATH = DATA_DIR / "user_preferences.json"
 OUTPUT_PATH = DATA_DIR / "latest.json"
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 MODEL_NAME = "gemini-4-hydrogen"
@@ -92,6 +93,10 @@ class Recipe(BaseModel):
     ingredients: list[RecipeIngredient]
     steps: list[str]
     studentTip: str
+    tags: list[str] = Field(default_factory=list)
+    isWildcard: bool = False
+    wildcardStyle: Optional[str] = None
+    wildcardHighlight: Optional[str] = None
 
 
 class LocationInfo(BaseModel):
@@ -105,13 +110,26 @@ class DealsPayload(BaseModel):
     currency: str
     summary: str
     deals: list[Deal] = Field(min_length=1)
-    recipes: list[Recipe] = Field(min_length=3, max_length=3)
+    recipes: list[Recipe] = Field(min_length=3, max_length=10)
 
 
 def load_config() -> dict:
     if not CONFIG_PATH.exists():
         raise FileNotFoundError(f"Missing config file at {CONFIG_PATH}")
     with CONFIG_PATH.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_user_preferences() -> dict:
+    if not PREFS_PATH.exists():
+        return {
+            "foodLikes": [],
+            "goals": [],
+            "topWeightedTags": [],
+            "avoidedTags": [],
+            "explorationCandidates": ["Japanese", "Korean BBQ", "Moroccan", "Thai"],
+        }
+    with PREFS_PATH.open("r", encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -159,10 +177,12 @@ Your task:
    exact items, sale prices, original prices, units, and valid dates.
 3. Select 6 to 12 student-friendly discounted food ingredients (proteins, carbs, vegetables,
    canned/dry staples, dairy) across the chosen supermarkets.
-4. Design EXACTLY 3 low-cost, dorm/student-friendly recipes (under 35 minutes prep) that
-   HEAVILY REUSE OVERLAPPING discounted ingredients across the 3 recipes so a student
-   buys fewer packs and wastes nothing.
-5. Output ONLY a single valid JSON object (no surrounding commentary) matching this schema:
+4. Implement an **80/20 Explore-vs-Exploit** meal batch of **EXACTLY 5 recipes** (under 35 min prep) that
+   heavily reuse overlapping discounted ingredients:
+   - **4 Exploitation recipes (80%):** Strongly aligned to the user's `topWeightedTags`, `foodLikes`, and `goals`, while STRICTLY avoiding any tags or ingredients in `avoidedTags`.
+   - **1 Exploration Wildcard recipe (20%):** Pick a novel food style from `explorationCandidates` that the user has never tried, set `"isWildcard": true`, `"wildcardStyle": "<chosen style>"`, and `"wildcardHighlight": "<explain which discounted supermarket items make it cheap to try this week>"`.
+5. Include structured `"tags"` (lowercase cuisine, cooking style, and key discounted ingredient tags) on EVERY recipe.
+6. Output ONLY a single valid JSON object (no surrounding commentary) matching this schema:
 {
   "generatedAt": "<ISO-8601 UTC timestamp>",
   "location": { "city": "<city>", "postalCode": "<postalCode>" },
@@ -209,27 +229,31 @@ Your task:
         { "name": "<ingredient>", "amount": "<qty>", "onSale": true, "supermarket": "<name or null>" }
       ],
       "steps": ["<step 1>", "<step 2>", "..."],
-      "studentTip": "<practical leftover/budget tip>"
+      "studentTip": "<practical leftover/budget tip>",
+      "tags": ["<cuisine tag>", "<style tag>", "<main deal ingredient>"],
+      "isWildcard": false,
+      "wildcardStyle": null,
+      "wildcardHighlight": null
     }
   ]
 }
 Ensure all prices are realistic numbers in the user's currency, discountPercent is an integer,
-and recipes strictly contain 3 entries.
+and recipes contain 5 entries (4 tailored to topWeightedTags + 1 Wildcard exploration recipe).
 """.strip()
 
     return LlmAgent(
         name="student_deals_agent",
         model=MODEL_NAME,
         description=(
-            "Searches local weekly supermarket flyers and creates 3 overlapping-ingredient "
-            "student budget recipes."
+            "Searches local weekly supermarket flyers and creates an 80/20 Explore-vs-Exploit "
+            "batch of overlapping-ingredient student budget recipes."
         ),
         instruction=instruction,
         tools=[google_search, url_context],
     )
 
 
-async def run_agent(config: dict) -> DealsPayload:
+async def run_agent(config: dict, prefs: dict) -> DealsPayload:
     agent = build_agent()
     app_name = "student_deals_app"
     user_id = "github-actions"
@@ -245,15 +269,30 @@ async def run_agent(config: dict) -> DealsPayload:
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     supermarkets_str = ", ".join(config.get("supermarkets", [])) or "Lidl, Aldi"
     radius_km = config.get("radiusKm", 5)
+
+    top_tags = ", ".join(
+        f"{t.get('tag')} ({t.get('weight')})" for t in prefs.get("topWeightedTags", [])[:8]
+    ) or ", ".join(prefs.get("foodLikes", [])) or "High-Protein, Budget Student"
+    avoid_tags = ", ".join(
+        f"{t.get('tag')} ({t.get('weight')})" for t in prefs.get("avoidedTags", [])[:6]
+    ) or "None"
+    explore_candidates = ", ".join(prefs.get("explorationCandidates", [])[:6]) or "Japanese, Korean BBQ, Moroccan"
+    goals_str = ", ".join(prefs.get("goals", [])) or "Cut grocery bill & minimize waste"
+
     prompt = (
         f"Today's date (UTC) is {today_str}.\n"
         f"User location: {config.get('city', 'Madrid')}, postal code {config.get('postalCode', '28015')}, "
         f"country {config.get('country', 'Spain')} (search radius: {radius_km} km).\n"
         f"Preferred currency: {config.get('currency', 'EUR')}.\n"
-        f"Selected nearby supermarkets: {supermarkets_str}.\n\n"
+        f"Selected nearby supermarkets: {supermarkets_str}.\n"
+        f"User goals: {goals_str}.\n"
+        f"Top-weighted liked tags: {top_tags}.\n"
+        f"Avoided / disliked tags: {avoid_tags}.\n"
+        f"Exploration Wildcard candidates (novel cuisines to introduce): {explore_candidates}.\n\n"
         "Find current weekly supermarket deals in this area using google_search and inspect "
         "relevant offer URLs with url_context. Populate specs and macros per 100g for every deal, "
-        "then generate 3 overlapping budget student recipes and return ONLY the valid JSON object."
+        "then generate an 80/20 Explore-vs-Exploit batch of 5 recipes (4 matching top-weighted tags "
+        "and 1 Wildcard exploration card from explorationCandidates) with structured tags on every recipe."
     )
 
     message = types.Content(role="user", parts=[types.Part(text=prompt)])
@@ -322,6 +361,7 @@ def send_expo_push_notification(token: str, payload: DealsPayload) -> None:
 
 def main() -> int:
     config = load_config()
+    prefs = load_user_preferences()
     frequency = str(config.get("frequency", "weekly"))
 
     if not should_run_today(frequency):
@@ -336,7 +376,7 @@ def main() -> int:
         f"Running proactive agent ({MODEL_NAME}) for {config.get('city')} "
         f"({config.get('postalCode')}) across {config.get('supermarkets')}..."
     )
-    payload = asyncio.run(run_agent(config))
+    payload = asyncio.run(run_agent(config, prefs))
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with OUTPUT_PATH.open("w", encoding="utf-8") as fh:

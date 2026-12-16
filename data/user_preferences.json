@@ -1,0 +1,37 @@
+{
+  "updatedAt": "2026-12-16T00:00:00Z",
+  "foodLikes": [
+    "High-Protein",
+    "Italian Pasta",
+    "15-Min Dorm",
+    "Spanish Tapas"
+  ],
+  "goals": [
+    "Cut my grocery bill by 35%",
+    "Hit daily protein & macros"
+  ],
+  "tagWeights": {
+    "high-protein": 3.0,
+    "italian pasta": 3.0,
+    "15-min dorm": 3.0,
+    "spanish tapas": 3.0
+  },
+  "topWeightedTags": [
+    { "tag": "high-protein", "weight": 3.0 },
+    { "tag": "italian pasta", "weight": 3.0 },
+    { "tag": "15-min dorm", "weight": 3.0 },
+    { "tag": "spanish tapas", "weight": 3.0 }
+  ],
+  "avoidedTags": [],
+  "explorationCandidates": [
+    "Japanese",
+    "Korean BBQ",
+    "Moroccan",
+    "Vietnamese Pho",
+    "Lebanese",
+    "Peruvian"
+  ],
+  "unlockedStyles": [],
+  "totalRight": 0,
+  "totalLeft": 0
+}

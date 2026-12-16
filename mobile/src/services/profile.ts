@@ -36,7 +36,7 @@ export const GOAL_OPTIONS: Array<{ id: string; icon: string; label: string }> = 
 ];
 
 /**
- * 61 cooking styles arranged in an exact 4-ring Apple Watch hex spiral (1 + 6 + 12 + 18 + 24 = 61).
+ * 101 cooking styles arranged in an Apple Watch hex spiral (61 core rings + 40 outer discovery styles).
  * Center bubble mimics WatchOS's crisp white hero icon; surrounding rings fan across vibrant WatchOS hues.
  */
 export const FOOD_LIKE_OPTIONS: FoodStyleOption[] = [
@@ -110,6 +110,48 @@ export const FOOD_LIKE_OPTIONS: FoodStyleOption[] = [
   { id: 'street-food', emoji: '🌭', label: 'Street Food', color: '#FF3B30', textColor: '#FFFFFF' },
   { id: 'brunch', emoji: '🧇', label: 'Brunch', color: '#FFD60A', textColor: '#070924' },
   { id: 'sweet-treats', emoji: '🍪', label: 'Sweet Treats', color: '#FF4D8D', textColor: '#FFFFFF' },
+
+  // Ring 5 discovery expansion (+40 styles -> 101 total)
+  { id: 'argentinian', emoji: '🥩', label: 'Argentinian', color: '#0A84FF', textColor: '#FFFFFF' },
+  { id: 'ethiopian', emoji: '🫓', label: 'Ethiopian', color: '#FF9500', textColor: '#070924' },
+  { id: 'filipino', emoji: '🍖', label: 'Filipino', color: '#34C759', textColor: '#070924' },
+  { id: 'indonesian', emoji: '🍛', label: 'Indonesian', color: '#FF3B30', textColor: '#FFFFFF' },
+  { id: 'malaysian', emoji: '🍜', label: 'Malaysian', color: '#FFD60A', textColor: '#070924' },
+  { id: 'taiwanese', emoji: '🧋', label: 'Taiwanese', color: '#9B6BFF', textColor: '#FFFFFF' },
+  { id: 'cantonese', emoji: '🥢', label: 'Cantonese', color: '#2AC3B2', textColor: '#070924' },
+  { id: 'sichuan', emoji: '🌶️', label: 'Sichuan', color: '#FF3B30', textColor: '#FFFFFF' },
+  { id: 'persian', emoji: '🍚', label: 'Persian', color: '#FFFFFF', textColor: '#070924' },
+  { id: 'israeli', emoji: '🧆', label: 'Israeli', color: '#0A84FF', textColor: '#FFFFFF' },
+  { id: 'polish', emoji: '🥟', label: 'Polish', color: '#FF4D8D', textColor: '#FFFFFF' },
+  { id: 'german', emoji: '🥨', label: 'German', color: '#FFD60A', textColor: '#070924' },
+  { id: 'nordic', emoji: '🐟', label: 'Nordic', color: '#2AC3B2', textColor: '#070924' },
+  { id: 'british-pub', emoji: '🥧', label: 'British Pub', color: '#FF9500', textColor: '#070924' },
+  { id: 'portuguese', emoji: '🍮', label: 'Portuguese', color: '#34C759', textColor: '#070924' },
+  { id: 'balkan', emoji: '🫑', label: 'Balkan', color: '#FF3B30', textColor: '#FFFFFF' },
+  { id: 'georgian', emoji: '🧀', label: 'Georgian', color: '#D5CEFF', textColor: '#070924' },
+  { id: 'hawaiian', emoji: '🍍', label: 'Hawaiian', color: '#2AC3B2', textColor: '#070924' },
+  { id: 'soul-food', emoji: '🍗', label: 'Soul Food', color: '#FF9500', textColor: '#070924' },
+  { id: 'southern-bbq', emoji: '🔥', label: 'Southern BBQ', color: '#FF3B30', textColor: '#FFFFFF' },
+  { id: 'pintxos', emoji: '🍢', label: 'Pintxos', color: '#FFD60A', textColor: '#070924' },
+  { id: 'risotto', emoji: '🍄', label: 'Risotto', color: '#FFFFFF', textColor: '#070924' },
+  { id: 'gnocchi', emoji: '🥔', label: 'Gnocchi', color: '#34C759', textColor: '#070924' },
+  { id: 'lasagna', emoji: '🍝', label: 'Lasagna', color: '#FF4D8D', textColor: '#FFFFFF' },
+  { id: 'fajitas', emoji: '🌶️', label: 'Fajitas', color: '#FF9500', textColor: '#070924' },
+  { id: 'quesadillas', emoji: '🫓', label: 'Quesadillas', color: '#FFD60A', textColor: '#070924' },
+  { id: 'dumplings', emoji: '🥟', label: 'Dumplings', color: '#0A84FF', textColor: '#FFFFFF' },
+  { id: 'bento-boxes', emoji: '🍱', label: 'Bento Boxes', color: '#9B6BFF', textColor: '#FFFFFF' },
+  { id: 'stir-fry', emoji: '🥘', label: 'Stir-Fry', color: '#34C759', textColor: '#070924' },
+  { id: 'sheet-pan', emoji: '🍽️', label: 'Sheet Pan', color: '#2AC3B2', textColor: '#070924' },
+  { id: 'oven-roast', emoji: '♨️', label: 'Oven Roast', color: '#FF9500', textColor: '#070924' },
+  { id: 'griddled', emoji: '🍳', label: 'Griddled', color: '#FFFFFF', textColor: '#070924' },
+  { id: 'fermented', emoji: '🫙', label: 'Fermented', color: '#D5CEFF', textColor: '#070924' },
+  { id: 'dairy-free', emoji: '🥥', label: 'Dairy-Free', color: '#2AC3B2', textColor: '#070924' },
+  { id: 'nut-free', emoji: '🌻', label: 'Nut-Free', color: '#FFD60A', textColor: '#070924' },
+  { id: 'pescatarian', emoji: '🐠', label: 'Pescatarian', color: '#0A84FF', textColor: '#FFFFFF' },
+  { id: 'zero-waste', emoji: '♻️', label: 'Zero-Waste', color: '#34C759', textColor: '#070924' },
+  { id: 'five-ingredient', emoji: '🖐️', label: '5-Ingredient', color: '#FF4D8D', textColor: '#FFFFFF' },
+  { id: 'late-night', emoji: '🌙', label: 'Late-Night Eats', color: '#9B6BFF', textColor: '#FFFFFF' },
+  { id: 'protein-shakes', emoji: '🥤', label: 'Protein Shakes', color: '#0A84FF', textColor: '#FFFFFF' },
 ];
 
 export async function getUserProfile(): Promise<UserProfile> {

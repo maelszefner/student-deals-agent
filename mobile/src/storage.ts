@@ -10,16 +10,23 @@ import {
   DEFAULT_DEALS_PAYLOAD,
   GITHUB_BRANCH,
   GITHUB_CONTENTS_CONFIG_URL,
+  GITHUB_CONTENTS_PREFS_URL,
   GITHUB_WORKFLOW_DISPATCH_URL,
   RAW_CONFIG_URL,
   RAW_LATEST_URL,
 } from '@/config';
-import type { DealsPayload, SaveConfigResult, UserConfig } from '@/types';
+import type {
+  DealsPayload,
+  SaveConfigResult,
+  UserConfig,
+  UserPreferencesPayload,
+} from '@/types';
 
 const CONFIG_STORAGE_KEY = 'student_deals_config_v1';
 const DEALS_STORAGE_KEY = 'student_deals_latest_v1';
 const GITHUB_TOKEN_STORAGE_KEY = 'student_deals_github_pat_v1';
 const ONBOARDED_STORAGE_KEY = 'student_deals_onboarded_v1';
+const USER_PREFS_STORAGE_KEY = 'student_deals_user_prefs_v1';
 
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -150,6 +157,51 @@ export async function saveGitHubToken(token: string): Promise<void> {
   await AsyncStorage.setItem(GITHUB_TOKEN_STORAGE_KEY, trimmed);
 }
 
+async function putRepoJsonFile(
+  contentsUrl: string,
+  payload: unknown,
+  commitMessage: string,
+  token: string
+): Promise<void> {
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+
+  let existingSha: string | undefined;
+  const getResp = await fetch(`${contentsUrl}?ref=${GITHUB_BRANCH}`, { headers });
+  if (getResp.ok) {
+    const existing = (await getResp.json()) as { sha?: string };
+    existingSha = existing.sha;
+  } else if (getResp.status !== 404) {
+    const errText = await getResp.text();
+    throw new Error(`GitHub read failed (${getResp.status}): ${errText}`);
+  }
+
+  const serialized = `${JSON.stringify(payload, null, 2)}\n`;
+  const putBody: Record<string, string> = {
+    message: commitMessage,
+    content: encodeUtf8ToBase64(serialized),
+    branch: GITHUB_BRANCH,
+  };
+  if (existingSha) {
+    putBody.sha = existingSha;
+  }
+
+  const putResp = await fetch(contentsUrl, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(putBody),
+  });
+
+  if (!putResp.ok) {
+    const errText = await putResp.text();
+    throw new Error(`GitHub sync failed (${putResp.status}): ${errText}`);
+  }
+}
+
 export async function saveConfig(config: UserConfig, githubToken?: string): Promise<SaveConfigResult> {
   const nextConfig: UserConfig = {
     ...config,
@@ -167,49 +219,40 @@ export async function saveConfig(config: UserConfig, githubToken?: string): Prom
     };
   }
 
-  const headers = {
-    Accept: 'application/vnd.github+json',
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-    'X-GitHub-Api-Version': '2022-11-28',
-  };
-
-  let existingSha: string | undefined;
-  const getResp = await fetch(`${GITHUB_CONTENTS_CONFIG_URL}?ref=${GITHUB_BRANCH}`, { headers });
-  if (getResp.ok) {
-    const existing = (await getResp.json()) as { sha?: string };
-    existingSha = existing.sha;
-  } else if (getResp.status !== 404) {
-    const errText = await getResp.text();
-    throw new Error(`GitHub read failed (${getResp.status}): ${errText}`);
-  }
-
-  const serialized = `${JSON.stringify(nextConfig, null, 2)}\n`;
-  const putBody: Record<string, string> = {
-    message: 'chore(config): update student deals settings from mobile app',
-    content: encodeUtf8ToBase64(serialized),
-    branch: GITHUB_BRANCH,
-  };
-  if (existingSha) {
-    putBody.sha = existingSha;
-  }
-
-  const putResp = await fetch(GITHUB_CONTENTS_CONFIG_URL, {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify(putBody),
-  });
-
-  if (!putResp.ok) {
-    const errText = await putResp.text();
-    throw new Error(`GitHub sync failed (${putResp.status}): ${errText}`);
-  }
+  await putRepoJsonFile(
+    GITHUB_CONTENTS_CONFIG_URL,
+    nextConfig,
+    'chore(config): update student deals settings from mobile app',
+    token
+  );
 
   return {
     savedLocally: true,
     syncedToGitHub: true,
     message: 'Saved locally and synced to data/config.json on GitHub!',
   };
+}
+
+export async function saveUserPreferencesSnapshot(
+  prefs: UserPreferencesPayload,
+  githubToken?: string
+): Promise<boolean> {
+  await AsyncStorage.setItem(USER_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+
+  const token = (githubToken ?? '').trim();
+  if (!token) return false;
+
+  try {
+    await putRepoJsonFile(
+      GITHUB_CONTENTS_PREFS_URL,
+      prefs,
+      'chore(prefs): update taste weights and exploration candidates',
+      token
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function triggerWorkflowRun(githubToken: string): Promise<void> {
