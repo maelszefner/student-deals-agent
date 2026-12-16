@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +17,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InteractiveMapPicker } from '@/components/InteractiveMapPicker';
-import { CURRENCY_OPTIONS, DEFAULT_CONFIG, RADIUS_OPTIONS } from '@/config';
+import { RadiusSlider } from '@/components/RadiusSlider';
+import { WheelPicker, type WheelItem } from '@/components/WheelPicker';
+import { CURRENCY_OPTIONS, DEFAULT_CONFIG } from '@/config';
 import {
   findNearbySupermarkets,
   findNearbySupermarketsByCoords,
@@ -32,7 +37,7 @@ import { getSavedGitHubToken, saveConfig, setOnboardingCompleted } from '@/stora
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { NearbySupermarket, ScheduleFrequency, UserConfig, UserProfile } from '@/types';
 
-type FlowStep =
+export type FlowStep =
   | 'splash'
   | 'login'
   | 'name'
@@ -42,7 +47,8 @@ type FlowStep =
   | 'promise'
   | 'goals'
   | 'foodLikes'
-  | 'radar';
+  | 'radarMap'
+  | 'radarStores';
 
 const ONBOARDING_STEPS: FlowStep[] = [
   'name',
@@ -52,7 +58,8 @@ const ONBOARDING_STEPS: FlowStep[] = [
   'promise',
   'goals',
   'foodLikes',
-  'radar',
+  'radarMap',
+  'radarStores',
 ];
 
 const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: string }> = [
@@ -61,7 +68,95 @@ const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: 
   { value: 'weekly', label: 'Weekly', hint: 'Mondays' },
 ];
 
-const SPEND_OPTIONS = [25, 35, 45, 55, 65, 80, 95, 110, 130, 150];
+const DAY_ITEMS: Array<WheelItem<number>> = Array.from({ length: 31 }, (_, i) => ({
+  label: String(i + 1).padStart(2, '0'),
+  value: i + 1,
+}));
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_ITEMS: Array<WheelItem<number>> = MONTH_NAMES.map((m, i) => ({
+  label: m,
+  value: i + 1,
+}));
+
+const YEAR_ITEMS: Array<WheelItem<number>> = Array.from({ length: 38 }, (_, i) => {
+  const yr = 1975 + i;
+  return { label: String(yr), value: yr };
+});
+
+const SPEND_VALUES = [15, 20, 25, 30, 35, 45, 55, 65, 75, 85, 95, 110, 130, 150, 175, 200];
+
+function AnimatedUrgencyDots({
+  currencySymbol,
+  totalAmount,
+}: {
+  currencySymbol: string;
+  totalAmount: number;
+}) {
+  const dotScales = useRef(Array.from({ length: 72 }, () => new Animated.Value(0))).current;
+  const [displayAmount, setDisplayAmount] = useState(0);
+
+  useEffect(() => {
+    dotScales.forEach((v) => v.setValue(0));
+
+    const anims = dotScales.map((val, idx) => {
+      const delay = idx < 48 ? idx * 7 : 360 + (idx - 48) * 35;
+      return Animated.sequence([
+        Animated.delay(delay),
+        Animated.spring(val, {
+          toValue: 1,
+          friction: idx >= 48 ? 4 : 7,
+          tension: idx >= 48 ? 140 : 90,
+          useNativeDriver: true,
+        }),
+      ]);
+    });
+    Animated.parallel(anims).start();
+
+    let frame = 0;
+    const totalFrames = 24;
+    const timer = setInterval(() => {
+      frame += 1;
+      const ratio = Math.min(1, frame / totalFrames);
+      setDisplayAmount(Math.round(totalAmount * ratio));
+      if (frame >= totalFrames) clearInterval(timer);
+    }, 38);
+
+    return () => clearInterval(timer);
+  }, [totalAmount, dotScales]);
+
+  return (
+    <View style={styles.urgencyInner}>
+      <View style={styles.lavenderPillTitle}>
+        <Text style={styles.headlineHighlight}>
+          {currencySymbol}
+          {displayAmount}
+        </Text>
+      </View>
+      <Text style={styles.subExplain}>
+        Every violet dot is a week of paying full supermarket price instead of student deals.
+      </Text>
+
+      <View style={styles.dotsGrid}>
+        {dotScales.map((scaleVal, i) => {
+          const isOverpayDot = i >= 48;
+          return (
+            <Animated.View
+              key={i}
+              style={[
+                styles.gridDot,
+                {
+                  backgroundColor: isOverpayDot ? SnitchTheme.violet : SnitchTheme.ink,
+                  transform: [{ scale: scaleVal }],
+                },
+              ]}
+            />
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 interface AuthOnboardingFlowProps {
   visible: boolean;
@@ -90,6 +185,12 @@ export function AuthOnboardingFlow({
   const [authProvider, setAuthProvider] = useState<UserProfile['authProvider']>(
     seedProfile.authProvider || 'google'
   );
+  const [showGoogleChooser, setShowGoogleChooser] = useState(false);
+  const [googleEmailDraft, setGoogleEmailDraft] = useState(
+    seedProfile.email.includes('gmail') ? seedProfile.email : 'maelszefner@gmail.com'
+  );
+  const [googleLoading, setGoogleLoading] = useState(false);
+
   const [name, setName] = useState(seedProfile.name);
   const [birthDay, setBirthDay] = useState(seedProfile.birthDay ?? 15);
   const [birthMonth, setBirthMonth] = useState(seedProfile.birthMonth ?? 6);
@@ -98,13 +199,9 @@ export function AuthOnboardingFlow({
   const [goals, setGoals] = useState<string[]>(seedProfile.goals);
   const [customGoalInput, setCustomGoalInput] = useState('');
   const [showCustomGoal, setShowCustomGoal] = useState(false);
-  const [foodLikes, setFoodLikes] = useState<string[]>(
-    seedProfile.foodLikes.length > 0
-      ? seedProfile.foodLikes
-      : ['Japanese', 'High-Protein', '15-Min Dorm']
-  );
+  const [foodLikes, setFoodLikes] = useState<string[]>(seedProfile.foodLikes);
 
-  // Radar / Location state
+  // Radar / Map state
   const [locationQuery, setLocationQuery] = useState(
     [seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' ')
   );
@@ -130,16 +227,58 @@ export function AuthOnboardingFlow({
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Slide transition animation
+  const slideAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const slideDirRef = useRef<1 | -1>(1);
+  const hasAutoScannedMapRef = useRef(false);
+
   useEffect(() => {
     if (visible) {
       setStep(startStep);
       setErrorMsg(null);
+      setShowGoogleChooser(false);
+      hasAutoScannedMapRef.current = false;
     }
   }, [visible, startStep]);
+
+  const navigateStep = (next: FlowStep, dir: 1 | -1 = 1) => {
+    setErrorMsg(null);
+    slideDirRef.current = dir;
+    setStep(next);
+  };
+
+  useEffect(() => {
+    slideAnim.setValue(slideDirRef.current * 44);
+    fadeAnim.setValue(0.15);
+    Animated.parallel([
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        friction: 8,
+        tension: 75,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 210,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [step, slideAnim, fadeAnim]);
 
   const currencySymbol = currency === 'USD' ? '$' : currency === 'GBP' ? '£' : '€';
   const ageYears = computeAgeYears(birthYear, birthMonth, birthDay);
   const isAdult = (ageYears ?? 0) >= 18;
+  const isNameValid = /[a-zA-Z0-9\u00C0-\u024F]{2,}/.test(name.trim());
+
+  const spendItems = useMemo<Array<WheelItem<number>>>(
+    () =>
+      SPEND_VALUES.map((val) => ({
+        label: `${currencySymbol}${val} / week`,
+        value: val,
+      })),
+    [currencySymbol]
+  );
 
   const progressIndex = ONBOARDING_STEPS.indexOf(step);
   const progressPct =
@@ -157,26 +296,26 @@ export function AuthOnboardingFlow({
       'promise',
       'goals',
       'foodLikes',
-      'radar',
+      'radarMap',
+      'radarStores',
     ];
     const idx = order.indexOf(step);
     if (idx > 0) {
-      setStep(order[idx - 1]);
+      navigateStep(order[idx - 1], -1);
     } else if (onDismiss) {
       onDismiss();
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    const cleanEmail = emailInput.trim() || 'student@gmail.com';
-    setAuthProvider('google');
+  const finalizeSignIn = async (provider: 'google' | 'email', cleanEmail: string) => {
+    setAuthProvider(provider);
     setEmailInput(cleanEmail);
 
-    if (loginIntent === 'signin' && seedProfile.name.trim()) {
+    if (loginIntent === 'signin' && seedProfile.name.trim().length >= 2) {
       const signedProfile: UserProfile = {
         ...seedProfile,
         isSignedIn: true,
-        authProvider: 'google',
+        authProvider: provider,
         email: cleanEmail,
       };
       await saveUserProfile(signedProfile);
@@ -184,7 +323,22 @@ export function AuthOnboardingFlow({
       onComplete(signedProfile, seedConfig);
       return;
     }
-    setStep('name');
+    navigateStep('name', 1);
+  };
+
+  const handleConfirmGoogleAccount = async (chosenEmail: string) => {
+    const clean = chosenEmail.trim();
+    if (!clean || !clean.includes('@')) {
+      setErrorMsg('Enter a valid Google email address.');
+      return;
+    }
+    setGoogleLoading(true);
+    setErrorMsg(null);
+    setTimeout(() => {
+      setGoogleLoading(false);
+      setShowGoogleChooser(false);
+      void finalizeSignIn('google', clean);
+    }, 350);
   };
 
   const handleEmailSignIn = async () => {
@@ -193,22 +347,7 @@ export function AuthOnboardingFlow({
       setErrorMsg('Enter a valid email address or tap Continue with Google.');
       return;
     }
-    setErrorMsg(null);
-    setAuthProvider('email');
-
-    if (loginIntent === 'signin' && seedProfile.name.trim()) {
-      const signedProfile: UserProfile = {
-        ...seedProfile,
-        isSignedIn: true,
-        authProvider: 'email',
-        email: clean,
-      };
-      await saveUserProfile(signedProfile);
-      await setOnboardingCompleted(true);
-      onComplete(signedProfile, seedConfig);
-      return;
-    }
-    setStep('name');
+    await finalizeSignIn('email', clean);
   };
 
   const scanAtCoordinates = async (lat: number, lon: number, km: number, autoSelect = true) => {
@@ -233,8 +372,8 @@ export function AuthOnboardingFlow({
       }
       setScanMessage(
         scan.fallbackUsed
-          ? `Centered on ${rev.city}. No OSM pins found here—pick from common chains or tap the map.`
-          : `Found ${scan.supermarkets.length} supermarkets within ${km} km of ${rev.city}!`
+          ? `Centered on ${rev.city}. No OSM pins found here—tap another area or pick chains next.`
+          : `Detected ${scan.supermarkets.length} supermarkets (${scan.pins.length} pins) within ${km} km of ${rev.city}!`
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Scan failed. Try again.');
@@ -242,6 +381,14 @@ export function AuthOnboardingFlow({
       setScanning(false);
     }
   };
+
+  // Auto-scan supermarkets immediately when entering radarMap so pins appear right away
+  useEffect(() => {
+    if (visible && step === 'radarMap' && !hasAutoScannedMapRef.current) {
+      hasAutoScannedMapRef.current = true;
+      void scanAtCoordinates(center.lat, center.lon, radiusKm, mapPins.length === 0);
+    }
+  }, [visible, step]);
 
   const handleUseMyLocation = async () => {
     setLocatingGps(true);
@@ -287,7 +434,7 @@ export function AuthOnboardingFlow({
       }
       setScanMessage(
         result.fallbackUsed
-          ? `Found ${result.location.city}. Loaded common chains—tap to select.`
+          ? `Found ${result.location.city}. Loaded common chains for next step.`
           : `Detected ${result.supermarkets.length} supermarkets within ${radiusKm} km of ${result.location.city}!`
       );
     } catch (err) {
@@ -327,7 +474,7 @@ export function AuthOnboardingFlow({
 
   const handleFinishAll = async () => {
     if (selectedStores.length === 0) {
-      setErrorMsg('Pick at least one supermarket on the map or list.');
+      setErrorMsg('Select at least one supermarket before continuing.');
       return;
     }
 
@@ -337,8 +484,8 @@ export function AuthOnboardingFlow({
       const nextProfile: UserProfile = {
         isSignedIn: true,
         authProvider,
-        email: emailInput.trim() || 'student@gmail.com',
-        name: name.trim() || 'Student Chef',
+        email: emailInput.trim() || googleEmailDraft || 'student@gmail.com',
+        name: name.trim(),
         birthDay,
         birthMonth,
         birthYear,
@@ -396,8 +543,6 @@ export function AuthOnboardingFlow({
     </View>
   );
 
-  // Spend calculation for Urgency & Promise screens
-  const spendIndex = Math.max(0, SPEND_OPTIONS.indexOf(weeklySpend));
   const yearlySavings = Math.round(weeklySpend * 52 * 0.3);
   const fourYearOverpay = yearlySavings * 3;
   const freeWeeks = Math.max(4, Math.round(yearlySavings / Math.max(1, weeklySpend)));
@@ -416,681 +561,790 @@ export function AuthOnboardingFlow({
         }));
 
   return (
-    <Modal visible={visible} animationType="fade" statusBarTranslucent>
-      <View
-        style={[
-          styles.screen,
-          {
-            paddingTop: Math.max(insets.top, 20) + 10,
-            paddingBottom: Math.max(insets.bottom, 18) + 12,
-          },
-        ]}>
-        {/* STEP 0: SNITCH-INSPIRED SPLASH */}
-        {step === 'splash' ? (
-          <View style={styles.splashWrap}>
-            <View style={styles.collageStage}>
-              <View style={[styles.stickerPhotoA, STICKER_CARD]}>
-                <Ionicons name="pricetag" size={34} color={SnitchTheme.ink} />
-                <Text style={styles.stickerPhotoLabel}>-44% OFF</Text>
-              </View>
-              <View style={[styles.stickerPhotoB, STICKER_CARD]}>
-                <Ionicons name="restaurant" size={32} color={SnitchTheme.ink} />
-                <Text style={styles.stickerPhotoLabel}>{currencySymbol}1.20 MEAL</Text>
-              </View>
-              <View style={[styles.stickerPhotoC, STICKER_CARD]}>
-                <Text style={styles.stickerEmoji}>🍜</Text>
-              </View>
-            </View>
-
-            <View style={styles.wordmarkBlock}>
-              <View style={[styles.miniTag, STICKER_SM]}>
-                <Text style={styles.miniTagText}>DEAL</Text>
-              </View>
-              <Text style={styles.wordmarkShadow}>snitch</Text>
-              <Text style={styles.wordmarkMain}>snitch</Text>
-            </View>
-
-            <View style={styles.taglineRow}>
-              <Text style={styles.taglinePlain}>Beat grocery prices</Text>
-              <View style={styles.lavenderHighlight}>
-                <Text style={styles.taglineBold}>on autopilot</Text>
-              </View>
-            </View>
-
-            <View style={styles.splashBottom}>
-              <Text style={styles.inviteNote}>Fresh weekly flyers · Zero wasted food</Text>
-              <View style={styles.splashBtnsRow}>
-                <Pressable
-                  onPress={() => {
-                    setLoginIntent('signin');
-                    setStep('login');
-                  }}
-                  style={[styles.btnWhitePill, STICKER_CARD, { flex: 1 }]}>
-                  <Text style={styles.btnPillText}>Sign in</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setLoginIntent('signup');
-                    setStep('login');
-                  }}
-                  style={[styles.btnLimePill, STICKER_CARD, { flex: 1 }]}>
-                  <Text style={styles.btnPillText}>Get started</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        ) : null}
-
-        {/* STEP 1: LOGIN (WITH GOOGLE) */}
-        {step === 'login' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(false)}
-            <ScrollView contentContainerStyle={styles.centeredStepBody}>
-              <Text style={styles.kicker}>
-                {loginIntent === 'signin' ? 'Good to see you' : 'Let’s lock in your savings'}
-              </Text>
-              <Text style={styles.headline}>
-                {loginIntent === 'signin' ? 'Welcome' : 'Create your'}
-              </Text>
-              <View style={styles.lavenderPillTitle}>
-                <Text style={styles.headlineHighlight}>
-                  {loginIntent === 'signin' ? 'back' : 'account'}
-                </Text>
-              </View>
-
-              {errorMsg ? (
-                <View style={[styles.errorPill, STICKER_SM]}>
-                  <Text style={styles.errorPillText}>{errorMsg}</Text>
-                </View>
-              ) : null}
-
-              <Pressable
-                onPress={() => void handleGoogleSignIn()}
-                style={[styles.googleBtn, STICKER_CARD]}>
-                <View style={styles.googleBadge}>
-                  <Text style={styles.googleG}>G</Text>
-                </View>
-                <Text style={styles.googleBtnText}>Continue with Google</Text>
-              </Pressable>
-
-              <View style={styles.orRow}>
-                <View style={styles.orLine} />
-                <Text style={styles.orText}>OR USE EMAIL</Text>
-                <View style={styles.orLine} />
-              </View>
-
-              <TextInput
-                value={emailInput}
-                onChangeText={setEmailInput}
-                placeholder="you@university.edu"
-                placeholderTextColor={SnitchTheme.muted}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                style={[styles.lavenderInput, STICKER_CARD]}
-              />
-            </ScrollView>
-
-            <Pressable
-              onPress={() => void handleEmailSignIn()}
-              style={[styles.btnLimeFull, STICKER_CARD]}>
-              <Text style={styles.btnPillText}>Continue with email</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* STEP 2: NAME */}
-        {step === 'name' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <View style={styles.centeredStepBody}>
-              <Text style={styles.kicker}>Let’s begin</Text>
-              <Text style={styles.headline}>What shall we</Text>
-              <View style={styles.lavenderPillTitle}>
-                <Text style={styles.headlineHighlight}>call you?</Text>
-              </View>
-
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Name..."
-                placeholderTextColor={SnitchTheme.muted}
-                style={[styles.lavenderInput, STICKER_CARD, { marginTop: 24 }]}
-              />
-            </View>
-
-            <Pressable
-              onPress={() => {
-                if (!name.trim()) {
-                  setName('Chef');
-                }
-                setStep('dob');
-              }}
-              style={[styles.btnLimeFull, STICKER_CARD]}>
-              <Text style={styles.btnPillText}>Yep, that’s my name</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* STEP 3: DATE OF BIRTH (18+ DRINKS UNLOCK) */}
-        {step === 'dob' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <View style={styles.centeredStepBody}>
-              <Text style={styles.kicker}>Quick age check</Text>
-              <Text style={styles.headline}>When’s your</Text>
-              <View style={styles.lavenderPillTitle}>
-                <Text style={styles.headlineHighlight}>birthday?</Text>
-              </View>
-              <Text style={styles.subExplain}>
-                Optional — confirms 18+ to unlock exclusive student drink & party offers.
-              </Text>
-
-              <View style={[styles.dobPickerRow, STICKER_CARD]}>
-                <View style={styles.dobCol}>
-                  <Pressable onPress={() => setBirthDay((d) => (d >= 31 ? 1 : d + 1))}>
-                    <Ionicons name="chevron-up" size={20} color={SnitchTheme.ink} />
-                  </Pressable>
-                  <Text style={styles.dobValue}>{String(birthDay).padStart(2, '0')}</Text>
-                  <Text style={styles.dobLabel}>DAY</Text>
-                  <Pressable onPress={() => setBirthDay((d) => (d <= 1 ? 31 : d - 1))}>
-                    <Ionicons name="chevron-down" size={20} color={SnitchTheme.ink} />
-                  </Pressable>
+    <Modal visible={visible} animationType="fade" statusBarTranslucent onRequestClose={goBack}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}>
+        <View
+          style={[
+            styles.screen,
+            {
+              paddingTop: Math.max(insets.top, 20) + 10,
+              paddingBottom: Math.max(insets.bottom, 18) + 12,
+            },
+          ]}>
+          <Animated.View
+            style={{
+              flex: 1,
+              opacity: fadeAnim,
+              transform: [{ translateX: slideAnim }],
+            }}>
+            {/* STEP 0: SNITCH-INSPIRED SPLASH */}
+            {step === 'splash' ? (
+              <View style={styles.splashWrap}>
+                <View style={styles.collageStage}>
+                  <View style={[styles.stickerPhotoA, STICKER_CARD]}>
+                    <Ionicons name="pricetag" size={34} color={SnitchTheme.ink} />
+                    <Text style={styles.stickerPhotoLabel}>-44% OFF</Text>
+                  </View>
+                  <View style={[styles.stickerPhotoB, STICKER_CARD]}>
+                    <Ionicons name="restaurant" size={32} color={SnitchTheme.ink} />
+                    <Text style={styles.stickerPhotoLabel}>
+                      {currencySymbol}1.20 MEAL
+                    </Text>
+                  </View>
+                  <View style={[styles.stickerPhotoC, STICKER_CARD]}>
+                    <Text style={styles.stickerEmoji}>🍜</Text>
+                  </View>
                 </View>
 
-                <View style={styles.dobCol}>
-                  <Pressable onPress={() => setBirthMonth((m) => (m >= 12 ? 1 : m + 1))}>
-                    <Ionicons name="chevron-up" size={20} color={SnitchTheme.ink} />
-                  </Pressable>
-                  <Text style={styles.dobValue}>{String(birthMonth).padStart(2, '0')}</Text>
-                  <Text style={styles.dobLabel}>MONTH</Text>
-                  <Pressable onPress={() => setBirthMonth((m) => (m <= 1 ? 12 : m - 1))}>
-                    <Ionicons name="chevron-down" size={20} color={SnitchTheme.ink} />
-                  </Pressable>
+                <View style={styles.wordmarkBlock}>
+                  <View style={[styles.miniTag, STICKER_SM]}>
+                    <Text style={styles.miniTagText}>DEAL</Text>
+                  </View>
+                  <Text style={styles.wordmarkShadow}>snitch</Text>
+                  <Text style={styles.wordmarkMain}>snitch</Text>
                 </View>
 
-                <View style={styles.dobCol}>
-                  <Pressable onPress={() => setBirthYear((y) => Math.min(2012, y + 1))}>
-                    <Ionicons name="chevron-up" size={20} color={SnitchTheme.ink} />
-                  </Pressable>
-                  <Text style={styles.dobValue}>{birthYear}</Text>
-                  <Text style={styles.dobLabel}>YEAR</Text>
-                  <Pressable onPress={() => setBirthYear((y) => Math.max(1975, y - 1))}>
-                    <Ionicons name="chevron-down" size={20} color={SnitchTheme.ink} />
-                  </Pressable>
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.ageBadge,
-                  STICKER_SM,
-                  { backgroundColor: isAdult ? SnitchTheme.lime : SnitchTheme.surface },
-                ]}>
-                <Text style={styles.ageBadgeText}>
-                  {isAdult
-                    ? `Age ${ageYears} · 18+ drink & party offers unlocked`
-                    : `Age ${ageYears} · Food & snack deals only`}
-                </Text>
-              </View>
-            </View>
-
-            <View style={{ gap: 10 }}>
-              <Pressable onPress={() => setStep('spend')} style={[styles.btnLimeFull, STICKER_CARD]}>
-                <Text style={styles.btnPillText}>Continue</Text>
-              </Pressable>
-              <Pressable onPress={() => setStep('spend')} style={styles.skipLink}>
-                <Text style={styles.skipLinkText}>Skip birthday for now</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {/* STEP 4: WEEKLY GROCERY SPEND (MATCHING SNITCH WHEEL) */}
-        {step === 'spend' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <View style={styles.centeredStepBody}>
-              <Text style={styles.kicker}>Be honest.</Text>
-              <Text style={styles.headline}>What’s your</Text>
-              <View style={styles.lavenderPillTitle}>
-                <Text style={styles.headlineHighlight}>grocery spend?</Text>
-              </View>
-              <Text style={styles.subExplain}>
-                Your weekly supermarket + impulse takeaway average. How bad are we talking?
-              </Text>
-
-              <View style={styles.wheelContainer}>
-                <Text style={styles.wheelFaded}>
-                  {spendIndex > 0 ? `${currencySymbol}${SPEND_OPTIONS[spendIndex - 1]} / wk` : ' '}
-                </Text>
-
-                <View style={[styles.wheelActivePill, STICKER_CARD]}>
-                  <Pressable
-                    onPress={() =>
-                      setWeeklySpend(SPEND_OPTIONS[Math.max(0, spendIndex - 1)])
-                    }
-                    style={styles.wheelStepBtn}>
-                    <Ionicons name="remove" size={22} color={SnitchTheme.ink} />
-                  </Pressable>
-                  <Text style={styles.wheelActiveText}>
-                    {currencySymbol}
-                    {weeklySpend} / wk
-                  </Text>
-                  <Pressable
-                    onPress={() =>
-                      setWeeklySpend(
-                        SPEND_OPTIONS[Math.min(SPEND_OPTIONS.length - 1, spendIndex + 1)]
-                      )
-                    }
-                    style={styles.wheelStepBtn}>
-                    <Ionicons name="add" size={22} color={SnitchTheme.ink} />
-                  </Pressable>
+                <View style={styles.taglineRow}>
+                  <Text style={styles.taglinePlain}>Beat grocery prices</Text>
+                  <View style={styles.lavenderHighlight}>
+                    <Text style={styles.taglineBold}>on autopilot</Text>
+                  </View>
                 </View>
 
-                <Text style={styles.wheelFaded}>
-                  {spendIndex < SPEND_OPTIONS.length - 1
-                    ? `${currencySymbol}${SPEND_OPTIONS[spendIndex + 1]} / wk`
-                    : ' '}
-                </Text>
-              </View>
-            </View>
-
-            <Pressable onPress={() => setStep('urgency')} style={[styles.btnLimeFull, STICKER_CARD]}>
-              <Text style={styles.btnPillText}>Please don’t judge me</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* STEP 5: SENSE OF URGENCY (DOT MATRIX) */}
-        {step === 'urgency' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <View style={styles.centeredStepBody}>
-              <Text style={styles.kicker}>
-                At {currencySymbol}
-                {weeklySpend}/week across 3 uni years...
-              </Text>
-              <Text style={styles.headline}>You’re on track to waste</Text>
-              <View style={styles.lavenderPillTitle}>
-                <Text style={styles.headlineHighlight}>
-                  {currencySymbol}
-                  {fourYearOverpay}
-                </Text>
-              </View>
-              <Text style={styles.subExplain}>
-                Every violet dot is a week of paying full supermarket price instead of deals.
-              </Text>
-
-              <View style={styles.dotsGrid}>
-                {Array.from({ length: 72 }).map((_, i) => {
-                  const isOverpayDot = i >= 48;
-                  return (
-                    <View
-                      key={i}
-                      style={[
-                        styles.gridDot,
-                        {
-                          backgroundColor: isOverpayDot
-                            ? SnitchTheme.violet
-                            : SnitchTheme.ink,
-                        },
-                      ]}
-                    />
-                  );
-                })}
-              </View>
-            </View>
-
-            <Pressable onPress={() => setStep('promise')} style={[styles.btnLimeFull, STICKER_CARD]}>
-              <Text style={styles.btnPillText}>What can I do?</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* STEP 6: WHAT WE CAN DO (YEARLY SAVINGS REVEAL) */}
-        {step === 'promise' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <View style={styles.centeredStepBody}>
-              <Text style={styles.kicker}>Deal Snitch puts money back in your pocket</Text>
-              <Text style={styles.bigRevealPlain}>Snitch can help</Text>
-              <Text style={styles.bigRevealBold}>you save back</Text>
-              <View style={[styles.bigLavenderBlock, STICKER_CARD]}>
-                <Text style={styles.bigRevealAmount}>
-                  {currencySymbol}
-                  {yearlySavings}+ / yr
-                </Text>
-              </View>
-
-              <View style={[styles.perkPill, STICKER_SM]}>
-                <Text style={styles.perkPillText}>
-                  ≈ {weekendFlights} weekend flights or {freeWeeks} free weeks of groceries
-                </Text>
-              </View>
-            </View>
-
-            <Pressable onPress={() => setStep('goals')} style={[styles.btnLimeFull, STICKER_CARD]}>
-              <Text style={styles.btnPillText}>Let’s get it back</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* STEP 7: GOALS (MATCHING SNITCH PILL STACK) */}
-        {step === 'goals' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollStep}>
-              <View style={styles.goalHeadlineRow}>
-                <Text style={styles.headline}>What is your</Text>
-                <View style={styles.lavenderPillTitle}>
-                  <Text style={styles.headlineHighlight}>goal?</Text>
-                </View>
-              </View>
-              <Text style={styles.sectionMiniLabel}>I want to...</Text>
-
-              <View style={styles.goalsStack}>
-                {GOAL_OPTIONS.map((g) => {
-                  const selected = goals.includes(g.label);
-                  return (
+                <View style={styles.splashBottom}>
+                  <Text style={styles.inviteNote}>Fresh weekly flyers · Zero wasted food</Text>
+                  <View style={styles.splashBtnsRow}>
                     <Pressable
-                      key={g.id}
-                      onPress={() =>
-                        setGoals((prev) =>
-                          prev.includes(g.label)
-                            ? prev.filter((item) => item !== g.label)
-                            : [...prev, g.label]
-                        )
-                      }
-                      style={[
-                        styles.goalPillRow,
-                        STICKER_SM,
-                        selected && { backgroundColor: SnitchTheme.lime },
-                      ]}>
-                      <Ionicons
-                        name={g.icon as keyof typeof Ionicons.glyphMap}
-                        size={19}
-                        color={SnitchTheme.ink}
-                      />
-                      <Text style={styles.goalPillText}>{g.label}</Text>
-                      {selected ? (
-                        <Ionicons name="checkmark-circle" size={19} color={SnitchTheme.ink} />
-                      ) : null}
+                      onPress={() => {
+                        setLoginIntent('signin');
+                        navigateStep('login', 1);
+                      }}
+                      style={[styles.btnWhitePill, STICKER_CARD, { flex: 1 }]}>
+                      <Text style={styles.btnPillText}>Sign in</Text>
                     </Pressable>
-                  );
-                })}
+                    <Pressable
+                      onPress={() => {
+                        setLoginIntent('signup');
+                        navigateStep('login', 1);
+                      }}
+                      style={[styles.btnLimePill, STICKER_CARD, { flex: 1 }]}>
+                      <Text style={styles.btnPillText}>Get started</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
+            {/* STEP 1: LOGIN (WORKING GOOGLE CHOOSER + KEYBOARD-SAFE EMAIL) */}
+            {step === 'login' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(false)}
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.formTopBody}>
+                  <Text style={styles.kicker}>
+                    {loginIntent === 'signin' ? 'Good to see you' : 'Let’s lock in your savings'}
+                  </Text>
+                  <Text style={styles.headline}>
+                    {loginIntent === 'signin' ? 'Welcome' : 'Create your'}
+                  </Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>
+                      {loginIntent === 'signin' ? 'back' : 'account'}
+                    </Text>
+                  </View>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    onPress={() => {
+                      setErrorMsg(null);
+                      setShowGoogleChooser((prev) => !prev);
+                    }}
+                    style={[styles.googleBtn, STICKER_CARD]}>
+                    <View style={styles.googleBadge}>
+                      <Text style={styles.googleG}>G</Text>
+                    </View>
+                    <Text style={styles.googleBtnText}>Continue with Google</Text>
+                    <Ionicons
+                      name={showGoogleChooser ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color={SnitchTheme.ink}
+                    />
+                  </Pressable>
+
+                  {showGoogleChooser ? (
+                    <View style={[styles.googleChooserCard, STICKER_CARD]}>
+                      <Text style={styles.googleChooserTitle}>Choose a Google account</Text>
+                      <Pressable
+                        onPress={() => void handleConfirmGoogleAccount('maelszefner@gmail.com')}
+                        disabled={googleLoading}
+                        style={[styles.googleAccountRow, STICKER_SM]}>
+                        <View style={styles.googleAvatar}>
+                          <Text style={styles.googleAvatarText}>M</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.googleAccName}>maelszefner</Text>
+                          <Text style={styles.googleAccEmail}>maelszefner@gmail.com</Text>
+                        </View>
+                        {googleLoading ? (
+                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                        ) : (
+                          <Ionicons name="arrow-forward" size={18} color={SnitchTheme.ink} />
+                        )}
+                      </Pressable>
+
+                      <Text style={styles.googleAltLabel}>Or enter another Google email:</Text>
+                      <View style={styles.customRow}>
+                        <TextInput
+                          value={googleEmailDraft}
+                          onChangeText={setGoogleEmailDraft}
+                          placeholder="name@gmail.com"
+                          placeholderTextColor={SnitchTheme.muted}
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          style={[styles.customInput, STICKER_SM]}
+                        />
+                        <Pressable
+                          onPress={() => void handleConfirmGoogleAccount(googleEmailDraft)}
+                          style={[styles.addChipBtn, STICKER_SM]}>
+                          <Text style={styles.addChipText}>Go</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.orRow}>
+                    <View style={styles.orLine} />
+                    <Text style={styles.orText}>OR USE EMAIL</Text>
+                    <View style={styles.orLine} />
+                  </View>
+
+                  <TextInput
+                    value={emailInput}
+                    onChangeText={(txt) => {
+                      setErrorMsg(null);
+                      setEmailInput(txt);
+                    }}
+                    placeholder="you@university.edu"
+                    placeholderTextColor={SnitchTheme.muted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    style={[styles.lavenderInput, STICKER_CARD]}
+                  />
+                </ScrollView>
 
                 <Pressable
-                  onPress={() => setShowCustomGoal((p) => !p)}
-                  style={[styles.goalDashedRow]}>
-                  <Ionicons name="pencil-outline" size={18} color={SnitchTheme.ink} />
-                  <Text style={styles.goalPillText}>Write my own</Text>
+                  onPress={() => void handleEmailSignIn()}
+                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
+                  <Text style={styles.btnPillText}>Continue with email</Text>
                 </Pressable>
+              </View>
+            ) : null}
 
-                {showCustomGoal ? (
-                  <View style={styles.customRow}>
+            {/* STEP 2: NAME (STRICT VALIDATION + KEYBOARD SAFE) */}
+            {step === 'name' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.formTopBody}>
+                  <Text style={styles.kicker}>Let’s begin</Text>
+                  <Text style={styles.headline}>What shall we</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>call you?</Text>
+                  </View>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <TextInput
+                    value={name}
+                    onChangeText={(txt) => {
+                      setErrorMsg(null);
+                      setName(txt);
+                    }}
+                    placeholder="Your first name (min 2 letters)..."
+                    placeholderTextColor={SnitchTheme.muted}
+                    autoFocus
+                    style={[styles.lavenderInput, STICKER_CARD, { marginTop: 22 }]}
+                  />
+                </ScrollView>
+
+                <Pressable
+                  onPress={() => {
+                    if (!isNameValid) {
+                      setErrorMsg('Please enter a valid name (at least 2 characters).');
+                      return;
+                    }
+                    navigateStep('dob', 1);
+                  }}
+                  style={[
+                    styles.btnLimeFull,
+                    STICKER_CARD,
+                    !isNameValid && styles.btnDisabled,
+                  ]}>
+                  <Text style={styles.btnPillText}>Yep, that’s my name</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 3: BIRTHDAY (SCROLLABLE ANIMATED WHEELS) */}
+            {step === 'dob' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <View style={styles.centeredStepBody}>
+                  <Text style={styles.kicker}>Quick age check</Text>
+                  <Text style={styles.headline}>When’s your</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>birthday?</Text>
+                  </View>
+                  <Text style={styles.subExplain}>
+                    Scroll to set your date — confirms 18+ for exclusive drink & party offers.
+                  </Text>
+
+                  <View style={styles.wheelsRow}>
+                    <WheelPicker
+                      items={DAY_ITEMS}
+                      selectedValue={birthDay}
+                      onValueChange={setBirthDay}
+                      width="26%"
+                    />
+                    <WheelPicker
+                      items={MONTH_ITEMS}
+                      selectedValue={birthMonth}
+                      onValueChange={setBirthMonth}
+                      width="36%"
+                    />
+                    <WheelPicker
+                      items={YEAR_ITEMS}
+                      selectedValue={birthYear}
+                      onValueChange={setBirthYear}
+                      width="34%"
+                    />
+                  </View>
+
+                  <View
+                    style={[
+                      styles.ageBadge,
+                      STICKER_SM,
+                      { backgroundColor: isAdult ? SnitchTheme.lime : SnitchTheme.surface },
+                    ]}>
+                    <Text style={styles.ageBadgeText}>
+                      {isAdult
+                        ? `Age ${ageYears} · 18+ drink & party offers unlocked`
+                        : `Age ${ageYears} · Food & snack deals only`}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ gap: 10 }}>
+                  <Pressable
+                    onPress={() => navigateStep('spend', 1)}
+                    style={[styles.btnLimeFull, STICKER_CARD]}>
+                    <Text style={styles.btnPillText}>Continue</Text>
+                  </Pressable>
+                  <Pressable onPress={() => navigateStep('spend', 1)} style={styles.skipLink}>
+                    <Text style={styles.skipLinkText}>Skip birthday for now</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+
+            {/* STEP 4: GROCERY SPEND (SCROLLABLE ANIMATED WHEEL) */}
+            {step === 'spend' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <View style={styles.centeredStepBody}>
+                  <Text style={styles.kicker}>Be honest.</Text>
+                  <Text style={styles.headline}>What’s your</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>grocery spend?</Text>
+                  </View>
+                  <Text style={styles.subExplain}>
+                    Scroll your weekly supermarket + takeaway spend. How bad are we talking?
+                  </Text>
+
+                  <View style={{ width: '82%', marginTop: 18 }}>
+                    <WheelPicker
+                      items={spendItems}
+                      selectedValue={weeklySpend}
+                      onValueChange={setWeeklySpend}
+                    />
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => navigateStep('urgency', 1)}
+                  style={[styles.btnLimeFull, STICKER_CARD]}>
+                  <Text style={styles.btnPillText}>Please don’t judge me</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 5: SENSE OF URGENCY (ANIMATED DOT MATRIX) */}
+            {step === 'urgency' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <View style={styles.centeredStepBody}>
+                  <Text style={styles.kicker}>
+                    At {currencySymbol}
+                    {weeklySpend}/week across 3 uni years...
+                  </Text>
+                  <Text style={styles.headline}>You’re on track to waste</Text>
+                  <AnimatedUrgencyDots
+                    currencySymbol={currencySymbol}
+                    totalAmount={fourYearOverpay}
+                  />
+                </View>
+
+                <Pressable
+                  onPress={() => navigateStep('promise', 1)}
+                  style={[styles.btnLimeFull, STICKER_CARD]}>
+                  <Text style={styles.btnPillText}>What can I do?</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 6: PROMISE */}
+            {step === 'promise' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <View style={styles.centeredStepBody}>
+                  <Text style={styles.kicker}>Deal Snitch puts money back in your pocket</Text>
+                  <Text style={styles.bigRevealPlain}>Snitch can help</Text>
+                  <Text style={styles.bigRevealBold}>you save back</Text>
+                  <View style={[styles.bigLavenderBlock, STICKER_CARD]}>
+                    <Text style={styles.bigRevealAmount}>
+                      {currencySymbol}
+                      {yearlySavings}+ / yr
+                    </Text>
+                  </View>
+
+                  <View style={[styles.perkPill, STICKER_SM]}>
+                    <Text style={styles.perkPillText}>
+                      ≈ {weekendFlights} weekend flights or {freeWeeks} free weeks of groceries
+                    </Text>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => navigateStep('goals', 1)}
+                  style={[styles.btnLimeFull, STICKER_CARD]}>
+                  <Text style={styles.btnPillText}>Let’s get it back</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 7: GOALS (REQUIRED AT LEAST 1) */}
+            {step === 'goals' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.scrollStep}>
+                  <View style={styles.goalHeadlineRow}>
+                    <Text style={styles.headline}>What is your</Text>
+                    <View style={styles.lavenderPillTitle}>
+                      <Text style={styles.headlineHighlight}>goal?</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.sectionMiniLabel}>
+                    Pick at least 1 goal (shapes your meal rankings):
+                  </Text>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM, { marginBottom: 10 }]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.goalsStack}>
+                    {GOAL_OPTIONS.map((g) => {
+                      const selected = goals.includes(g.label);
+                      return (
+                        <Pressable
+                          key={g.id}
+                          onPress={() => {
+                            setErrorMsg(null);
+                            setGoals((prev) =>
+                              prev.includes(g.label)
+                                ? prev.filter((item) => item !== g.label)
+                                : [...prev, g.label]
+                            );
+                          }}
+                          style={[
+                            styles.goalPillRow,
+                            STICKER_SM,
+                            selected && { backgroundColor: SnitchTheme.lime },
+                          ]}>
+                          <Ionicons
+                            name={g.icon as keyof typeof Ionicons.glyphMap}
+                            size={19}
+                            color={SnitchTheme.ink}
+                          />
+                          <Text style={styles.goalPillText}>{g.label}</Text>
+                          {selected ? (
+                            <Ionicons name="checkmark-circle" size={19} color={SnitchTheme.ink} />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+
+                    <Pressable
+                      onPress={() => setShowCustomGoal((p) => !p)}
+                      style={styles.goalDashedRow}>
+                      <Ionicons name="pencil-outline" size={18} color={SnitchTheme.ink} />
+                      <Text style={styles.goalPillText}>Write my own</Text>
+                    </Pressable>
+
+                    {showCustomGoal ? (
+                      <View style={styles.customRow}>
+                        <TextInput
+                          value={customGoalInput}
+                          onChangeText={setCustomGoalInput}
+                          placeholder="e.g. Meal prep every Sunday"
+                          placeholderTextColor={SnitchTheme.muted}
+                          style={[styles.customInput, STICKER_SM]}
+                        />
+                        <Pressable
+                          onPress={() => {
+                            const clean = customGoalInput.trim();
+                            if (clean && !goals.includes(clean)) {
+                              setErrorMsg(null);
+                              setGoals((prev) => [...prev, clean]);
+                            }
+                            setCustomGoalInput('');
+                            setShowCustomGoal(false);
+                          }}
+                          style={[styles.addChipBtn, STICKER_SM]}>
+                          <Text style={styles.addChipText}>Add</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                  </View>
+                </ScrollView>
+
+                <Pressable
+                  onPress={() => {
+                    if (goals.length === 0) {
+                      setErrorMsg('Select at least 1 goal to personalize your meal planner.');
+                      return;
+                    }
+                    navigateStep('foodLikes', 1);
+                  }}
+                  style={[
+                    styles.btnLimeFull,
+                    STICKER_CARD,
+                    goals.length === 0 && styles.btnDisabled,
+                  ]}>
+                  <Text style={styles.btnPillText}>Lock in my goals ({goals.length})</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 8: FOOD LIKES (REQUIRED AT LEAST 1) */}
+            {step === 'foodLikes' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.scrollStep}>
+                  <Text style={styles.kicker}>Feed the meal engine</Text>
+                  <Text style={styles.headline}>What food do you</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>actually love?</Text>
+                  </View>
+                  <Text style={styles.subExplain}>
+                    Pick at least 1 favorite. Combined with your goals & swipes, this builds your deck.
+                  </Text>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.foodGrid}>
+                    {FOOD_LIKE_OPTIONS.map((f) => {
+                      const selected = foodLikes.includes(f.label);
+                      return (
+                        <Pressable
+                          key={f.id}
+                          onPress={() => {
+                            setErrorMsg(null);
+                            setFoodLikes((prev) =>
+                              prev.includes(f.label)
+                                ? prev.filter((item) => item !== f.label)
+                                : [...prev, f.label]
+                            );
+                          }}
+                          style={[
+                            styles.foodChip,
+                            STICKER_SM,
+                            selected && { backgroundColor: SnitchTheme.lime },
+                          ]}>
+                          <Text style={styles.foodEmoji}>{f.emoji}</Text>
+                          <Text style={styles.foodLabel}>{f.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+
+                <Pressable
+                  onPress={() => {
+                    if (foodLikes.length === 0) {
+                      setErrorMsg('Pick at least 1 food style you enjoy.');
+                      return;
+                    }
+                    navigateStep('radarMap', 1);
+                  }}
+                  style={[
+                    styles.btnLimeFull,
+                    STICKER_CARD,
+                    foodLikes.length === 0 && styles.btnDisabled,
+                  ]}>
+                  <Text style={styles.btnPillText}>
+                    Next: Set my area ({foodLikes.length})
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 9A: BIG INTERACTIVE MAP + RADIUS SLIDER */}
+            {step === 'radarMap' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.scrollStep}>
+                  <Text style={styles.kicker}>Step 1 of 2 · Location & radius</Text>
+                  <Text style={styles.headline}>Where do you</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>live?</Text>
+                  </View>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+                  {scanMessage ? (
+                    <View style={[styles.infoPill, STICKER_SM]}>
+                      <Text style={styles.infoPillText}>{scanMessage}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.mapActionsRow}>
+                    <Pressable
+                      onPress={() => void handleUseMyLocation()}
+                      disabled={locatingGps || scanning}
+                      style={[styles.gpsCompactBtn, STICKER_SM]}>
+                      {locatingGps ? (
+                        <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                      ) : (
+                        <>
+                          <Ionicons name="locate" size={16} color={SnitchTheme.ink} />
+                          <Text style={styles.gpsCompactText}>Use GPS</Text>
+                        </>
+                      )}
+                    </Pressable>
+
                     <TextInput
-                      value={customGoalInput}
-                      onChangeText={setCustomGoalInput}
-                      placeholder="e.g. Meal prep every Sunday"
+                      value={locationQuery}
+                      onChangeText={setLocationQuery}
+                      placeholder="City or postal code..."
                       placeholderTextColor={SnitchTheme.muted}
                       style={[styles.customInput, STICKER_SM]}
                     />
+
                     <Pressable
-                      onPress={() => {
-                        const clean = customGoalInput.trim();
-                        if (clean && !goals.includes(clean)) {
-                          setGoals((prev) => [...prev, clean]);
-                        }
-                        setCustomGoalInput('');
-                        setShowCustomGoal(false);
-                      }}
+                      onPress={() => void handleSearchAddress()}
+                      disabled={scanning}
                       style={[styles.addChipBtn, STICKER_SM]}>
+                      {scanning ? (
+                        <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                      ) : (
+                        <Ionicons name="search" size={18} color={SnitchTheme.ink} />
+                      )}
+                    </Pressable>
+                  </View>
+
+                  <InteractiveMapPicker
+                    center={center}
+                    radiusKm={radiusKm}
+                    pins={mapPins}
+                    selectedNames={selectedStores}
+                    height={350}
+                    onToggleStore={toggleStore}
+                    onMoveCenter={(lat, lon) => void scanAtCoordinates(lat, lon, radiusKm, false)}
+                  />
+
+                  <RadiusSlider
+                    value={radiusKm}
+                    onChange={setRadiusKm}
+                    onRelease={(km) => void scanAtCoordinates(center.lat, center.lon, km, false)}
+                  />
+                </ScrollView>
+
+                <Pressable
+                  onPress={() => navigateStep('radarStores', 1)}
+                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 8 }]}>
+                  <Text style={styles.btnPillText}>
+                    Next: Pick supermarkets ({detectedStores.length || selectedStores.length})
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 9B: SUPERMARKETS, CURRENCY & FREQUENCY */}
+            {step === 'radarStores' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.scrollStep}>
+                  <Text style={styles.kicker}>Step 2 of 2 · Supermarkets & schedule</Text>
+                  <Text style={styles.headline}>Pick your</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>supermarkets</Text>
+                  </View>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <Text style={styles.sectionMiniLabel}>
+                    Near {resolvedLocation.city} ({radiusKm} km · {selectedStores.length} selected)
+                  </Text>
+
+                  <View style={styles.storesList}>
+                    {storeListToRender.map((store) => {
+                      const selected = selectedStores.includes(store.name);
+                      const badge = getStoreStickerStyle(store.name);
+                      return (
+                        <Pressable
+                          key={store.id}
+                          onPress={() => {
+                            setErrorMsg(null);
+                            toggleStore(store.name);
+                          }}
+                          style={[
+                            styles.storeRow,
+                            STICKER_SM,
+                            selected && { backgroundColor: SnitchTheme.lime },
+                          ]}>
+                          <View style={[styles.storeDot, { backgroundColor: badge.bg }]}>
+                            <Text style={styles.storeDotText}>
+                              {store.name.slice(0, 2).toUpperCase()}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.storeName}>{store.name}</Text>
+                            <Text style={styles.storeDist}>
+                              {store.distanceKm > 0
+                                ? `${store.distanceKm} km · ${store.branchCount} ${
+                                    store.branchCount === 1 ? 'branch' : 'branches'
+                                  }`
+                                : 'Selected chain'}
+                            </Text>
+                          </View>
+                          <Ionicons
+                            name={selected ? 'checkmark-circle' : 'add-circle-outline'}
+                            size={22}
+                            color={SnitchTheme.ink}
+                          />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  <View style={[styles.customRow, { marginTop: 10 }]}>
+                    <TextInput
+                      value={customStore}
+                      onChangeText={setCustomStore}
+                      placeholder="Add another store..."
+                      placeholderTextColor={SnitchTheme.muted}
+                      style={[styles.customInput, STICKER_SM]}
+                    />
+                    <Pressable onPress={handleAddCustomStore} style={[styles.addChipBtn, STICKER_SM]}>
                       <Text style={styles.addChipText}>Add</Text>
                     </Pressable>
                   </View>
-                ) : null}
-              </View>
-            </ScrollView>
 
-            <Pressable onPress={() => setStep('foodLikes')} style={[styles.btnLimeFull, STICKER_CARD]}>
-              <Text style={styles.btnPillText}>Lock in my goals</Text>
-            </Pressable>
-          </View>
-        ) : null}
+                  <Text style={styles.sectionMiniLabel}>Currency</Text>
+                  <View style={styles.radiusRow}>
+                    {CURRENCY_OPTIONS.map((opt) => (
+                      <Pressable
+                        key={opt.code}
+                        onPress={() => setCurrency(opt.code)}
+                        style={[
+                          styles.radiusPill,
+                          STICKER_SM,
+                          currency === opt.code && { backgroundColor: SnitchTheme.lavender },
+                        ]}>
+                        <Text style={styles.radiusLabel}>{opt.label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
 
-        {/* STEP 8: FOOD LIKES (FEEDS RECIPE ALGORITHM) */}
-        {step === 'foodLikes' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollStep}>
-              <Text style={styles.kicker}>Feed the meal engine</Text>
-              <Text style={styles.headline}>What food do you</Text>
-              <View style={styles.lavenderPillTitle}>
-                <Text style={styles.headlineHighlight}>actually love?</Text>
-              </View>
-              <Text style={styles.subExplain}>
-                Our algorithm prioritizes recipes matching your taste & same-supermarket deals.
-              </Text>
+                  <Text style={styles.sectionMiniLabel}>How many deal updates per week?</Text>
+                  <View style={styles.radiusRow}>
+                    {FREQUENCY_OPTIONS.map((opt) => (
+                      <Pressable
+                        key={opt.value}
+                        onPress={() => setFrequency(opt.value)}
+                        style={[
+                          styles.radiusPill,
+                          STICKER_SM,
+                          frequency === opt.value && { backgroundColor: SnitchTheme.lime },
+                        ]}>
+                        <Text style={styles.radiusLabel}>{opt.label}</Text>
+                        <Text style={styles.radiusHint}>{opt.hint}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </ScrollView>
 
-              <View style={styles.foodGrid}>
-                {FOOD_LIKE_OPTIONS.map((f) => {
-                  const selected = foodLikes.includes(f.label);
-                  return (
-                    <Pressable
-                      key={f.id}
-                      onPress={() =>
-                        setFoodLikes((prev) =>
-                          prev.includes(f.label)
-                            ? prev.filter((item) => item !== f.label)
-                            : [...prev, f.label]
-                        )
-                      }
-                      style={[
-                        styles.foodChip,
-                        STICKER_SM,
-                        selected && { backgroundColor: SnitchTheme.lime },
-                      ]}>
-                      <Text style={styles.foodEmoji}>{f.emoji}</Text>
-                      <Text style={styles.foodLabel}>{f.label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
-
-            <Pressable onPress={() => setStep('radar')} style={[styles.btnLimeFull, STICKER_CARD]}>
-              <Text style={styles.btnPillText}>Next: Pick my stores ({foodLikes.length})</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* STEP 9: LOCATION + RADIUS + KEYLESS MAP + SUPERMARKETS + FREQUENCY */}
-        {step === 'radar' ? (
-          <View style={styles.stepWrap}>
-            {topHeader(true)}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollStep}>
-              <Text style={styles.kicker}>Last step</Text>
-              <Text style={styles.headline}>Where do you</Text>
-              <View style={styles.lavenderPillTitle}>
-                <Text style={styles.headlineHighlight}>shop?</Text>
-              </View>
-
-              {errorMsg ? (
-                <View style={[styles.errorPill, STICKER_SM]}>
-                  <Text style={styles.errorPillText}>{errorMsg}</Text>
-                </View>
-              ) : null}
-              {scanMessage ? (
-                <View style={[styles.infoPill, STICKER_SM]}>
-                  <Text style={styles.infoPillText}>{scanMessage}</Text>
-                </View>
-              ) : null}
-
-              <Pressable
-                onPress={() => void handleUseMyLocation()}
-                disabled={locatingGps || scanning}
-                style={[styles.gpsPillBtn, STICKER_SM]}>
-                {locatingGps ? (
-                  <ActivityIndicator color={SnitchTheme.ink} />
-                ) : (
-                  <>
-                    <Ionicons name="locate" size={18} color={SnitchTheme.ink} />
-                    <Text style={styles.gpsPillText}>Use my current location</Text>
-                  </>
-                )}
-              </Pressable>
-
-              <View style={[styles.customRow, { marginTop: 10 }]}>
-                <TextInput
-                  value={locationQuery}
-                  onChangeText={setLocationQuery}
-                  placeholder="City or postal code (e.g. Madrid 28015)"
-                  placeholderTextColor={SnitchTheme.muted}
-                  style={[styles.customInput, STICKER_SM]}
-                />
                 <Pressable
-                  onPress={() => void handleSearchAddress()}
-                  disabled={scanning}
-                  style={[styles.addChipBtn, STICKER_SM]}>
-                  {scanning ? (
-                    <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                  onPress={() => void handleFinishAll()}
+                  disabled={saving}
+                  style={[
+                    styles.btnLimeFull,
+                    STICKER_CARD,
+                    selectedStores.length === 0 && styles.btnDisabled,
+                    { marginTop: 8 },
+                  ]}>
+                  {saving ? (
+                    <ActivityIndicator color={SnitchTheme.ink} />
                   ) : (
-                    <Ionicons name="search" size={18} color={SnitchTheme.ink} />
+                    <Text style={styles.btnPillText}>
+                      Start snitching deals! ({selectedStores.length})
+                    </Text>
                   )}
                 </Pressable>
               </View>
-
-              <Text style={styles.sectionMiniLabel}>Search radius ({radiusKm} km)</Text>
-              <View style={styles.radiusRow}>
-                {RADIUS_OPTIONS.map((opt) => {
-                  const active = radiusKm === opt.km;
-                  return (
-                    <Pressable
-                      key={opt.km}
-                      onPress={() => {
-                        setRadiusKm(opt.km);
-                        void scanAtCoordinates(center.lat, center.lon, opt.km, false);
-                      }}
-                      style={[
-                        styles.radiusPill,
-                        STICKER_SM,
-                        active && { backgroundColor: SnitchTheme.lime },
-                      ]}>
-                      <Text style={styles.radiusLabel}>{opt.label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <InteractiveMapPicker
-                center={center}
-                radiusKm={radiusKm}
-                pins={mapPins}
-                selectedNames={selectedStores}
-                onToggleStore={toggleStore}
-                onMoveCenter={(lat, lon) => void scanAtCoordinates(lat, lon, radiusKm, false)}
-              />
-
-              <Text style={styles.sectionMiniLabel}>
-                Tap supermarkets ({selectedStores.length} selected)
-              </Text>
-              <View style={styles.storesList}>
-                {storeListToRender.map((store) => {
-                  const selected = selectedStores.includes(store.name);
-                  const badge = getStoreStickerStyle(store.name);
-                  return (
-                    <Pressable
-                      key={store.id}
-                      onPress={() => toggleStore(store.name)}
-                      style={[
-                        styles.storeRow,
-                        STICKER_SM,
-                        selected && { backgroundColor: SnitchTheme.lime },
-                      ]}>
-                      <View style={[styles.storeDot, { backgroundColor: badge.bg }]}>
-                        <Text style={styles.storeDotText}>
-                          {store.name.slice(0, 2).toUpperCase()}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.storeName}>{store.name}</Text>
-                        <Text style={styles.storeDist}>
-                          {store.distanceKm > 0
-                            ? `${store.distanceKm} km · ${store.branchCount} ${
-                                store.branchCount === 1 ? 'branch' : 'branches'
-                              }`
-                            : 'Selected chain'}
-                        </Text>
-                      </View>
-                      <Ionicons
-                        name={selected ? 'checkmark-circle' : 'add-circle-outline'}
-                        size={22}
-                        color={SnitchTheme.ink}
-                      />
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <View style={[styles.customRow, { marginTop: 10 }]}>
-                <TextInput
-                  value={customStore}
-                  onChangeText={setCustomStore}
-                  placeholder="Add another store..."
-                  placeholderTextColor={SnitchTheme.muted}
-                  style={[styles.customInput, STICKER_SM]}
-                />
-                <Pressable onPress={handleAddCustomStore} style={[styles.addChipBtn, STICKER_SM]}>
-                  <Text style={styles.addChipText}>Add</Text>
-                </Pressable>
-              </View>
-
-              <Text style={styles.sectionMiniLabel}>Currency & deal checks per week</Text>
-              <View style={styles.radiusRow}>
-                {CURRENCY_OPTIONS.map((opt) => (
-                  <Pressable
-                    key={opt.code}
-                    onPress={() => setCurrency(opt.code)}
-                    style={[
-                      styles.radiusPill,
-                      STICKER_SM,
-                      currency === opt.code && { backgroundColor: SnitchTheme.lavender },
-                    ]}>
-                    <Text style={styles.radiusLabel}>{opt.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <View style={[styles.radiusRow, { marginTop: 8 }]}>
-                {FREQUENCY_OPTIONS.map((opt) => (
-                  <Pressable
-                    key={opt.value}
-                    onPress={() => setFrequency(opt.value)}
-                    style={[
-                      styles.radiusPill,
-                      STICKER_SM,
-                      frequency === opt.value && { backgroundColor: SnitchTheme.lime },
-                    ]}>
-                    <Text style={styles.radiusLabel}>{opt.label}</Text>
-                    <Text style={styles.radiusHint}>{opt.hint}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </ScrollView>
-
-            <Pressable
-              onPress={() => void handleFinishAll()}
-              disabled={saving}
-              style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 8 }]}>
-              {saving ? (
-                <ActivityIndicator color={SnitchTheme.ink} />
-              ) : (
-                <Text style={styles.btnPillText}>Start snitching deals!</Text>
-              )}
-            </Pressable>
-          </View>
-        ) : null}
-      </View>
+            ) : null}
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1105,7 +1359,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   circleBackBtn: {
     width: 40,
@@ -1280,6 +1534,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  btnDisabled: {
+    opacity: 0.45,
+  },
   btnPillText: {
     fontSize: 16,
     fontWeight: '900',
@@ -1289,24 +1546,30 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
   },
-  centeredStepBody: {
+  formTopBody: {
     flexGrow: 1,
     alignItems: 'center',
+    paddingTop: 18,
+    paddingBottom: 20,
+  },
+  centeredStepBody: {
+    flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 6,
   },
   scrollStep: {
     paddingBottom: 20,
   },
   kicker: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: SnitchTheme.ink,
     marginBottom: 4,
     textAlign: 'center',
   },
   headline: {
-    fontSize: 30,
+    fontSize: 29,
     fontWeight: '900',
     color: SnitchTheme.ink,
     textAlign: 'center',
@@ -1320,14 +1583,14 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   headlineHighlight: {
-    fontSize: 30,
+    fontSize: 29,
     fontWeight: '900',
     color: SnitchTheme.ink,
     textAlign: 'center',
   },
   subExplain: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: '600',
     color: SnitchTheme.muted,
     textAlign: 'center',
@@ -1343,7 +1606,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    marginTop: 26,
+    marginTop: 22,
   },
   googleBadge: {
     width: 28,
@@ -1364,13 +1627,68 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '900',
     color: SnitchTheme.ink,
+    flex: 1,
+    textAlign: 'center',
+  },
+  googleChooserCard: {
+    width: '100%',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 24,
+    padding: 14,
+    marginTop: 10,
+    gap: 10,
+  },
+  googleChooserTitle: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  googleAccountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  googleAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.surface,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleAvatarText: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  googleAccName: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  googleAccEmail: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+  },
+  googleAltLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
+    marginTop: 2,
   },
   orRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     width: '100%',
-    marginVertical: 18,
+    marginVertical: 16,
   },
   orLine: {
     flex: 1,
@@ -1409,8 +1727,8 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: SnitchTheme.lavender,
     borderRadius: 20,
-    padding: 12,
-    marginTop: 10,
+    padding: 10,
+    marginTop: 8,
   },
   infoPillText: {
     fontSize: 12,
@@ -1418,29 +1736,11 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
     textAlign: 'center',
   },
-  dobPickerRow: {
+  wheelsRow: {
     flexDirection: 'row',
-    backgroundColor: SnitchTheme.lavender,
-    borderRadius: 28,
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    marginTop: 22,
     width: '100%',
-    justifyContent: 'space-around',
-  },
-  dobCol: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  dobValue: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-  },
-  dobLabel: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: SnitchTheme.muted,
+    justifyContent: 'space-between',
+    marginTop: 18,
   },
   ageBadge: {
     marginTop: 14,
@@ -1463,48 +1763,16 @@ const styles = StyleSheet.create({
     color: SnitchTheme.muted,
     textDecorationLine: 'underline',
   },
-  wheelContainer: {
+  urgencyInner: {
     alignItems: 'center',
-    marginTop: 28,
-    gap: 10,
     width: '100%',
-  },
-  wheelFaded: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#A3AE90',
-  },
-  wheelActivePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: SnitchTheme.lavender,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    height: 62,
-    width: '86%',
-  },
-  wheelStepBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: SnitchTheme.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: SnitchTheme.ink,
-  },
-  wheelActiveText: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
   },
   dotsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 9,
-    marginTop: 22,
+    marginTop: 20,
     maxWidth: 300,
   },
   gridDot: {
@@ -1556,13 +1824,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     flexWrap: 'wrap',
-    marginBottom: 14,
+    marginBottom: 8,
   },
   sectionMiniLabel: {
     fontSize: 13,
     fontWeight: '900',
     color: SnitchTheme.ink,
-    marginTop: 12,
+    marginTop: 10,
     marginBottom: 8,
   },
   goalsStack: {
@@ -1619,18 +1887,23 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: SnitchTheme.ink,
   },
-  gpsPillBtn: {
+  mapActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  gpsCompactBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: 5,
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
-    height: 48,
-    marginTop: 12,
+    height: 46,
+    paddingHorizontal: 14,
   },
-  gpsPillText: {
-    fontSize: 14,
+  gpsCompactText: {
+    fontSize: 12,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
@@ -1643,7 +1916,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: SnitchTheme.surface,
     borderRadius: 999,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     height: 46,
     fontSize: 14,
     fontWeight: '700',
@@ -1653,7 +1926,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lavender,
     borderRadius: 999,
     height: 46,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },

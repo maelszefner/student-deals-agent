@@ -210,7 +210,11 @@ export async function undoRecipeSwipe(
   return signals;
 }
 
-function buildSingleStoreCandidates(deals: Deal[], foodLikes: string[]): Recipe[] {
+function buildSingleStoreCandidates(
+  deals: Deal[],
+  foodLikes: string[],
+  batchNumber: number
+): Recipe[] {
   const byStore = new Map<string, Deal[]>();
   for (const deal of deals) {
     const list = byStore.get(deal.supermarket) ?? [];
@@ -222,11 +226,12 @@ function buildSingleStoreCandidates(deals: Deal[], foodLikes: string[]): Recipe[
   let idx = 0;
   for (const [store, storeDeals] of byStore.entries()) {
     if (storeDeals.length < 2) continue;
-    const vibe = foodLikes[idx % Math.max(1, foodLikes.length)] || 'High-Protein';
-    const generated = generateCustomRecipe(vibe, storeDeals, idx);
+    const vibe =
+      foodLikes[(idx + batchNumber) % Math.max(1, foodLikes.length)] || 'High-Protein';
+    const generated = generateCustomRecipe(vibe, storeDeals, idx + batchNumber);
     candidates.push({
       ...generated,
-      id: `auto-single-${store.toLowerCase()}-${idx}`,
+      id: `auto-single-${store.toLowerCase()}-b${batchNumber}-${idx}`,
       title: `${store} One-Stop ${generated.title}`,
       studentTip: `Every discounted item here comes from ${store}—one trip, zero detours.`,
     });
@@ -235,17 +240,67 @@ function buildSingleStoreCandidates(deals: Deal[], foodLikes: string[]): Recipe[
   return candidates;
 }
 
-function buildFoodLikeCandidates(deals: Deal[], foodLikes: string[]): Recipe[] {
+function buildFoodLikeCandidates(
+  deals: Deal[],
+  foodLikes: string[],
+  signals: SwipeSignals,
+  batchNumber: number
+): Recipe[] {
+  const rankedTags = Object.entries(signals.likedTags)
+    .sort((a, b) => b[1] - a[1])
+    .map(([tag]) => tag);
+
+  const vibes = Array.from(new Set([...foodLikes, ...rankedTags, 'Japanese', 'Mexican', 'Mediterranean', '15-Min Dorm']));
   const results: Recipe[] = [];
-  for (let i = 0; i < Math.min(3, foodLikes.length); i += 1) {
-    const like = foodLikes[i];
-    const generated = generateCustomRecipe(like, deals, i + 1);
+  const startOffset = batchNumber * 3;
+
+  for (let i = 0; i < 4; i += 1) {
+    const vibe = vibes[(startOffset + i) % vibes.length] || 'High-Protein';
+    const generated = generateCustomRecipe(vibe, deals, startOffset + i);
     results.push({
       ...generated,
-      id: `auto-like-${like.toLowerCase().replace(/[^a-z0-9]/g, '')}-${i}`,
+      id: `auto-batch${batchNumber}-${vibe.toLowerCase().replace(/[^a-z0-9]/g, '')}-${i}`,
     });
   }
   return results;
+}
+
+function computeGoalScore(recipe: Recipe, goals: string[]): number {
+  let bonus = 0;
+  const macros = recipe.macros;
+  const tags = recipe.tags ?? [];
+  const titleLower = recipe.title.toLowerCase();
+
+  for (const goal of goals) {
+    const g = goal.toLowerCase();
+    if (g.includes('bill') || g.includes('35%') || g.includes('cheap') || g.includes('budget')) {
+      if (recipe.estimatedCostPerServing <= 1.35) bonus += 24;
+      else if (recipe.estimatedCostPerServing <= 1.85) bonus += 12;
+    } else if (g.includes('protein') || g.includes('macro') || g.includes('gym')) {
+      if ((macros?.proteinG ?? 0) >= 24) bonus += 28;
+      else if ((macros?.proteinG ?? 0) >= 18) bonus += 15;
+    } else if (g.includes('takeout') || g.includes('restaurant')) {
+      if (
+        tags.some((t) =>
+          ['japanese', 'mexican', 'spicy asian', 'indian curry', 'cheesy comfort'].includes(t)
+        )
+      ) {
+        bonus += 18;
+      }
+    } else if (g.includes('15-min') || g.includes('quick') || g.includes('fast')) {
+      if (recipe.prepTimeMinutes <= 20) bonus += 26;
+    } else if (g.includes('fewer supermarkets') || g.includes('fewer stores')) {
+      if (recipe.isSingleStore) bonus += 30;
+    } else if (g.includes('waste')) {
+      bonus += recipe.overlappingDealItems.length * 6;
+    } else {
+      const words = g.split(/\s+/).filter((w) => w.length > 3);
+      if (words.some((w) => titleLower.includes(w) || tags.some((t) => t.includes(w)))) {
+        bonus += 18;
+      }
+    }
+  }
+  return bonus;
 }
 
 export function buildPersonalizedMealDeck(
@@ -253,15 +308,21 @@ export function buildPersonalizedMealDeck(
   baseRecipes: Recipe[],
   customRecipes: Recipe[],
   foodLikes: string[],
-  signals: SwipeSignals
+  goals: string[],
+  signals: SwipeSignals,
+  batchNumber = 0
 ): Recipe[] {
   const normalizedLikes = foodLikes.map(normalizeTag);
 
-  const singleStoreMeals = buildSingleStoreCandidates(deals, foodLikes);
-  const likeMeals = buildFoodLikeCandidates(deals, foodLikes);
+  const singleStoreMeals = buildSingleStoreCandidates(deals, foodLikes, batchNumber);
+  const likeMeals = buildFoodLikeCandidates(deals, foodLikes, signals, batchNumber);
 
-  const rawPool = [...baseRecipes, ...singleStoreMeals, ...likeMeals];
-  const seenTitles = new Set(customRecipes.map((r) => r.title.toLowerCase()));
+  const rawPool =
+    batchNumber === 0
+      ? [...baseRecipes, ...singleStoreMeals, ...likeMeals]
+      : [...singleStoreMeals, ...likeMeals, ...baseRecipes];
+
+  const seenTitles = new Set(batchNumber === 0 ? customRecipes.map((r) => r.title.toLowerCase()) : []);
   const uniquePool: Recipe[] = [];
 
   for (const recipe of rawPool) {
@@ -274,7 +335,7 @@ export function buildPersonalizedMealDeck(
   const scoreRecipe = (recipe: Recipe): number => {
     let score = 0;
 
-    // 1. Prioritize same-supermarket meals (while still keeping mixed-store meals in deck)
+    // 1. Prioritize same-supermarket meals (while keeping mixed-store meals in deck)
     const storeCount = recipe.supermarketsUsed?.length ?? 0;
     if (storeCount <= 1) score += 35;
     else if (storeCount === 2) score += 15;
@@ -287,7 +348,10 @@ export function buildPersonalizedMealDeck(
       }
     }
 
-    // 3. Learn from swipe right / swipe left history
+    // 3. Consider user's onboarding goals
+    score += computeGoalScore(recipe, goals);
+
+    // 4. Learn from swipe right / swipe left history
     for (const tag of tags) {
       score += (signals.likedTags[tag] ?? 0) * 8;
       score -= (signals.dislikedTags[tag] ?? 0) * 7;
@@ -298,13 +362,16 @@ export function buildPersonalizedMealDeck(
       score -= (signals.dislikedIngredients[k] ?? 0) * 4;
     }
 
-    // 4. Budget efficiency bonus
+    // 5. Budget efficiency bonus
     score += Math.max(0, 10 - recipe.estimatedCostPerServing * 3);
     return score;
   };
 
   const rankedPool = uniquePool.sort((a, b) => scoreRecipe(b) - scoreRecipe(a));
-  const enrichedCustom = customRecipes.map((r) => enrichRecipe(r, deals));
+  if (batchNumber > 0) {
+    return rankedPool.slice(0, 8);
+  }
 
+  const enrichedCustom = customRecipes.map((r) => enrichRecipe(r, deals));
   return [...enrichedCustom, ...rankedPool];
 }

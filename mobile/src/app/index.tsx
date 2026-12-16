@@ -282,7 +282,7 @@ export default function DealsScreen() {
         visible={showRadarModal}
         initialProfile={userProfile}
         initialConfig={userConfig}
-        startStep="radar"
+        startStep="radarMap"
         onComplete={(prof, cfg) => {
           setUserProfile(prof);
           setUserConfig(cfg);

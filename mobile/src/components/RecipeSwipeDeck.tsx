@@ -15,20 +15,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatMoney } from '@/config';
 import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
-import type { Recipe } from '@/types';
+import type { Recipe, SwipeSignals } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.25;
+const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.24;
 
 interface RecipeSwipeDeckProps {
   recipes: Recipe[];
   currency: string;
   lovedIds: Set<string>;
+  signals: SwipeSignals;
   onSwipeRight: (recipe: Recipe) => void;
   onSwipeLeft: (recipe: Recipe) => void;
   onUndoLast: (recipe: Recipe, direction: 'left' | 'right') => void;
-  onReshuffle: () => void;
+  onLoadMore: () => void;
   onOpenGenerator: () => void;
+  onDragStateChange?: (dragging: boolean) => void;
 }
 
 function MacroTile({
@@ -57,11 +59,13 @@ export function RecipeSwipeDeck({
   recipes,
   currency,
   lovedIds,
+  signals,
   onSwipeRight,
   onSwipeLeft,
   onUndoLast,
-  onReshuffle,
+  onLoadMore,
   onOpenGenerator,
+  onDragStateChange,
 }: RecipeSwipeDeckProps) {
   const insets = useSafeAreaInsets();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -71,15 +75,17 @@ export function RecipeSwipeDeck({
   const position = useRef(new Animated.ValueXY()).current;
   const isAnimating = useRef(false);
 
-  const topRecipeId = recipes[0]?.id;
-  const prevTopRef = useRef<string | undefined>(topRecipeId);
+  // Only reset to index 0 when the entire deck reference changes (new batch or custom recipe added)
+  const deckSignature = recipes.map((r) => r.id).join('|');
+  const prevSigRef = useRef(deckSignature);
   useEffect(() => {
-    if (topRecipeId && topRecipeId !== prevTopRef.current) {
-      prevTopRef.current = topRecipeId;
+    if (deckSignature !== prevSigRef.current) {
+      prevSigRef.current = deckSignature;
       setCurrentIndex(0);
+      setHistory([]);
       position.setValue({ x: 0, y: 0 });
     }
-  }, [topRecipeId, position]);
+  }, [deckSignature, position]);
 
   const currentRecipe = recipes[currentIndex];
   const nextRecipe = recipes[currentIndex + 1];
@@ -88,12 +94,14 @@ export function RecipeSwipeDeck({
   completeSwipeRef.current = (dir: 'left' | 'right') => {
     if (!currentRecipe || isAnimating.current) return;
     isAnimating.current = true;
+    onDragStateChange?.(false);
+
     const toX = dir === 'right' ? SCREEN_WIDTH * 1.35 : -SCREEN_WIDTH * 1.35;
 
     Animated.timing(position, {
-      toValue: { x: toX, y: 20 },
-      duration: 240,
-      useNativeDriver: false,
+      toValue: { x: toX, y: 24 },
+      duration: 210,
+      useNativeDriver: true,
     }).start(() => {
       position.setValue({ x: 0, y: 0 });
       isAnimating.current = false;
@@ -110,27 +118,42 @@ export function RecipeSwipeDeck({
   const panResponder = useMemo(
     () =>
       PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
         onMoveShouldSetPanResponder: (_, gesture) =>
           !isAnimating.current &&
-          (Math.abs(gesture.dx) > 8 || Math.abs(gesture.dy) > 8),
+          Math.abs(gesture.dx) > 10 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.1,
+        onPanResponderGrant: () => {
+          onDragStateChange?.(true);
+        },
         onPanResponderMove: (_, gesture) => {
-          position.setValue({ x: gesture.dx, y: gesture.dy * 0.35 });
+          position.setValue({ x: gesture.dx, y: gesture.dy * 0.28 });
         },
         onPanResponderRelease: (_, gesture) => {
-          if (gesture.dx > SWIPE_THRESHOLD) {
+          onDragStateChange?.(false);
+          if (gesture.dx > SWIPE_THRESHOLD || gesture.vx > 0.65) {
             completeSwipeRef.current('right');
-          } else if (gesture.dx < -SWIPE_THRESHOLD) {
+          } else if (gesture.dx < -SWIPE_THRESHOLD || gesture.vx < -0.65) {
             completeSwipeRef.current('left');
           } else {
             Animated.spring(position, {
               toValue: { x: 0, y: 0 },
               friction: 6,
-              useNativeDriver: false,
+              tension: 80,
+              useNativeDriver: true,
             }).start();
           }
         },
+        onPanResponderTerminate: () => {
+          onDragStateChange?.(false);
+          Animated.spring(position, {
+            toValue: { x: 0, y: 0 },
+            friction: 6,
+            useNativeDriver: true,
+          }).start();
+        },
       }),
-    [position]
+    [position, onDragStateChange]
   );
 
   const handleUndo = () => {
@@ -140,13 +163,6 @@ export function RecipeSwipeDeck({
     setCurrentIndex((prev) => Math.max(0, prev - 1));
     position.setValue({ x: 0, y: 0 });
     onUndoLast(last.recipe, last.dir);
-  };
-
-  const handleRestartDeck = () => {
-    setCurrentIndex(0);
-    setHistory([]);
-    position.setValue({ x: 0, y: 0 });
-    onReshuffle();
   };
 
   const rotate = position.x.interpolate({
@@ -168,8 +184,20 @@ export function RecipeSwipeDeck({
   });
 
   const nextCardScale = position.x.interpolate({
-    inputRange: [-SCREEN_WIDTH, 0, SCREEN_WIDTH],
-    outputRange: [1, 0.94, 1],
+    inputRange: [-SCREEN_WIDTH * 0.8, 0, SCREEN_WIDTH * 0.8],
+    outputRange: [1, 0.93, 1],
+    extrapolate: 'clamp',
+  });
+
+  const nextCardTranslateY = position.x.interpolate({
+    inputRange: [-SCREEN_WIDTH * 0.8, 0, SCREEN_WIDTH * 0.8],
+    outputRange: [0, 14, 0],
+    extrapolate: 'clamp',
+  });
+
+  const nextCardOpacity = position.x.interpolate({
+    inputRange: [-SCREEN_WIDTH * 0.8, 0, SCREEN_WIDTH * 0.8],
+    outputRange: [1, 0.72, 1],
     extrapolate: 'clamp',
   });
 
@@ -263,30 +291,10 @@ export function RecipeSwipeDeck({
             </Text>
           </View>
           <View style={styles.macroGrid}>
-            <MacroTile
-              label="PROTEIN"
-              value={macros.proteinG}
-              unit="g"
-              accent={SnitchTheme.lime}
-            />
-            <MacroTile
-              label="CARBS"
-              value={macros.carbsG}
-              unit="g"
-              accent={SnitchTheme.lavender}
-            />
-            <MacroTile
-              label="FAT"
-              value={macros.fatG}
-              unit="g"
-              accent={SnitchTheme.yellow}
-            />
-            <MacroTile
-              label="FIBER"
-              value={macros.fiberG}
-              unit="g"
-              accent="#FFD6E5"
-            />
+            <MacroTile label="PROTEIN" value={macros.proteinG} unit="g" accent={SnitchTheme.lime} />
+            <MacroTile label="CARBS" value={macros.carbsG} unit="g" accent={SnitchTheme.lavender} />
+            <MacroTile label="FAT" value={macros.fatG} unit="g" accent={SnitchTheme.yellow} />
+            <MacroTile label="FIBER" value={macros.fiberG} unit="g" accent="#FFD6E5" />
           </View>
         </View>
 
@@ -311,22 +319,38 @@ export function RecipeSwipeDeck({
     );
   };
 
+  // Extra "Swipe more recipes" flash card when the current batch finishes
   if (!currentRecipe) {
     return (
-      <View style={[styles.emptyCard, STICKER_CARD]}>
-        <Ionicons name="flame" size={44} color={SnitchTheme.ink} />
-        <Text style={styles.emptyTitle}>You swiped every recipe!</Text>
-        <Text style={styles.emptySub}>
-          Check your Loved tab for saved meals, reshuffle with your updated taste score, or generate a custom craving.
-        </Text>
-        <Pressable onPress={handleRestartDeck} style={[styles.emptyBtnPrimary, STICKER_CARD]}>
-          <Ionicons name="refresh" size={18} color={SnitchTheme.ink} />
-          <Text style={styles.emptyBtnPrimaryText}>Reshuffle deck</Text>
-        </Pressable>
-        <Pressable onPress={onOpenGenerator} style={[styles.emptyBtnSecondary, STICKER_CARD]}>
-          <Ionicons name="sparkles" size={18} color={SnitchTheme.ink} />
-          <Text style={styles.emptyBtnSecondaryText}>Generate custom recipe</Text>
-        </Pressable>
+      <View style={styles.container}>
+        <View style={styles.deckHintRow}>
+          <Text style={styles.deckHintText}>BATCH COMPLETE</Text>
+          <Text style={styles.deckCounter}>
+            {signals.totalRight} ♥ · {signals.totalLeft} ✕
+          </Text>
+        </View>
+
+        <View style={[styles.moreCardShell, STICKER_CARD]}>
+          <View style={[styles.moreBadge, STICKER_SM]}>
+            <Text style={styles.moreBadgeText}>TASTE UPDATED</Text>
+          </View>
+
+          <Ionicons name="sparkles" size={44} color={SnitchTheme.ink} />
+          <Text style={styles.moreTitle}>Want more meal ideas?</Text>
+          <Text style={styles.moreSub}>
+            We’ve tuned the next batch using your goals, food likes, and {signals.totalRight} right swipes + {signals.totalLeft} passes.
+          </Text>
+
+          <Pressable onPress={onLoadMore} style={[styles.moreBtnPrimary, STICKER_CARD]}>
+            <Ionicons name="flame" size={20} color={SnitchTheme.ink} />
+            <Text style={styles.moreBtnPrimaryText}>Swipe more recipes →</Text>
+          </Pressable>
+
+          <Pressable onPress={onOpenGenerator} style={[styles.moreBtnSecondary, STICKER_SM]}>
+            <Ionicons name="add-circle-outline" size={18} color={SnitchTheme.ink} />
+            <Text style={styles.moreBtnSecondaryText}>Or generate custom craving</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -343,17 +367,22 @@ export function RecipeSwipeDeck({
       <View style={styles.deckStage}>
         {nextRecipe ? (
           <Animated.View
+            key={nextRecipe.id}
+            pointerEvents="none"
             style={[
               styles.cardShell,
               STICKER_CARD,
-              styles.nextCard,
-              { transform: [{ scale: nextCardScale }] },
+              {
+                opacity: nextCardOpacity,
+                transform: [{ scale: nextCardScale }, { translateY: nextCardTranslateY }],
+              },
             ]}>
             {renderCardFace(nextRecipe, false)}
           </Animated.View>
         ) : null}
 
         <Animated.View
+          key={currentRecipe.id}
           {...panResponder.panHandlers}
           style={[
             styles.cardShell,
@@ -406,7 +435,8 @@ export function RecipeSwipeDeck({
         visible={Boolean(inspectingRecipe)}
         animationType="slide"
         transparent
-        statusBarTranslucent>
+        statusBarTranslucent
+        onRequestClose={() => setInspectingRecipe(null)}>
         <View style={styles.modalBackdrop}>
           <View
             style={[
@@ -467,6 +497,13 @@ export function RecipeSwipeDeck({
                 </View>
               </ScrollView>
             ) : null}
+
+            <Pressable
+              onPress={() => setInspectingRecipe(null)}
+              style={[styles.modalBackPill, STICKER_CARD]}>
+              <Ionicons name="arrow-back" size={18} color={SnitchTheme.ink} />
+              <Text style={styles.modalBackPillText}>Back to recipes</Text>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -482,7 +519,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
     paddingHorizontal: 4,
   },
   deckHintText: {
@@ -497,23 +534,20 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
   },
   deckStage: {
-    height: 440,
+    height: 430,
     position: 'relative',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   cardShell: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 435,
+    height: 425,
     backgroundColor: SnitchTheme.surface,
     borderRadius: 28,
     padding: 18,
     overflow: 'hidden',
-  },
-  nextCard: {
-    opacity: 0.88,
   },
   cardInner: {
     flex: 1,
@@ -682,11 +716,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 20,
-    marginBottom: 10,
+    marginBottom: 14,
   },
   circleBtn: {
-    width: 66,
-    height: 66,
+    width: 64,
+    height: 64,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -698,37 +732,51 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lime,
   },
   undoBtn: {
-    width: 48,
-    height: 48,
+    width: 46,
+    height: 46,
     borderRadius: 999,
     backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyCard: {
+  moreCardShell: {
     backgroundColor: SnitchTheme.surface,
     borderRadius: 28,
     padding: 24,
     alignItems: 'center',
-    gap: 10,
-    marginTop: 8,
+    gap: 12,
+    marginBottom: 14,
+    minHeight: 380,
+    justifyContent: 'center',
   },
-  emptyTitle: {
-    fontSize: 20,
+  moreBadge: {
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+  },
+  moreBadgeText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  moreTitle: {
+    fontSize: 22,
     fontWeight: '900',
     color: SnitchTheme.ink,
     textAlign: 'center',
   },
-  emptySub: {
+  moreSub: {
     fontSize: 13,
     lineHeight: 19,
+    fontWeight: '600',
     color: SnitchTheme.muted,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  emptyBtnPrimary: {
+  moreBtnPrimary: {
     width: '100%',
-    height: 50,
+    height: 54,
     borderRadius: 999,
     backgroundColor: SnitchTheme.lime,
     flexDirection: 'row',
@@ -736,14 +784,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  emptyBtnPrimaryText: {
-    fontSize: 14,
+  moreBtnPrimaryText: {
+    fontSize: 15,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
-  emptyBtnSecondary: {
+  moreBtnSecondary: {
     width: '100%',
-    height: 50,
+    height: 48,
     borderRadius: 999,
     backgroundColor: SnitchTheme.lavender,
     flexDirection: 'row',
@@ -751,8 +799,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  emptyBtnSecondaryText: {
-    fontSize: 14,
+  moreBtnSecondaryText: {
+    fontSize: 13,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
@@ -837,7 +885,7 @@ const styles = StyleSheet.create({
   },
   modalStepsList: {
     gap: 10,
-    paddingBottom: 24,
+    paddingBottom: 18,
   },
   modalStepRow: {
     flexDirection: 'row',
@@ -867,6 +915,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '600',
+    color: SnitchTheme.ink,
+  },
+  modalBackPill: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  modalBackPillText: {
+    fontSize: 14,
+    fontWeight: '900',
     color: SnitchTheme.ink,
   },
 });

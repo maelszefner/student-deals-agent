@@ -64,7 +64,12 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
   };
 
   return (
-    <Modal visible={Boolean(deal)} animationType="slide" transparent statusBarTranslucent>
+    <Modal
+      visible={Boolean(deal)}
+      animationType="slide"
+      transparent
+      statusBarTranslucent
+      onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View
           style={[

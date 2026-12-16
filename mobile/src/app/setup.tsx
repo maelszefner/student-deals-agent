@@ -49,8 +49,8 @@ export default function SetupScreen() {
   const [checkingOta, setCheckingOta] = useState(false);
   const [flowModal, setFlowModal] = useState<{
     visible: boolean;
-    startStep: 'splash' | 'radar';
-  }>({ visible: false, startStep: 'radar' });
+    startStep: 'splash' | 'radarMap';
+  }>({ visible: false, startStep: 'radarMap' });
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -248,7 +248,7 @@ export default function SetupScreen() {
       </View>
 
       <Pressable
-        onPress={() => setFlowModal({ visible: true, startStep: 'radar' })}
+        onPress={() => setFlowModal({ visible: true, startStep: 'radarMap' })}
         style={[styles.radarCtaCard, STICKER_CARD]}>
         <View style={styles.radarCtaLeft}>
           <Text style={styles.radarCtaTitle}>Open interactive store map</Text>
@@ -463,13 +463,13 @@ export default function SetupScreen() {
         onComplete={(prof, cfg) => {
           setProfile(prof);
           setConfig(cfg);
-          setFlowModal({ visible: false, startStep: 'radar' });
+          setFlowModal({ visible: false, startStep: 'radarMap' });
           setStatusBanner({
             type: 'success',
             text: `Updated ${cfg.city} (${cfg.radiusKm} km) & ${cfg.supermarkets.length} supermarkets!`,
           });
         }}
-        onDismiss={() => setFlowModal({ visible: false, startStep: 'radar' })}
+        onDismiss={() => setFlowModal({ visible: false, startStep: 'radarMap' })}
       />
     </ScrollView>
   );

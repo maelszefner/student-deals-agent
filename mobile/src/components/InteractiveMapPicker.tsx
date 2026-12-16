@@ -11,6 +11,7 @@ interface InteractiveMapPickerProps {
   radiusKm: number;
   pins: MapSupermarketPin[];
   selectedNames: string[];
+  height?: number;
   onToggleStore: (name: string) => void;
   onMoveCenter: (lat: number, lon: number) => void;
 }
@@ -20,6 +21,7 @@ export function InteractiveMapPicker({
   radiusKm,
   pins,
   selectedNames,
+  height = 340,
   onToggleStore,
   onMoveCenter,
 }: InteractiveMapPickerProps) {
@@ -217,7 +219,7 @@ export function InteractiveMapPicker({
   };
 
   return (
-    <View style={[styles.wrapper, STICKER_CARD]}>
+    <View style={[styles.wrapper, STICKER_CARD, { height }]}>
       <WebView<Record<string, unknown>>
         ref={webViewRef}
         originWhitelist={['*']}
@@ -250,7 +252,7 @@ export function InteractiveMapPicker({
 
 const styles = StyleSheet.create({
   wrapper: {
-    height: 255,
+    height: 340,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: SnitchTheme.surface,

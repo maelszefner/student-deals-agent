@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -22,6 +22,7 @@ import {
 import {
   buildPersonalizedMealDeck,
   EMPTY_SWIPE_SIGNALS,
+  enrichRecipe,
   getSwipeSignals,
   recordRecipeSwipe,
   undoRecipeSwipe,
@@ -37,8 +38,24 @@ export default function RecipesScreen() {
   const [lovedRecipes, setLovedRecipes] = useState<Recipe[]>([]);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [signals, setSignals] = useState<SwipeSignals>(EMPTY_SWIPE_SIGNALS);
+  const signalsRef = useRef<SwipeSignals>(EMPTY_SWIPE_SIGNALS);
+
+  // Stable activeDeck prevents cards from scrambling underneath while swiping!
+  const [activeDeck, setActiveDeck] = useState<Recipe[]>(() =>
+    buildPersonalizedMealDeck(
+      DEFAULT_DEALS_PAYLOAD.deals,
+      DEFAULT_DEALS_PAYLOAD.recipes,
+      [],
+      [],
+      [],
+      EMPTY_SWIPE_SIGNALS,
+      0
+    )
+  );
+  const [batchNumber, setBatchNumber] = useState(0);
   const [viewMode, setViewMode] = useState<'swipe' | 'loved'>('swipe');
   const [refreshing, setRefreshing] = useState(false);
+  const [isSwipingCard, setIsSwipingCard] = useState(false);
   const [showGenerator, setShowGenerator] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
@@ -60,6 +77,20 @@ export default function RecipesScreen() {
       setLovedRecipes(savedLoved);
       setProfile(userProf);
       setSignals(swipeSig);
+      signalsRef.current = swipeSig;
+
+      setActiveDeck(
+        buildPersonalizedMealDeck(
+          result.payload.deals,
+          result.payload.recipes,
+          savedCustom,
+          userProf.foodLikes,
+          userProf.goals,
+          swipeSig,
+          0
+        )
+      );
+      setBatchNumber(0);
     } finally {
       setRefreshing(false);
     }
@@ -71,31 +102,24 @@ export default function RecipesScreen() {
     }, [loadRecipes])
   );
 
-  const deckRecipes = useMemo(() => {
-    return buildPersonalizedMealDeck(
-      payload.deals,
-      payload.recipes,
-      customRecipes,
-      profile.foodLikes,
-      signals
-    );
-  }, [payload.deals, payload.recipes, customRecipes, profile.foodLikes, signals]);
-
   const lovedIds = useMemo(() => {
     return new Set(lovedRecipes.map((r) => r.id));
   }, [lovedRecipes]);
 
   const handleCreatedCustom = async (recipe: Recipe) => {
-    const updated = [recipe, ...customRecipes];
-    setCustomRecipes(updated);
-    await saveCustomRecipes(updated);
+    const enriched = enrichRecipe(recipe, payload.deals);
+    const updatedCustom = [enriched, ...customRecipes];
+    setCustomRecipes(updatedCustom);
+    await saveCustomRecipes(updatedCustom);
+    setActiveDeck((prev) => [enriched, ...prev]);
     setShowGenerator(false);
     setViewMode('swipe');
-    setStatusNote(`Added "${recipe.title}" to the top of your swipe deck!`);
+    setStatusNote(`Added "${enriched.title}" to the top of your swipe deck!`);
   };
 
   const handleSwipeRight = async (recipe: Recipe) => {
     const nextSignals = await recordRecipeSwipe(recipe, 'right');
+    signalsRef.current = nextSignals;
     setSignals(nextSignals);
     if (!lovedIds.has(recipe.id)) {
       const updated = [recipe, ...lovedRecipes];
@@ -106,17 +130,35 @@ export default function RecipesScreen() {
 
   const handleSwipeLeft = async (recipe: Recipe) => {
     const nextSignals = await recordRecipeSwipe(recipe, 'left');
+    signalsRef.current = nextSignals;
     setSignals(nextSignals);
   };
 
   const handleUndoLast = async (recipe: Recipe, dir: 'left' | 'right') => {
     const nextSignals = await undoRecipeSwipe(recipe, dir);
+    signalsRef.current = nextSignals;
     setSignals(nextSignals);
     if (dir === 'right') {
       const updated = lovedRecipes.filter((r) => r.id !== recipe.id);
       setLovedRecipes(updated);
       await saveLovedRecipes(updated);
     }
+  };
+
+  const handleLoadMoreBatch = () => {
+    const nextBatch = batchNumber + 1;
+    setBatchNumber(nextBatch);
+    setStatusNote(null);
+    const nextDeck = buildPersonalizedMealDeck(
+      payload.deals,
+      payload.recipes,
+      customRecipes,
+      profile.foodLikes,
+      profile.goals,
+      signalsRef.current,
+      nextBatch
+    );
+    setActiveDeck(nextDeck);
   };
 
   const handleRemoveLoved = async (id: string) => {
@@ -190,6 +232,7 @@ export default function RecipesScreen() {
   return (
     <View style={styles.container}>
       <ScrollView
+        scrollEnabled={!isSwipingCard}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
@@ -198,12 +241,65 @@ export default function RecipesScreen() {
             tintColor={SnitchTheme.ink}
           />
         }>
+        {statusNote ? (
+          <View style={[styles.statusBox, STICKER_SM]}>
+            <Text style={styles.statusBoxText}>{statusNote}</Text>
+          </View>
+        ) : null}
+
+        {/* 1. TOP: RECIPES SWIPE DECK OR LOVED */}
+        {viewMode === 'swipe' ? (
+          <RecipeSwipeDeck
+            recipes={activeDeck}
+            currency={payload.currency}
+            lovedIds={lovedIds}
+            signals={signals}
+            onSwipeRight={(r) => void handleSwipeRight(r)}
+            onSwipeLeft={(r) => void handleSwipeLeft(r)}
+            onUndoLast={(r, dir) => void handleUndoLast(r, dir)}
+            onLoadMore={handleLoadMoreBatch}
+            onOpenGenerator={() => setShowGenerator(true)}
+            onDragStateChange={setIsSwipingCard}
+          />
+        ) : lovedRecipes.length > 0 ? (
+          <View>{lovedRecipes.map(renderLovedCard)}</View>
+        ) : (
+          <View style={[styles.emptyLovedBox, STICKER_CARD]}>
+            <Ionicons name="heart-outline" size={40} color={SnitchTheme.pink} />
+            <Text style={styles.emptyLovedTitle}>No loved recipes yet</Text>
+            <Text style={styles.emptyLovedSub}>
+              Swipe right on meals you want to cook this week and we’ll learn your taste too.
+            </Text>
+            <Pressable
+              onPress={() => setViewMode('swipe')}
+              style={[styles.backToDeckBtn, STICKER_CARD]}>
+              <Text style={styles.backToDeckText}>Start swiping</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* 2. MIDDLE: GENERATE CUSTOM RECIPE */}
+        <Pressable
+          onPress={() => setShowGenerator(true)}
+          style={[styles.customCtaCard, STICKER_CARD]}>
+          <View style={styles.customCtaLeft}>
+            <Text style={styles.customCtaTitle}>Generate custom recipe</Text>
+            <Text style={styles.customCtaSub}>
+              Craving Japanese, Mexican, or high-protein? Build one from this week’s deals.
+            </Text>
+          </View>
+          <View style={[styles.customCtaIcon, STICKER_SM]}>
+            <Ionicons name="sparkles" size={20} color={SnitchTheme.ink} />
+          </View>
+        </Pressable>
+
+        {/* 3. BOTTOM: SWIPE DECK / LOVED SELECTOR */}
         <View style={[styles.modeSwitchRow, STICKER_CARD]}>
           <Pressable
             onPress={() => setViewMode('swipe')}
             style={[styles.modeBtn, viewMode === 'swipe' && styles.modeBtnActive]}>
             <Ionicons name="flame" size={16} color={SnitchTheme.ink} />
-            <Text style={styles.modeBtnText}>Swipe deck ({deckRecipes.length})</Text>
+            <Text style={styles.modeBtnText}>Swipe deck ({activeDeck.length})</Text>
           </Pressable>
 
           <Pressable
@@ -223,54 +319,6 @@ export default function RecipesScreen() {
             </Text>
           </Pressable>
         </View>
-
-        <Pressable
-          onPress={() => setShowGenerator(true)}
-          style={[styles.customCtaCard, STICKER_CARD]}>
-          <View style={styles.customCtaLeft}>
-            <Text style={styles.customCtaTitle}>Generate custom recipe</Text>
-            <Text style={styles.customCtaSub}>
-              Craving Japanese, Mexican, or high-protein? Build one from this week’s deals.
-            </Text>
-          </View>
-          <View style={[styles.customCtaIcon, STICKER_SM]}>
-            <Ionicons name="sparkles" size={20} color={SnitchTheme.ink} />
-          </View>
-        </Pressable>
-
-        {statusNote ? (
-          <View style={[styles.statusBox, STICKER_SM]}>
-            <Text style={styles.statusBoxText}>{statusNote}</Text>
-          </View>
-        ) : null}
-
-        {viewMode === 'swipe' ? (
-          <RecipeSwipeDeck
-            recipes={deckRecipes}
-            currency={payload.currency}
-            lovedIds={lovedIds}
-            onSwipeRight={(r) => void handleSwipeRight(r)}
-            onSwipeLeft={(r) => void handleSwipeLeft(r)}
-            onUndoLast={(r, dir) => void handleUndoLast(r, dir)}
-            onReshuffle={() => setStatusNote(null)}
-            onOpenGenerator={() => setShowGenerator(true)}
-          />
-        ) : lovedRecipes.length > 0 ? (
-          <View>{lovedRecipes.map(renderLovedCard)}</View>
-        ) : (
-          <View style={[styles.emptyLovedBox, STICKER_CARD]}>
-            <Ionicons name="heart-outline" size={40} color={SnitchTheme.pink} />
-            <Text style={styles.emptyLovedTitle}>No loved recipes yet</Text>
-            <Text style={styles.emptyLovedSub}>
-              Swipe right on meals you want to cook this week and we’ll learn your taste too.
-            </Text>
-            <Pressable
-              onPress={() => setViewMode('swipe')}
-              style={[styles.backToDeckBtn, STICKER_CARD]}>
-              <Text style={styles.backToDeckText}>Start swiping</Text>
-            </Pressable>
-          </View>
-        )}
       </ScrollView>
 
       <CustomRecipeModal
@@ -298,7 +346,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surface,
     borderRadius: 999,
     padding: 4,
-    marginBottom: 12,
+    marginTop: 4,
     gap: 4,
   },
   modeBtn: {
@@ -325,6 +373,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lavender,
     borderRadius: 24,
     padding: 15,
+    marginTop: 2,
     marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -368,7 +417,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surface,
     borderRadius: 24,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   lovedHeaderRow: {
     flexDirection: 'row',
@@ -441,7 +490,7 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
     gap: 10,
-    marginTop: 10,
+    marginBottom: 14,
   },
   emptyLovedTitle: {
     fontSize: 18,
