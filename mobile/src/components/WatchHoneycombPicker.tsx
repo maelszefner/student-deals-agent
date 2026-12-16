@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  interpolateColor,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -89,8 +90,10 @@ function WatchBubbleItem({
   onSelect,
 }: WatchBubbleItemProps) {
   const tapScale = useSharedValue(1);
+  const bubbleBg = selected ? SnitchTheme.lime : item.option.color;
+  const labelColor = selected ? SnitchTheme.ink : (item.option.textColor ?? '#FFFFFF');
 
-  const animatedStyle = useAnimatedStyle(() => {
+  const animatedContainerStyle = useAnimatedStyle(() => {
     const halfW = viewW.value / 2;
     const halfH = viewH.value / 2;
     const radius = Math.max(120, Math.min(viewW.value, viewH.value) * 0.52);
@@ -107,7 +110,8 @@ function WatchBubbleItem({
     const renderX = dx * pullFactor;
     const renderY = dy * pullFactor;
 
-    const opacity = 0.16 + 0.84 * Math.pow(Math.max(0, falloff), 0.72);
+    const fadeT = Math.min(dist / radius, 1.25);
+    const opacity = 1 - 0.8 * Math.min(fadeT / 1.25, 1);
     const zIndex = Math.round((1.5 - clamped) * 100) + (selected ? 25 : 0);
 
     return {
@@ -121,6 +125,43 @@ function WatchBubbleItem({
     };
   });
 
+  const animatedCircleStyle = useAnimatedStyle(() => {
+    const radius = Math.max(120, Math.min(viewW.value, viewH.value) * 0.52);
+    const dx = item.baseX + panX.value;
+    const dy = item.baseY + panY.value;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const fadeT = Math.min(dist / radius, 1.25);
+
+    const backgroundColor = interpolateColor(
+      fadeT,
+      [0, 0.4, 0.92, 1.25],
+      [bubbleBg, bubbleBg, '#EAF4CF', '#F5FDE0']
+    );
+    const borderColor = interpolateColor(
+      fadeT,
+      [0, 0.42, 0.95, 1.25],
+      ['#070924', selected ? '#070924' : '#6B7268', '#DDE8BF', '#F5FDE0']
+    );
+
+    return {
+      backgroundColor,
+      borderColor,
+      borderWidth: selected ? 3 : 2,
+    };
+  });
+
+  const animatedContentStyle = useAnimatedStyle(() => {
+    const radius = Math.max(120, Math.min(viewW.value, viewH.value) * 0.52);
+    const dx = item.baseX + panX.value;
+    const dy = item.baseY + panY.value;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const clamped = Math.min(dist / radius, 1.38);
+    const falloff = Math.cos((clamped / 1.38) * (Math.PI / 2));
+    return {
+      opacity: 0.18 + 0.82 * Math.pow(Math.max(0, falloff), 0.9),
+    };
+  });
+
   const handlePress = () => {
     tapScale.value = withSequence(
       withSpring(1.18, { damping: 10, stiffness: 320 }),
@@ -129,28 +170,23 @@ function WatchBubbleItem({
     onSelect(item);
   };
 
-  const bubbleBg = selected ? SnitchTheme.lime : item.option.color;
-  const labelColor = selected ? SnitchTheme.ink : (item.option.textColor ?? '#FFFFFF');
-
   return (
-    <Animated.View style={[styles.bubbleAnchor, animatedStyle]}>
-      <Pressable
-        onPress={handlePress}
-        style={[
-          styles.bubbleCircle,
-          { backgroundColor: bubbleBg },
-          selected ? styles.bubbleSelected : styles.bubbleUnselected,
-        ]}>
-        <Text style={styles.bubbleEmoji}>{item.option.emoji}</Text>
-        <Text numberOfLines={2} style={[styles.bubbleLabel, { color: labelColor }]}>
-          {item.option.label}
-        </Text>
+    <Animated.View style={[styles.bubbleAnchor, animatedContainerStyle]}>
+      <Pressable onPress={handlePress} style={styles.bubblePressWrap}>
+        <Animated.View style={[styles.bubbleCircle, animatedCircleStyle]}>
+          <Animated.View style={[styles.bubbleContent, animatedContentStyle]}>
+            <Text style={styles.bubbleEmoji}>{item.option.emoji}</Text>
+            <Text numberOfLines={2} style={[styles.bubbleLabel, { color: labelColor }]}>
+              {item.option.label}
+            </Text>
+          </Animated.View>
 
-        {selected ? (
-          <View style={styles.checkBadge}>
-            <Ionicons name="checkmark" size={11} color="#FFFFFF" />
-          </View>
-        ) : null}
+          {selected ? (
+            <View style={styles.checkBadge}>
+              <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+            </View>
+          ) : null}
+        </Animated.View>
       </Pressable>
     </Animated.View>
   );
@@ -167,15 +203,12 @@ export function WatchHoneycombPicker({
   selectedLabels,
   onToggle,
 }: WatchHoneycombPickerProps) {
-  const [selectedSetVersion] = useState(0);
-  void selectedSetVersion;
-
   const panX = useSharedValue(0);
   const panY = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
-  const viewW = useSharedValue(340);
-  const viewH = useSharedValue(350);
+  const viewW = useSharedValue(360);
+  const viewH = useSharedValue(360);
   const lastDragEndedAtRef = useRef(0);
 
   const { placed, maxPanX, maxPanY } = useMemo(() => {
@@ -263,11 +296,6 @@ export function WatchHoneycombPicker({
     onToggle(item.option.label);
   };
 
-  const handleRecenter = () => {
-    panX.value = withSpring(0, { damping: 16, stiffness: 140 });
-    panY.value = withSpring(0, { damping: 16, stiffness: 140 });
-  };
-
   const optionByLabel = useMemo(() => {
     const map = new Map<string, FoodStyleOption>();
     for (const o of options) map.set(o.label, o);
@@ -291,19 +319,6 @@ export function WatchHoneycombPicker({
                 onSelect={handleSelectItem}
               />
             ))}
-          </View>
-
-          <View pointerEvents="box-none" style={styles.topOverlayRow}>
-            <View style={styles.hintPill}>
-              <Text style={styles.hintText}>
-                Drag & flick · {options.length} styles
-              </Text>
-            </View>
-
-            <Pressable onPress={handleRecenter} style={styles.recenterBtn} hitSlop={8}>
-              <Ionicons name="scan-outline" size={14} color="#FFFFFF" />
-              <Text style={styles.recenterText}>Center</Text>
-            </Pressable>
           </View>
         </View>
       </GestureDetector>
@@ -348,11 +363,10 @@ const styles = StyleSheet.create({
   },
   watchFace: {
     flex: 1,
-    width: '100%',
-    backgroundColor: '#070924',
-    borderRadius: 42,
-    borderWidth: 3,
-    borderColor: '#1F234D',
+    marginHorizontal: -20,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -364,6 +378,10 @@ const styles = StyleSheet.create({
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
   },
+  bubblePressWrap: {
+    width: BUBBLE_SIZE,
+    height: BUBBLE_SIZE,
+  },
   bubbleCircle: {
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
@@ -372,13 +390,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
-  bubbleUnselected: {
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.22)',
-  },
-  bubbleSelected: {
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
+  bubbleContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bubbleEmoji: {
     fontSize: 23,
@@ -392,50 +406,16 @@ const styles = StyleSheet.create({
   },
   checkBadge: {
     position: 'absolute',
-    top: 3,
-    right: 3,
-    width: 19,
-    height: 19,
+    top: 2,
+    right: 2,
+    width: 20,
+    height: 20,
     borderRadius: 999,
     backgroundColor: SnitchTheme.ink,
     borderWidth: 1.5,
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  topOverlayRow: {
-    position: 'absolute',
-    top: 10,
-    left: 14,
-    right: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  hintPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  hintText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#F5FDE0',
-  },
-  recenterBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  recenterText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
   },
   selectedTrayWrap: {
     height: 40,
