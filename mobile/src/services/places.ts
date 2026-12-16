@@ -1,7 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 
-import { PRESET_SUPERMARKETS } from '@/config';
+import {
+  PRESET_SUPERMARKETS,
+  STORE_TILES_CDN_BASE,
+  STORE_TILES_RAW_BASE,
+} from '@/config';
 import { SUPERMARKETS_SEED } from '@/data/supermarketsSeed';
 import type { NearbySupermarket } from '@/types';
 
@@ -23,8 +27,23 @@ export interface MapSupermarketPin {
   address?: string;
 }
 
-const CACHE_PREFIX = 'supermarkets_15km_v2_';
+const CACHE_PREFIX = 'supermarkets_15km_v3_';
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MANIFEST_CACHE_KEY = 'store_tiles_manifest_v1';
+const MANIFEST_TTL_MS = 24 * 60 * 60 * 1000;
+const TILE_CACHE_PREFIX = 'store_tile_v1_';
+
+let memoryManifestTiles: Set<string> | null = null;
+let memoryManifestFetchedAt = 0;
+
+interface CompactTilePayload {
+  b: string[];
+  s: Array<[number, number, number, string?]>;
+}
+
+interface TileManifestPayload {
+  tiles?: string[];
+}
 
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -429,12 +448,159 @@ function getCacheKey(lat: number, lon: number): string {
   return `${CACHE_PREFIX}${gLat}_${gLon}`;
 }
 
+export function getNeededTileKeys(lat: number, lon: number, radiusKm = 15): string[] {
+  const latDelta = radiusKm / 111;
+  const lonDelta = radiusKm / Math.max(20, 111 * Math.cos(toRadians(lat)));
+
+  const minLatIdx = Math.floor((lat - latDelta) * 2);
+  const maxLatIdx = Math.floor((lat + latDelta) * 2);
+  const minLonIdx = Math.floor((lon - lonDelta) * 2);
+  const maxLonIdx = Math.floor((lon + lonDelta) * 2);
+
+  const keys: string[] = [];
+  for (let latIdx = minLatIdx; latIdx <= maxLatIdx; latIdx += 1) {
+    const latBand = Math.floor(latIdx / 4);
+    for (let lonIdx = minLonIdx; lonIdx <= maxLonIdx; lonIdx += 1) {
+      keys.push(`b${latBand}/${latIdx}_${lonIdx}`);
+    }
+  }
+  return keys;
+}
+
+async function fetchJsonWithFallback<T>(cdnUrl: string, rawUrl: string, timeoutMs = 4500): Promise<T | null> {
+  for (const url of [cdnUrl, rawUrl]) {
+    try {
+      const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, timeoutMs);
+      if (resp.ok) {
+        return (await resp.json()) as T;
+      }
+    } catch {
+      // Try fallback mirror.
+    }
+  }
+  return null;
+}
+
+async function fetchTileManifest(): Promise<Set<string> | null> {
+  if (memoryManifestTiles && Date.now() - memoryManifestFetchedAt < MANIFEST_TTL_MS) {
+    return memoryManifestTiles;
+  }
+
+  try {
+    const cachedRaw = await AsyncStorage.getItem(MANIFEST_CACHE_KEY);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw) as { savedAt: number; tiles: string[] };
+      if (Date.now() - parsed.savedAt < MANIFEST_TTL_MS && Array.isArray(parsed.tiles)) {
+        memoryManifestTiles = new Set(parsed.tiles);
+        memoryManifestFetchedAt = parsed.savedAt;
+        return memoryManifestTiles;
+      }
+    }
+  } catch {
+    // Ignore manifest cache read error.
+  }
+
+  const data = await fetchJsonWithFallback<TileManifestPayload>(
+    `${STORE_TILES_CDN_BASE}/manifest.json`,
+    `${STORE_TILES_RAW_BASE}/manifest.json`,
+    5000
+  );
+  if (!data || !Array.isArray(data.tiles)) {
+    return null;
+  }
+
+  const now = Date.now();
+  memoryManifestTiles = new Set(data.tiles);
+  memoryManifestFetchedAt = now;
+  AsyncStorage.setItem(
+    MANIFEST_CACHE_KEY,
+    JSON.stringify({ savedAt: now, tiles: data.tiles })
+  ).catch(() => {});
+
+  return memoryManifestTiles;
+}
+
+function expandTilePayload(
+  tileKey: string,
+  payload: CompactTilePayload,
+  centerLat: number,
+  centerLon: number
+): MapSupermarketPin[] {
+  const brands = Array.isArray(payload.b) ? payload.b : [];
+  const rows = Array.isArray(payload.s) ? payload.s : [];
+  const pins: MapSupermarketPin[] = [];
+
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!Array.isArray(row) || row.length < 3) continue;
+    const brandName = brands[row[0]];
+    const sLat = row[1];
+    const sLon = row[2];
+    if (!brandName || typeof sLat !== 'number' || typeof sLon !== 'number') continue;
+    const distanceKm = haversineKm(centerLat, centerLon, sLat, sLon);
+    if (distanceKm > 15.5) continue;
+    pins.push({
+      id: `tile-${tileKey}-${i}`,
+      name: brandName,
+      lat: sLat,
+      lon: sLon,
+      distanceKm,
+      address: typeof row[3] === 'string' && row[3] ? row[3] : undefined,
+    });
+  }
+  return pins;
+}
+
+async function fetchSingleTile(
+  tileKey: string,
+  centerLat: number,
+  centerLon: number
+): Promise<MapSupermarketPin[]> {
+  const cacheKey = `${TILE_CACHE_PREFIX}${tileKey.replace(/\//g, '_')}`;
+  try {
+    const raw = await AsyncStorage.getItem(cacheKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { savedAt: number; payload: CompactTilePayload };
+      if (Date.now() - parsed.savedAt < CACHE_TTL_MS && parsed.payload) {
+        return expandTilePayload(tileKey, parsed.payload, centerLat, centerLon);
+      }
+    }
+  } catch {
+    // Ignore tile cache error.
+  }
+
+  const payload = await fetchJsonWithFallback<CompactTilePayload>(
+    `${STORE_TILES_CDN_BASE}/tiles/${tileKey}.json`,
+    `${STORE_TILES_RAW_BASE}/tiles/${tileKey}.json`,
+    5000
+  );
+  if (!payload || !Array.isArray(payload.s)) return [];
+
+  AsyncStorage.setItem(
+    cacheKey,
+    JSON.stringify({ savedAt: Date.now(), payload })
+  ).catch(() => {});
+
+  return expandTilePayload(tileKey, payload, centerLat, centerLon);
+}
+
+async function fetchTiledSupermarkets15km(lat: number, lon: number): Promise<MapSupermarketPin[]> {
+  const needed = getNeededTileKeys(lat, lon, 15.5);
+  const manifest = await fetchTileManifest();
+  if (!manifest) return [];
+
+  const available = needed.filter((k) => manifest.has(k));
+  if (available.length === 0) return [];
+
+  const chunks = await Promise.all(available.map((key) => fetchSingleTile(key, lat, lon)));
+  return chunks.flat();
+}
+
 /**
- * Fetches supermarkets worldwide within 15 km using:
- * 1. Instant local verified seed pins + v2 AsyncStorage cache
- * 2. Uncapped 4.5 km Near Ring Overpass query (nwr supermarket|discount|grocery|convenience)
- *    so 100% of nearby stores (like Mercadona Pallejà) are never truncated by OSM ID order
- * 3. Outer 15 km Overpass query (high 800 cap) + optional Google Places API (New)
+ * Fetches supermarkets within 15 km:
+ * 1. Instant local verified seed pins + v3 AsyncStorage area cache
+ * 2. Geo-tiled CDN database (~100ms, 1-4 tiny tiles around user, zero Overpass latency) + optional Google Places
+ * 3. Worldwide 2-ring Overpass + Photon fallback outside tiled countries
  */
 export async function fetchAreaSupermarkets15km(
   lat: number,
@@ -459,18 +625,26 @@ export async function fetchAreaSupermarkets15km(
     // Ignore cache read error.
   }
 
-  const nearQuery = `[out:json][timeout:8];nwr["shop"~"^(supermarket|discount|grocery|convenience)$"](around:4500,${lat},${lon});out center;`;
-  const outerQuery = `[out:json][timeout:8];(node["shop"~"^(supermarket|discount)$"](around:15000,${lat},${lon});way["shop"~"^(supermarket|discount)$"](around:15000,${lat},${lon}););out center 800;`;
-
-  const [googlePins, nearPins, outerPins] = await Promise.all([
+  const [googlePins, tiledPins] = await Promise.all([
     queryGooglePlacesSupermarkets(lat, lon),
-    raceOverpassQuery(nearQuery, lat, lon, 8500),
-    raceOverpassQuery(outerQuery, lat, lon, 8500),
+    fetchTiledSupermarkets15km(lat, lon),
   ]);
 
-  let livePins = mergePinLists(googlePins, nearPins, outerPins);
-  if (livePins.length === 0) {
-    livePins = await queryPhotonFallback15km(lat, lon);
+  let livePins = mergePinLists(googlePins, tiledPins);
+
+  if (tiledPins.length === 0) {
+    const nearQuery = `[out:json][timeout:8];nwr["shop"~"^(supermarket|discount|grocery|convenience)$"](around:4500,${lat},${lon});out center;`;
+    const outerQuery = `[out:json][timeout:8];(node["shop"~"^(supermarket|discount)$"](around:15000,${lat},${lon});way["shop"~"^(supermarket|discount)$"](around:15000,${lat},${lon}););out center 800;`;
+
+    const [nearPins, outerPins] = await Promise.all([
+      raceOverpassQuery(nearQuery, lat, lon, 8500),
+      raceOverpassQuery(outerQuery, lat, lon, 8500),
+    ]);
+
+    livePins = mergePinLists(googlePins, nearPins, outerPins);
+    if (livePins.length === 0) {
+      livePins = await queryPhotonFallback15km(lat, lon);
+    }
   }
 
   const combined = mergePinLists(livePins, seedPins);

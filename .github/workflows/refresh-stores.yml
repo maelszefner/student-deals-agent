@@ -1,0 +1,38 @@
+name: Refresh Geo-Tiled Store Database
+
+on:
+  schedule:
+    # Monthly refresh on the 1st at 03:00 UTC
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-store-tiles:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build supermarket tiles (ES, FR, CH)
+        run: python scripts/build_store_tiles.py --countries ES FR CH
+
+      - name: Commit updated store tiles
+        run: |
+          if git diff --quiet data/stores && [ -z "$(git ls-files --others --exclude-standard data/stores)" ]; then
+            echo "No changes to data/stores; skipping commit."
+          else
+            git config user.name "student-deals-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/stores
+            git commit -m "chore(stores): refresh ES/FR/CH geo-tiled supermarket database"
+            git push
+          fi
