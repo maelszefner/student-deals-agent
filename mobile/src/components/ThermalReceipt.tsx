@@ -94,7 +94,7 @@ function useRowTypewriter(
     let idx = 0;
     setCount(0);
     const timer = setInterval(() => {
-      idx += 2;
+      idx += 1;
       if (idx >= totalChars) {
         setCount(totalChars);
         clearInterval(timer);
@@ -238,9 +238,9 @@ export function ThermalReceipt({
     [withSnitchTotal, totalSaved, currencySymbol, isCompactMoney]
   );
 
-  const line1 = useRowTypewriter(block1Rows, active, 14);
-  const line2 = useRowTypewriter(totalRows, active && line1.done, 16);
-  const line3 = useRowTypewriter(savingsRows, active && savingsTypeActive, 13);
+  const line1 = useRowTypewriter(block1Rows, active, 24);
+  const line2 = useRowTypewriter(totalRows, active && line1.done, 28);
+  const line3 = useRowTypewriter(savingsRows, active && savingsTypeActive, 24);
 
   // Initial thermal printer paper feed + blinking cursor + logo bounce (gated by `active`)
   useEffect(() => {
@@ -348,7 +348,7 @@ export function ThermalReceipt({
           }),
         ]),
       ]).start();
-    }, 120);
+    }, 220);
 
     return () => clearTimeout(delayTimer);
   }, [active, line2.done, ouchOpacity, ouchScale, paperShakeX]);
@@ -377,7 +377,7 @@ export function ThermalReceipt({
     }, 40);
     const typeDelayTimer = setTimeout(() => {
       setSavingsTypeActive(true);
-    }, 260);
+    }, 340);
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -428,7 +428,7 @@ export function ThermalReceipt({
       scrollRef.current?.scrollToEnd({ animated: true });
 
       const countStart = Date.now();
-      const countDuration = 420;
+      const countDuration = 720;
       const tickCount = () => {
         const elapsed = Date.now() - countStart;
         const progress = Math.min(1, elapsed / countDuration);

@@ -371,14 +371,14 @@ export function AuthOnboardingFlow({
       Animated.parallel([
         Animated.spring(receiptHeaderY, {
           toValue: 0,
-          friction: 8,
-          tension: 55,
+          friction: 9,
+          tension: 45,
           useNativeDriver: true,
         }),
         Animated.spring(receiptHeaderScale, {
           toValue: 1,
-          friction: 8,
-          tension: 60,
+          friction: 9,
+          tension: 48,
           useNativeDriver: true,
         }),
       ]).start();
@@ -387,12 +387,12 @@ export function AuthOnboardingFlow({
         setReceiptDeployed(true);
         Animated.spring(receiptBodyReveal, {
           toValue: 1,
-          friction: 7,
-          tension: 65,
+          friction: 8,
+          tension: 52,
           useNativeDriver: true,
         }).start();
-      }, 100);
-    }, 650);
+      }, 180);
+    }, 850);
 
     return () => {
       clearTimeout(holdTimer);
