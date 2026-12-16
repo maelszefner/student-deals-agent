@@ -16,7 +16,7 @@ export interface FlyersAndDealsResult {
   source: 'remote' | 'cache' | 'bundled';
 }
 
-const REGION_CACHE_PREFIX = 'snatch_flyers_region_v2_';
+const REGION_CACHE_PREFIX = 'snatch_flyers_region_v3_';
 const REGION_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 const NON_EDIBLE_REGEX =

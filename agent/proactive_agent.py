@@ -221,6 +221,8 @@ Your task:
    STRICT EDIBLE-ONLY RULE: Include ONLY items you can eat or drink (food, drinks, snacks, alcohol).
    NEVER include beauty, cosmetics, skincare, haircare, aesthetic products, hygiene/cleaning supplies,
    paper goods, appliances, electronics, furniture, or non-edible household items.
+   LANGUAGE RULE: Write EVERY deal item name, unit, spec, note, and recipe strictly in English
+   (translate local supermarket product names such as Schweinsbraten -> Pork Neck Roast).
 4. Implement an **80/20 Explore-vs-Exploit** meal batch of **EXACTLY 5 real, culinary-authentic recipes**
    (under 35 min prep) that feel like genuine meals rather than forcing all discounted items into every dish:
    - Use **1 or more discounted items as anchor components** (`"onSale": true`) paired with **authentic

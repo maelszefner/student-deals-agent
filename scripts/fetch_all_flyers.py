@@ -847,13 +847,133 @@ def http_get_json(url: str, timeout: int = 10) -> Any | None:
 
 
 def slug_to_title(slug: str, supermarket: str) -> str:
-    clean = slug.strip("/").split("/")[-1]
-    clean = re.sub(r"-\d+$", "", clean)
-    words = [w for w in clean.split("-") if w]
-    title = " ".join(w.upper() if len(w) <= 2 else w.capitalize() for w in words)
-    if supermarket.lower() not in title.lower():
-        return f"{supermarket} · {title}"
-    return title or f"{supermarket} Weekly Flyer"
+    clean = slug.strip("/").split("/")[-1].lower()
+    if any(k in clean for k in ("weihnacht", "noel", "navidad", "christmas")):
+        return f"{supermarket} · Christmas Specials"
+    if "magazine" in clean:
+        return f"{supermarket} · Weekly Magazine"
+    if "bio" in clean or "vegetarien" in clean:
+        return f"{supermarket} · Organic & Fresh Flyer"
+    if "bazar" in clean:
+        return f"{supermarket} · Weekly Specials"
+    return f"{supermarket} · Weekly Flyer"
+
+
+EN_PHRASE_REPLACEMENTS: list[tuple[str, str]] = [
+    (r"\(Aktion nur im Tessin g[uü]ltig\)", "(Ticino only)"),
+    (r"\(Aktion nur in der Westschweiz g[uü]ltig\)", "(Romandy only)"),
+    (r"(\d+)\s*er-?Pack", r"\1-Pack"),
+    (r"\b(\d+)\s*\+\s*(\d+)\s+gratis\b", r"\1+\2 free"),
+    (r"\bca\.\s*", "approx. "),
+    # Meats & seafood
+    (r"Schweinsbraten vom Hals", "Pork Neck Roast"),
+    (r"Schweinshals\s+Cordon\s*bleu", "Pork Neck Cordon Bleu"),
+    (r"Schweinshals", "Pork Neck"),
+    (r"Lachsr[uü]ckenfilet", "Salmon Back Fillet"),
+    (r"Coeur fil\.?\s*saumon fum[eé]", "Smoked Salmon Center Fillet"),
+    (r"Atlantischer R[aä]ucherlachs", "Atlantic Smoked Salmon"),
+    (r"R[aä]ucherlachs|Rauchlachs", "Smoked Salmon"),
+    (r"Lachsfilets mit Haut", "Salmon Fillets (Skin-On)"),
+    (r"Poulets ganz", "Whole Chicken"),
+    (r"Pouletschnitzel paniert", "Breaded Chicken Schnitzel"),
+    (r"Poulet D[eé]lice", "Chicken Délice"),
+    (r"Mini Sch[uü]feli", "Mini Smoked Pork Shoulder"),
+    (r"Quick Sch[uü]feli|Sch[uü]feli", "Smoked Pork Shoulder"),
+    (r"Quick Nuss-Schinkli Mini|Nuss-Schinkli Mini", "Mini Smoked Pork Ham"),
+    (r"Quick Nuss-Schinkli|Nuss-Schinkli", "Smoked Pork Nut Ham"),
+    (r"Quick Rollschinkli Stotzen|Rollschinkli Stotzen", "Rolled Smoked Pork Ham"),
+    (r"Schinkli Schulter", "Smoked Pork Shoulder Ham"),
+    (r"B[uü]ndner Rohschinken", "Graubünden Cured Ham"),
+    (r"Hinterschinken", "Cooked Leg Ham"),
+    (r"Rindspl[aä]tzli [àa] la minute", "Minute Beef Steaks"),
+    (r"Bio Weiderind Saftpl[aä]tzli", "Organic Pasture-Raised Beef Steaks"),
+    (r"Saftpl[aä]tzli", "Beef Minute Steaks"),
+    (r"Rindsentrec[oô]te", "Beef Ribeye Steak"),
+    (r"Kalbsnierst[uü]ck", "Veal Loin"),
+    (r"Fischst[aä]bchen Dorsch", "Cod Fish Fingers"),
+    (r"Dorade Royal", "Sea Bream"),
+    (r"Crevetten roh und gesch[aä]lt", "Raw Peeled Prawns"),
+    (r"Crevetten mit Dip", "Prawns with Dip"),
+    (r"Mortadella mit Pistazien", "Mortadella with Pistachios"),
+    (r"N[uü]ssli ger[aä]uchert", "Smoked Pork Nut Ham"),
+    # Dairy & Cheese
+    (r"Schmelzk[aä]se Scheiben", "Melted Cheese Slices"),
+    (r"Naturjoghurt griechischer Art", "Greek-Style Natural Yogurt"),
+    (r"Raclette Scheiben aromatisiert", "Flavored Raclette Cheese Slices"),
+    (r"Asiago K[aä]se", "Asiago Cheese"),
+    (r"Tr[uü]ffelk[aä]se", "Truffle Cheese"),
+    (r"gr[uü]ne Oliven mit K[aä]se", "Green Olives with Cheese"),
+    (r"\bDie Butter\b", "Swiss Butter"),
+    (r"\bEmmi Rahm\b", "Emmi Cream"),
+    (r"\bRahm\b", "Cream"),
+    # Produce
+    (r"Tomaten gehackt", "Chopped Tomatoes"),
+    (r"Rispentomaten", "Vine Tomatoes"),
+    (r"Tomaten Mix", "Mixed Tomatoes"),
+    (r"Bio [Ää]pfel Braeburn", "Organic Braeburn Apples"),
+    (r"Bio Orangen", "Organic Oranges"),
+    (r"Saftorangen", "Juicing Oranges"),
+    (r"Schweizer Bio Kartoffeln festkochend", "Swiss Organic Waxy Potatoes"),
+    (r"Eisbergsalat", "Iceberg Lettuce"),
+    (r"\bFenchel\b", "Fennel"),
+    (r"\bKaki\b", "Persimmon"),
+    (r"Ananas extra sweet", "Extra-Sweet Pineapple"),
+    (r"Essiggem[uü]se", "Pickled Vegetables"),
+    (r"Baumn[uü]sse", "Walnuts"),
+    # Snacks, Bakery & Pantry
+    (r"Mini Nussmischungen", "Mini Nut Mixes"),
+    (r"Cashew Erdnuss Mix Honig & Salz", "Honey & Salted Cashew Peanut Mix"),
+    (r"Mandeln Erdnuss Mix Honig & Salz", "Honey & Salted Almond Peanut Mix"),
+    (r"Tafelschokoladen", "Chocolate Bars"),
+    (r"Branches Original Milch", "Milk Chocolate Branches"),
+    (r"Lindor Kugeln", "Lindor Chocolate Truffles"),
+    (r"Cracker Choco au lait", "Milk Chocolate Crackers"),
+    (r"Mandel Glace", "Almond Ice Cream"),
+    (r"Berliner mit Mehrfruchtf[uü]llung", "Jam-Filled Donuts"),
+    (r"Quick Bl[aä]tterteig", "Ready-Rolled Puff Pastry"),
+    (r"3Ei H[oö]rnli grob", "3-Egg Elbow Macaroni"),
+    (r"Aceto Balsamico 3 Blatt - aromatisch - 3 Jahre gelagert", "3-Leaf Aged Balsamic Vinegar (3 Years)"),
+    (r"Oliven[oö]le", "Olive Oils"),
+    (r"Kaffee Qualit[aà] Rossa", "Qualità Rossa Coffee"),
+    (r"\bKaffee\b", "Coffee"),
+    # Drinks & Alcohol
+    (r"Mo[uû]t de raisin de Romandie", "Swiss Grape Must (Non-Alcoholic)"),
+    (r"Sauser ohne Alkohol", "Non-Alcoholic Sparkling Grape Must"),
+    (r"\bSauser\b", "Sparkling Grape Must"),
+    (r"Gr[uü]ntee", "Green Tea"),
+    (r"Orangensaft", "Orange Juice"),
+    (r"Fruchtsaft Orange-Mango", "Orange-Mango Fruit Juice"),
+    (r"Fruchts[aä]fte", "Fruit Juices"),
+    (r"Fruchtcocktail", "Fruit Cocktail Juice"),
+    (r"Mineralwasser Naturale", "Still Mineral Water"),
+    (r"Nature Wasser", "Still Water"),
+    (r"Erdbeer/Kiwi", "Strawberry & Kiwi"),
+    (r"Zero Zucker", "Zero Sugar"),
+    (r"alkoholfrei", "Alcohol-Free"),
+    (r"\bRotwein\b", "Red Wine"),
+    (r"\bFrankreich\b", "France"),
+    (r"\bAustralien\b", "Australia"),
+    (r"\bSpanien\b", "Spain"),
+    (r"\bToskana\b", "Tuscany"),
+    (r"Extra Bier", "Extra Beer"),
+    (r"Bier Amber", "Amber Beer"),
+    # Generic qualifiers
+    (r"\bQUALIT[ÉE] SUISSE\b", "Swiss Quality"),
+    (r"\bger[aä]uchert\b", "Smoked"),
+    (r"\bmit\b", "with"),
+    (r"\bund\b", "and"),
+    (r"\bohne\b", "without"),
+    (r"\bBio\b", "Organic"),
+    (r"\bSchweizer\b", "Swiss"),
+]
+
+
+def translate_to_english(text: str) -> str:
+    """Translate scraped European supermarket product titles/units cleanly to English."""
+    out = text
+    for pattern, repl in EN_PHRASE_REPLACEMENTS:
+        out = re.sub(pattern, repl, out, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", out).strip(" ,")
 
 
 def parse_dates_from_text(text: str, default_days: int = 6) -> tuple[str | None, str, str]:
@@ -1090,11 +1210,6 @@ def fetch_kimbino_flyers_for_chain(
         if idx == 0:
             b_html = http_get_text(brochure_url, timeout=10)
             if b_html:
-                title_m = re.search(r"<title[^>]*>([^<]+)</title>", b_html, re.IGNORECASE)
-                if title_m:
-                    raw_t = html.unescape(title_m.group(1)).split("|")[0].strip()
-                    if raw_t and len(raw_t) > 6:
-                        title = raw_t
                 vf, vu, dl = parse_dates_from_text(b_html[:15000], default_days=6)
                 if vf and vu:
                     valid_from, valid_until, date_label = vf, vu, dl
@@ -1236,7 +1351,9 @@ def parse_aktionis_cards(
             valid_until = vu
 
         unit_m = re.search(r"(\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:g|kg|ml|cl|l|dl|stück|st\.|pack|er-pack))\b", title, re.IGNORECASE)
-        unit = unit_m.group(1).strip() if unit_m else "Weekly Promo Pack"
+        raw_unit = unit_m.group(1).strip() if unit_m else "Weekly Promo Pack"
+        unit = translate_to_english(raw_unit)
+        display_title = translate_to_english(title)
 
         seen_titles.add(tl)
 
@@ -1246,7 +1363,7 @@ def parse_aktionis_cards(
             "chainKey": chain_key,
             "country": country_name,
             "currency": currency,
-            "item": title,
+            "item": display_title,
             "originalPrice": orig_price,
             "salePrice": sale_price,
             "discountPercent": max(5, min(90, disc_pct)),
