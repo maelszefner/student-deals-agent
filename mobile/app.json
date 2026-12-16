@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Student Deals",
+    "name": "Snatch",
     "slug": "student-deals-app",
     "owner": "maelszefner",
     "version": "1.0.0",
@@ -41,7 +41,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Student Deals to use your location to find nearby supermarkets on the map."
+          "locationWhenInUsePermission": "Allow Snatch to use your location to find nearby supermarkets on the map."
         }
       ]
     ],

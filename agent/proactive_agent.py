@@ -291,13 +291,13 @@ def send_expo_push_notification(token: str, payload: DealsPayload) -> None:
 
     top_discount = max((d.discountPercent for d in payload.deals), default=0)
     body = (
-        f"{len(payload.deals)} deals up to -{top_discount}% in {payload.location.city} "
-        f"+ {len(payload.recipes)} overlapping student recipes are ready!"
+        f"We snatched {len(payload.deals)} deals up to -{top_discount}% in {payload.location.city} "
+        f"+ {len(payload.recipes)} recipes!"
     )
     message = {
         "to": token,
         "sound": "default",
-        "title": "New Weekly Student Deals & Recipes",
+        "title": "Snatch — New Deals & Recipes",
         "body": body,
         "data": {
             "generatedAt": payload.generatedAt,

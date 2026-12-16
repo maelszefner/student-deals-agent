@@ -138,7 +138,7 @@ export function ThermalReceipt({
   const totalLineTarget = `TOTAL SPENT          ${currencySymbol}${threeYearTotal.toLocaleString()}.00`;
 
   const savingsBlockTarget = [
-    `SNITCH BUDGET (-30%) -${currencySymbol}${withSnitchTotal.toLocaleString()}.00`,
+    `SNATCH BUDGET (-30%) -${currencySymbol}${withSnitchTotal.toLocaleString()}.00`,
     `--------------------------------`,
     `YOU SAVED             ${currencySymbol}${totalSaved.toLocaleString()}.00`,
   ].join('\n');
@@ -372,7 +372,7 @@ export function ThermalReceipt({
               ]}>
               <Ionicons name="restaurant-outline" size={26} color={SnitchTheme.ink} />
             </Animated.View>
-            <Text style={styles.bistroTitle}>DEAL SNITCH</Text>
+            <Text style={styles.bistroTitle}>SNATCH</Text>
             <Text style={styles.addressLine}>{city || 'Campus Market'} · Uni District</Text>
             <Text style={styles.addressLine}>3-YEAR GROCERY CHECK #042</Text>
           </View>
@@ -485,7 +485,7 @@ export function ThermalReceipt({
                         {currencySymbol}
                         {totalSaved.toLocaleString()} SAVED
                       </Text>
-                      <Text style={styles.savedStampSub}>WITH DEAL SNITCH</Text>
+                      <Text style={styles.savedStampSub}>WITH SNATCH</Text>
                     </Animated.View>
                   </View>
 

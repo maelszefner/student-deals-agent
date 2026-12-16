@@ -616,11 +616,8 @@ export function AuthOnboardingFlow({
                 </View>
 
                 <View style={styles.wordmarkBlock}>
-                  <View style={[styles.miniTag, STICKER_SM]}>
-                    <Text style={styles.miniTagText}>DEAL</Text>
-                  </View>
-                  <Text style={styles.wordmarkShadow}>snitch</Text>
-                  <Text style={styles.wordmarkMain}>snitch</Text>
+                  <Text style={styles.wordmarkShadow}>snatch</Text>
+                  <Text style={styles.wordmarkMain}>snatch</Text>
                 </View>
 
                 <View style={styles.taglineRow}>
@@ -917,7 +914,7 @@ export function AuthOnboardingFlow({
                 <View style={styles.receiptStepBody}>
                   <Text style={styles.kicker}>Here’s your 3-year grocery bill...</Text>
                   <Text style={styles.headline}>
-                    {receiptRevealed ? 'Look what Snitch' : 'Your uni'}
+                    {receiptRevealed ? 'Look what Snatch' : 'Your uni'}
                   </Text>
                   <View style={styles.lavenderPillTitle}>
                     <Text style={styles.headlineHighlight}>
@@ -1359,7 +1356,7 @@ export function AuthOnboardingFlow({
                   <Text style={styles.kicker}>Final touch</Text>
                   <Text style={styles.headline}>How often should we</Text>
                   <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>snitch deals?</Text>
+                    <Text style={styles.headlineHighlight}>snatch deals?</Text>
                   </View>
                   <Text style={styles.subExplain}>
                     Our cloud agent searches weekly flyers and updates your recipes automatically.
@@ -1405,7 +1402,7 @@ export function AuthOnboardingFlow({
                   {saving ? (
                     <ActivityIndicator color={SnitchTheme.ink} />
                   ) : (
-                    <Text style={styles.btnPillText}>Start snitching deals!</Text>
+                    <Text style={styles.btnPillText}>Start snatching deals!</Text>
                   )}
                 </Pressable>
               </View>

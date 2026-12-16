@@ -212,7 +212,10 @@ export default function DealsScreen() {
                 {userProfile.name ? `Hey ${userProfile.name}, here's ` : "This week's "}
                 <Text style={styles.heroHighlight}>the drop</Text>
               </Text>
-              <Text style={styles.heroSummary}>{payload.summary}</Text>
+              <Text style={styles.heroSummary}>
+                We snatched {payload.deals.length}{' '}
+                {payload.deals.length === 1 ? 'deal' : 'deals'} for you today.
+              </Text>
 
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>

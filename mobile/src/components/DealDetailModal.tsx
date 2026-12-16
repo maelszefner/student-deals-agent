@@ -119,7 +119,7 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
 
             <View style={[styles.priceCard, STICKER_CARD]}>
               <View>
-                <Text style={styles.priceCaption}>SNITCHED PRICE</Text>
+                <Text style={styles.priceCaption}>SNATCHED PRICE</Text>
                 <View style={styles.pricePair}>
                   <Text style={styles.salePrice}>{formatMoney(deal.salePrice, currency)}</Text>
                   <Text style={styles.originalPrice}>
