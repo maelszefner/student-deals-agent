@@ -25,7 +25,14 @@ import { RadiusSlider } from '@/components/RadiusSlider';
 import { ThermalReceipt } from '@/components/ThermalReceipt';
 import { WatchHoneycombPicker } from '@/components/WatchHoneycombPicker';
 import { WheelPicker, type WheelItem } from '@/components/WheelPicker';
-import { CURRENCY_OPTIONS, DEFAULT_CONFIG } from '@/config';
+import { getCurrencySymbol, DEFAULT_CONFIG } from '@/config';
+import {
+  findExactCountry,
+  POPULAR_COUNTRY_CODES,
+  COUNTRIES,
+  searchCountries,
+  type CountryOption,
+} from '@/data/countries';
 import {
   fetchAreaSupermarkets15km,
   filterSupermarketsByRadius,
@@ -45,7 +52,7 @@ import {
   computeAgeYears,
   DEFAULT_USER_PROFILE,
   FOOD_LIKE_OPTIONS,
-  GOAL_OPTIONS,
+  SAVINGS_REWARD_OPTIONS,
   saveUserProfile,
 } from '@/services/profile';
 import {
@@ -61,6 +68,7 @@ export type FlowStep =
   | 'splash'
   | 'login'
   | 'name'
+  | 'country'
   | 'dob'
   | 'spend'
   | 'receipt'
@@ -68,10 +76,12 @@ export type FlowStep =
   | 'foodLikes'
   | 'radarMap'
   | 'radarStores'
-  | 'frequency';
+  | 'frequency'
+  | 'handoff';
 
 const ONBOARDING_STEPS: FlowStep[] = [
   'name',
+  'country',
   'dob',
   'spend',
   'receipt',
@@ -80,6 +90,7 @@ const ONBOARDING_STEPS: FlowStep[] = [
   'radarMap',
   'radarStores',
   'frequency',
+  'login',
 ];
 
 const FREQUENCY_CARDS: Array<{
@@ -91,7 +102,7 @@ const FREQUENCY_CARDS: Array<{
   {
     value: 'daily',
     title: 'Every day',
-    subtitle: 'Fresh flash deals & daily recipe refresh at 08:00 UTC.',
+    subtitle: 'Fresh flash deals & daily recipe drops every morning.',
   },
   {
     value: 'twice_weekly',
@@ -102,7 +113,7 @@ const FREQUENCY_CARDS: Array<{
   {
     value: 'weekly',
     title: 'Once a week',
-    subtitle: 'One clean Monday morning roundup of deals + 3 meals.',
+    subtitle: 'One clean Monday morning roundup of deals + meals.',
   },
 ];
 
@@ -166,16 +177,22 @@ export function AuthOnboardingFlow({
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const [name, setName] = useState(seedProfile.name);
+  const [countryInput, setCountryInput] = useState(
+    seedProfile.isSignedIn ? seedConfig.country || '' : ''
+  );
+  const [countryFocused, setCountryFocused] = useState(false);
+  const [flagFlashCountry, setFlagFlashCountry] = useState<CountryOption | null>(null);
+  const [flagFlashing, setFlagFlashing] = useState(false);
   const [birthDay, setBirthDay] = useState(seedProfile.birthDay ?? 15);
   const [birthMonth, setBirthMonth] = useState(seedProfile.birthMonth ?? 6);
   const [birthYear, setBirthYear] = useState(seedProfile.birthYear ?? 2004);
   const [weeklySpend, setWeeklySpend] = useState(seedProfile.weeklySpend || 65);
   const [receiptRevealed, setReceiptRevealed] = useState(false);
   const [receiptDeployed, setReceiptDeployed] = useState(false);
+  const [selectedRewardId, setSelectedRewardId] = useState<string>('flights');
   const [goals, setGoals] = useState<string[]>(seedProfile.goals);
-  const [customGoalInput, setCustomGoalInput] = useState('');
-  const [showCustomGoal, setShowCustomGoal] = useState(false);
   const [foodLikes, setFoodLikes] = useState<string[]>(seedProfile.foodLikes);
+  const [handoffStage, setHandoffStage] = useState<0 | 1 | 2 | 3>(0);
 
   // Radar / Map state
   const [locationQuery, setLocationQuery] = useState(
@@ -227,6 +244,13 @@ export function AuthOnboardingFlow({
   const receiptHeaderScale = useRef(new Animated.Value(1)).current;
   const receiptBodyReveal = useRef(new Animated.Value(0)).current;
 
+  const flagFlashOpacity = useRef(new Animated.Value(0)).current;
+  const flagBadgeScale = useRef(new Animated.Value(0.6)).current;
+  const handoffPulse = useRef(new Animated.Value(1)).current;
+  const pendingAuthRef = useRef<{ authProvider: UserProfile['authProvider']; email: string } | null>(
+    null
+  );
+
   useEffect(() => {
     if (visible) {
       setStep(startStep);
@@ -235,6 +259,12 @@ export function AuthOnboardingFlow({
       setReceiptRevealed(false);
       setReceiptDeployed(false);
       hasAutoScannedMapRef.current = false;
+      setFlagFlashCountry(null);
+      setFlagFlashing(false);
+      flagFlashOpacity.setValue(0);
+      flagBadgeScale.setValue(0.6);
+      setHandoffStage(0);
+      pendingAuthRef.current = null;
 
       setAuthProvider(seedProfile.authProvider || 'google');
       setEmailInput(seedProfile.email);
@@ -242,14 +272,18 @@ export function AuthOnboardingFlow({
         seedProfile.email.includes('gmail') ? seedProfile.email : 'maelszefner@gmail.com'
       );
       setName(seedProfile.name);
+      setCountryInput(seedProfile.isSignedIn ? seedConfig.country || '' : '');
+      setCountryFocused(false);
       setBirthDay(seedProfile.birthDay ?? 15);
       setBirthMonth(seedProfile.birthMonth ?? 6);
       setBirthYear(seedProfile.birthYear ?? 2004);
       setWeeklySpend(seedProfile.weeklySpend || 65);
+      const matchedReward = SAVINGS_REWARD_OPTIONS.find((opt) =>
+        seedProfile.goals.includes(opt.label)
+      );
+      setSelectedRewardId(matchedReward?.id ?? 'flights');
       setGoals(seedProfile.goals);
       setFoodLikes(seedProfile.foodLikes);
-      setCustomGoalInput('');
-      setShowCustomGoal(false);
 
       setLocationQuery([seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' '));
       setLocationFocused(false);
@@ -354,10 +388,30 @@ export function AuthOnboardingFlow({
     ]).start();
   }, [step, slideAnim, fadeAnim]);
 
-  const currencySymbol = currency === 'USD' ? '$' : currency === 'GBP' ? '£' : '€';
+  const currencySymbol = getCurrencySymbol(currency);
   const ageYears = computeAgeYears(birthYear, birthMonth, birthDay);
   const isAdult = (ageYears ?? 0) >= 18;
   const isNameValid = /[a-zA-Z0-9\u00C0-\u024F]{2,}/.test(name.trim());
+  const savedThreeYear = Math.round(weeklySpend * 52 * 3 * 0.3);
+
+  const matchedCountry = useMemo(() => findExactCountry(countryInput), [countryInput]);
+  const countrySuggestions = useMemo(() => searchCountries(countryInput), [countryInput]);
+  const popularCountries = useMemo(
+    () =>
+      POPULAR_COUNTRY_CODES.map((code) => COUNTRIES.find((c) => c.code === code)).filter(
+        (c): c is CountryOption => Boolean(c)
+      ),
+    []
+  );
+
+  const savingsWheelItems = useMemo<Array<WheelItem<string>>>(
+    () => SAVINGS_REWARD_OPTIONS.map((opt) => ({ label: opt.wheelLabel, value: opt.id })),
+    []
+  );
+  const activeReward = useMemo(
+    () => SAVINGS_REWARD_OPTIONS.find((o) => o.id === selectedRewardId) ?? SAVINGS_REWARD_OPTIONS[0],
+    [selectedRewardId]
+  );
 
   const spendItems = useMemo<Array<WheelItem<number>>>(
     () =>
@@ -386,10 +440,19 @@ export function AuthOnboardingFlow({
       }
       return;
     }
+    if (step === 'handoff' || flagFlashing) return;
+    if (step === 'login') {
+      if (loginIntent === 'signin') {
+        navigateStep('splash', -1);
+      } else {
+        navigateStep('frequency', -1);
+      }
+      return;
+    }
     const order: FlowStep[] = [
       'splash',
-      'login',
       'name',
+      'country',
       'dob',
       'spend',
       'receipt',
@@ -398,6 +461,7 @@ export function AuthOnboardingFlow({
       'radarMap',
       'radarStores',
       'frequency',
+      'login',
     ];
     const idx = order.indexOf(step);
     if (idx > 0) {
@@ -411,19 +475,26 @@ export function AuthOnboardingFlow({
     setAuthProvider(provider);
     setEmailInput(cleanEmail);
 
-    if (loginIntent === 'signin' && seedProfile.name.trim().length >= 2) {
-      const signedProfile: UserProfile = {
-        ...seedProfile,
-        isSignedIn: true,
-        authProvider: provider,
-        email: cleanEmail,
-      };
-      await saveUserProfile(signedProfile);
-      await setOnboardingCompleted(true);
-      onComplete(signedProfile, seedConfig);
+    if (loginIntent === 'signin') {
+      if (seedProfile.name.trim().length >= 2) {
+        const signedProfile: UserProfile = {
+          ...seedProfile,
+          isSignedIn: true,
+          authProvider: provider,
+          email: cleanEmail,
+        };
+        await saveUserProfile(signedProfile);
+        await setOnboardingCompleted(true);
+        onComplete(signedProfile, seedConfig);
+        return;
+      }
+      setLoginIntent('signup');
+      navigateStep('name', 1);
       return;
     }
-    navigateStep('name', 1);
+
+    pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
+    navigateStep('handoff', 1);
   };
 
   const handleConfirmGoogleAccount = async (chosenEmail: string) => {
@@ -473,6 +544,101 @@ export function AuthOnboardingFlow({
       clearTimeout(timer);
     };
   }, [step, locationFocused, locationQuery, center.lat, center.lon]);
+
+  useEffect(() => {
+    if (step !== 'handoff') {
+      setHandoffStage(0);
+      return;
+    }
+
+    setHandoffStage(0);
+    handoffPulse.setValue(1);
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(handoffPulse, {
+          toValue: 1.09,
+          duration: 450,
+          useNativeDriver: true,
+        }),
+        Animated.timing(handoffPulse, {
+          toValue: 1,
+          duration: 450,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulseLoop.start();
+
+    const t1 = setTimeout(() => setHandoffStage(1), 250);
+    const t2 = setTimeout(() => setHandoffStage(2), 720);
+    const t3 = setTimeout(() => setHandoffStage(3), 1180);
+    const tDone = setTimeout(() => {
+      void handleFinishAll(pendingAuthRef.current ?? undefined);
+    }, 1650);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      clearTimeout(tDone);
+      pulseLoop.stop();
+    };
+  }, [step]);
+
+  const handleConfirmCountry = (chosen?: CountryOption) => {
+    const valid = chosen ?? findExactCountry(countryInput);
+    if (!valid) {
+      setErrorMsg('Pick a valid country from the suggestions.');
+      return;
+    }
+    if (flagFlashing) return;
+
+    Keyboard.dismiss();
+    setCountryFocused(false);
+    setErrorMsg(null);
+    setCountryInput(valid.name);
+    setCurrency(valid.currency);
+    setResolvedLocation({
+      city: valid.defaultCity,
+      postalCode: '',
+      country: valid.name,
+    });
+    setCenter({ lat: valid.defaultLat, lon: valid.defaultLon });
+    setLocationQuery(valid.defaultCity);
+    setAllAreaPins([]);
+    hasAutoScannedMapRef.current = false;
+
+    setFlagFlashing(true);
+    setFlagFlashCountry(valid);
+    flagFlashOpacity.setValue(0);
+    flagBadgeScale.setValue(0.6);
+
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(flagFlashOpacity, {
+          toValue: 0.94,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.spring(flagBadgeScale, {
+          toValue: 1.04,
+          friction: 5,
+          tension: 160,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.delay(260),
+      Animated.timing(flagFlashOpacity, {
+        toValue: 0,
+        duration: 210,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setFlagFlashing(false);
+      setFlagFlashCountry(null);
+      navigateStep('dob', 1);
+    });
+  };
 
   const load15kmAtCoords = async (lat: number, lon: number, autoSelect = true) => {
     setScanning(true);
@@ -647,10 +813,14 @@ export function AuthOnboardingFlow({
     setCustomStore('');
   };
 
-  const handleFinishAll = async () => {
+  const handleFinishAll = async (authOverride?: {
+    authProvider: UserProfile['authProvider'];
+    email: string;
+  }) => {
     setSaving(true);
     setErrorMsg(null);
     try {
+      const resolvedGoals = goals.length > 0 ? goals : [activeReward.label];
       const nextProfile: UserProfile = isFoodLikesOnly
         ? {
             ...seedProfile,
@@ -664,15 +834,17 @@ export function AuthOnboardingFlow({
             }
           : {
               isSignedIn: true,
-              authProvider,
-              email: emailInput.trim() || googleEmailDraft || 'student@gmail.com',
+              authProvider: authOverride?.authProvider ?? authProvider,
+              email:
+                authOverride?.email ??
+                (emailInput.trim() || googleEmailDraft || 'student@gmail.com'),
               name: name.trim() || 'Student Chef',
               birthDay,
               birthMonth,
               birthYear,
               alcoholOffersUnlocked: isAdult,
               weeklySpend,
-              goals,
+              goals: resolvedGoals,
               foodLikes,
             };
 
@@ -749,7 +921,7 @@ export function AuthOnboardingFlow({
 
           <View style={[styles.radarHeaderPill, STICKER_SM]}>
             <Text style={styles.radarHeaderPillText}>
-              {step === 'radarMap' ? 'Live Store Map' : 'Supermarkets & Currency'}
+              {step === 'radarMap' ? 'Live Store Map' : 'Pick Supermarkets'}
             </Text>
           </View>
 
@@ -922,7 +1094,7 @@ export function AuthOnboardingFlow({
                     <Pressable
                       onPress={() => {
                         setLoginIntent('signup');
-                        navigateStep('login', 1);
+                        navigateStep('name', 1);
                       }}
                       style={[styles.btnLimePill, STICKER_CARD, { flex: 1 }]}>
                       <Text style={styles.btnPillText}>Get started</Text>
@@ -932,23 +1104,25 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 1: LOGIN */}
+            {/* LOGIN / END-OF-FLOW SAVE ACCOUNT */}
             {step === 'login' ? (
               <View style={styles.stepWrap}>
-                {topHeader(false)}
+                {topHeader(loginIntent === 'signup')}
                 <ScrollView
                   keyboardShouldPersistTaps="always"
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={styles.formTopBody}>
                   <Text style={styles.kicker}>
-                    {loginIntent === 'signin' ? 'Good to see you' : 'Let’s lock in your savings'}
+                    {loginIntent === 'signin'
+                      ? 'Good to see you'
+                      : `Your ${currencySymbol}${savedThreeYear.toLocaleString()} plan is ready`}
                   </Text>
                   <Text style={styles.headline}>
-                    {loginIntent === 'signin' ? 'Welcome' : 'Create your'}
+                    {loginIntent === 'signin' ? 'Welcome' : 'Save your setup,'}
                   </Text>
                   <View style={styles.lavenderPillTitle}>
                     <Text style={styles.headlineHighlight}>
-                      {loginIntent === 'signin' ? 'back' : 'account'}
+                      {loginIntent === 'signin' ? 'back' : `${name.trim() || 'chef'}!`}
                     </Text>
                   </View>
 
@@ -1028,7 +1202,7 @@ export function AuthOnboardingFlow({
                       setErrorMsg(null);
                       setEmailInput(txt);
                     }}
-                    placeholder="you@university.edu"
+                    placeholder={`${name.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'you'}@university.edu`}
                     placeholderTextColor={SnitchTheme.muted}
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -1077,7 +1251,7 @@ export function AuthOnboardingFlow({
                         return;
                       }
                       Keyboard.dismiss();
-                      navigateStep('dob', 1);
+                      navigateStep('country', 1);
                     }}
                     style={[styles.lavenderInput, STICKER_CARD, { marginTop: 22 }]}
                   />
@@ -1090,7 +1264,7 @@ export function AuthOnboardingFlow({
                       return;
                     }
                     Keyboard.dismiss();
-                    navigateStep('dob', 1);
+                    navigateStep('country', 1);
                   }}
                   style={[
                     styles.btnLimeFull,
@@ -1098,6 +1272,147 @@ export function AuthOnboardingFlow({
                     !isNameValid && styles.btnDisabled,
                   ]}>
                   <Text style={styles.btnPillText}>Yep, that’s my name</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 2B: COUNTRY + AUTO CURRENCY + FLAG FLASH */}
+            {step === 'country' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <View style={[styles.formTopBody, { flex: 1 }]}>
+                  <Text style={styles.kicker}>Quick local setup</Text>
+                  <Text style={styles.headline}>Where are you</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>from?</Text>
+                  </View>
+                  <Text style={styles.subExplain}>
+                    Auto-sets your currency & local student deals.
+                  </Text>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM, { marginTop: 10 }]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={[styles.countryInputWrap, STICKER_CARD]}>
+                    <Text style={styles.countryInputFlag}>
+                      {matchedCountry ? matchedCountry.flag : '🌍'}
+                    </Text>
+                    <TextInput
+                      value={countryInput}
+                      onChangeText={(txt) => {
+                        setErrorMsg(null);
+                        setCountryInput(txt);
+                        setCountryFocused(true);
+                      }}
+                      onFocus={() => setCountryFocused(true)}
+                      placeholder="Type your country (e.g. Spain, Australia)..."
+                      placeholderTextColor={SnitchTheme.muted}
+                      autoCorrect={false}
+                      returnKeyType="done"
+                      onSubmitEditing={() => handleConfirmCountry()}
+                      style={styles.countryInputField}
+                    />
+                    {matchedCountry ? (
+                      <View style={styles.countryCurrPill}>
+                        <Text style={styles.countryCurrPillText}>{matchedCountry.currency}</Text>
+                      </View>
+                    ) : null}
+                    {countryInput.length > 0 ? (
+                      <Pressable
+                        onPress={() => {
+                          setCountryInput('');
+                          setCountryFocused(true);
+                          setErrorMsg(null);
+                        }}
+                        hitSlop={8}
+                        style={styles.mapClearBtn}>
+                        <Ionicons name="close-circle" size={18} color={SnitchTheme.muted} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+
+                  {countryInput.trim().length > 0 && (!matchedCountry || countryFocused) ? (
+                    <View style={[styles.countrySuggestionsCard, STICKER_CARD]}>
+                      {countrySuggestions.length === 0 ? (
+                        <View style={styles.suggestionLoadingRow}>
+                          <Text style={styles.suggestionSecondary}>
+                            No matching country — try another spelling.
+                          </Text>
+                        </View>
+                      ) : (
+                        countrySuggestions.map((item, idx) => (
+                          <Pressable
+                            key={item.code}
+                            onPress={() => {
+                              setErrorMsg(null);
+                              setCountryInput(item.name);
+                              setCurrency(item.currency);
+                              setCountryFocused(false);
+                              Keyboard.dismiss();
+                            }}
+                            style={[
+                              styles.suggestionRow,
+                              idx === countrySuggestions.length - 1 && { borderBottomWidth: 0 },
+                            ]}>
+                            <Text style={styles.countrySuggestFlag}>{item.flag}</Text>
+                            <View style={{ flex: 1 }}>
+                              <Text numberOfLines={1} style={styles.suggestionPrimary}>
+                                {item.name}
+                              </Text>
+                              <Text numberOfLines={1} style={styles.suggestionSecondary}>
+                                {item.defaultCity}
+                              </Text>
+                            </View>
+                            <View style={[styles.countryCurrTag, STICKER_SM]}>
+                              <Text style={styles.countryCurrTagText}>
+                                {item.currency} ({getCurrencySymbol(item.currency).trim()})
+                              </Text>
+                            </View>
+                          </Pressable>
+                        ))
+                      )}
+                    </View>
+                  ) : null}
+
+                  {countryInput.trim().length === 0 ? (
+                    <View style={styles.countryQuickGrid}>
+                      {popularCountries.map((c) => (
+                        <Pressable
+                          key={c.code}
+                          onPress={() => {
+                            setErrorMsg(null);
+                            setCountryInput(c.name);
+                            setCurrency(c.currency);
+                            setCountryFocused(false);
+                            Keyboard.dismiss();
+                          }}
+                          style={[styles.countryQuickChip, STICKER_SM]}>
+                          <Text style={styles.countryQuickFlag}>{c.flag}</Text>
+                          <Text style={styles.countryQuickName}>
+                            {c.code === 'GB' ? 'UK' : c.code === 'US' ? 'USA' : c.name}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+
+                <Pressable
+                  onPress={() => handleConfirmCountry()}
+                  disabled={flagFlashing}
+                  style={[
+                    styles.btnLimeFull,
+                    STICKER_CARD,
+                    (!matchedCountry || flagFlashing) && styles.btnDisabled,
+                  ]}>
+                  <Text style={styles.btnPillText}>
+                    {matchedCountry
+                      ? `Continue · ${matchedCountry.flag} ${matchedCountry.currency}`
+                      : 'Select a valid country'}
+                  </Text>
                 </Pressable>
               </View>
             ) : null}
@@ -1278,110 +1593,45 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 6: GOALS */}
+            {/* STEP 6: OPTION A EMOTIONAL SAVE-FOR WHEEL */}
             {step === 'goals' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.scrollStep}>
-                  <View style={styles.goalHeadlineRow}>
-                    <Text style={styles.headline}>What is your</Text>
-                    <View style={styles.lavenderPillTitle}>
-                      <Text style={styles.headlineHighlight}>goal?</Text>
-                    </View>
+                <View style={styles.centeredStepBody}>
+                  <Text style={styles.kicker}>
+                    Your {currencySymbol}
+                    {savedThreeYear.toLocaleString()} could fund...
+                  </Text>
+                  <Text style={styles.headline}>What are you</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>saving for?</Text>
                   </View>
-                  <Text style={styles.sectionMiniLabel}>
-                    Pick at least 1 goal (shapes your meal rankings):
+                  <Text style={styles.subExplain}>
+                    Scroll to pick what you want Snatch to pay for first.
                   </Text>
 
-                  {errorMsg ? (
-                    <View style={[styles.errorPill, STICKER_SM, { marginBottom: 10 }]}>
-                      <Text style={styles.errorPillText}>{errorMsg}</Text>
-                    </View>
-                  ) : null}
-
-                  <View style={styles.goalsStack}>
-                    {GOAL_OPTIONS.map((g) => {
-                      const selected = goals.includes(g.label);
-                      return (
-                        <Pressable
-                          key={g.id}
-                          onPress={() => {
-                            setErrorMsg(null);
-                            setGoals((prev) =>
-                              prev.includes(g.label)
-                                ? prev.filter((item) => item !== g.label)
-                                : [...prev, g.label]
-                            );
-                          }}
-                          style={[
-                            styles.goalPillRow,
-                            STICKER_SM,
-                            selected && { backgroundColor: SnitchTheme.lime },
-                          ]}>
-                          <Ionicons
-                            name={g.icon as keyof typeof Ionicons.glyphMap}
-                            size={19}
-                            color={SnitchTheme.ink}
-                          />
-                          <Text style={styles.goalPillText}>{g.label}</Text>
-                          {selected ? (
-                            <Ionicons name="checkmark-circle" size={19} color={SnitchTheme.ink} />
-                          ) : null}
-                        </Pressable>
-                      );
-                    })}
-
-                    <Pressable
-                      onPress={() => setShowCustomGoal((p) => !p)}
-                      style={styles.goalDashedRow}>
-                      <Ionicons name="pencil-outline" size={18} color={SnitchTheme.ink} />
-                      <Text style={styles.goalPillText}>Write my own</Text>
-                    </Pressable>
-
-                    {showCustomGoal ? (
-                      <View style={styles.customRow}>
-                        <TextInput
-                          value={customGoalInput}
-                          onChangeText={setCustomGoalInput}
-                          placeholder="e.g. Meal prep every Sunday"
-                          placeholderTextColor={SnitchTheme.muted}
-                          style={[styles.customInput, STICKER_SM]}
-                        />
-                        <Pressable
-                          onPress={() => {
-                            const clean = customGoalInput.trim();
-                            if (clean && !goals.includes(clean)) {
-                              setErrorMsg(null);
-                              setGoals((prev) => [...prev, clean]);
-                            }
-                            setCustomGoalInput('');
-                            setShowCustomGoal(false);
-                          }}
-                          style={[styles.addChipBtn, STICKER_SM]}>
-                          <Text style={styles.addChipText}>Add</Text>
-                        </Pressable>
-                      </View>
-                    ) : null}
+                  <View style={{ width: '94%', marginTop: 14 }}>
+                    <WheelPicker
+                      items={savingsWheelItems}
+                      selectedValue={selectedRewardId}
+                      onValueChange={setSelectedRewardId}
+                    />
                   </View>
-                </ScrollView>
+
+                  <View style={[styles.rewardTaglinePill, STICKER_SM]}>
+                    <Text style={styles.rewardTaglineText}>
+                      {activeReward.emoji}  {activeReward.tagline}
+                    </Text>
+                  </View>
+                </View>
 
                 <Pressable
                   onPress={() => {
-                    if (goals.length === 0) {
-                      setErrorMsg('Select at least 1 goal to personalize your meal planner.');
-                      return;
-                    }
+                    setGoals([activeReward.label]);
                     navigateStep('foodLikes', 1);
                   }}
-                  style={[
-                    styles.btnLimeFull,
-                    STICKER_CARD,
-                    goals.length === 0 && styles.btnDisabled,
-                  ]}>
-                  <Text style={styles.btnPillText}>Lock in my goals ({goals.length})</Text>
+                  style={[styles.btnLimeFull, STICKER_CARD]}>
+                  <Text style={styles.btnPillText}>Lock in my goal →</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -1707,22 +1957,6 @@ export function AuthOnboardingFlow({
                       <Text style={styles.addChipText}>Add</Text>
                     </Pressable>
                   </View>
-
-                  <Text style={styles.sectionMiniLabel}>Currency</Text>
-                  <View style={styles.radiusRow}>
-                    {CURRENCY_OPTIONS.map((opt) => (
-                      <Pressable
-                        key={opt.code}
-                        onPress={() => setCurrency(opt.code)}
-                        style={[
-                          styles.radiusPill,
-                          STICKER_SM,
-                          currency === opt.code && { backgroundColor: SnitchTheme.lavender },
-                        ]}>
-                        <Text style={styles.radiusLabel}>{opt.label}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
                 </ScrollView>
 
                 <Pressable
@@ -1750,27 +1984,27 @@ export function AuthOnboardingFlow({
                     <Text style={styles.btnPillText}>
                       {isRadarOnly
                         ? `Save changes (${selectedStores.length})`
-                        : `Next: Update schedule (${selectedStores.length})`}
+                        : `Next: Drop schedule (${selectedStores.length})`}
                     </Text>
                   )}
                 </Pressable>
               </View>
             ) : null}
 
-            {/* STEP 8C: DEDICATED AGENT FREQUENCY SCREEN */}
+            {/* STEP 8C: DEAL DROP SCHEDULE SCREEN */}
             {step === 'frequency' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
                 <ScrollView
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={styles.scrollStep}>
-                  <Text style={styles.kicker}>Final touch</Text>
-                  <Text style={styles.headline}>How often should we</Text>
+                  <Text style={styles.kicker}>Almost done</Text>
+                  <Text style={styles.headline}>When should we</Text>
                   <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>snatch deals?</Text>
+                    <Text style={styles.headlineHighlight}>drop deals?</Text>
                   </View>
                   <Text style={styles.subExplain}>
-                    Our cloud agent searches weekly flyers and updates your recipes automatically.
+                    We’ll scan your selected supermarkets and refresh your swipe deck automatically.
                   </Text>
 
                   {errorMsg ? (
@@ -1807,18 +2041,124 @@ export function AuthOnboardingFlow({
                 </ScrollView>
 
                 <Pressable
-                  onPress={() => void handleFinishAll()}
-                  disabled={saving}
+                  onPress={() => {
+                    setLoginIntent('signup');
+                    navigateStep('login', 1);
+                  }}
                   style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 8 }]}>
-                  {saving ? (
-                    <ActivityIndicator color={SnitchTheme.ink} />
-                  ) : (
-                    <Text style={styles.btnPillText}>Start snatching deals!</Text>
-                  )}
+                  <Text style={styles.btnPillText}>Next: Save my setup →</Text>
                 </Pressable>
               </View>
             ) : null}
+
+            {/* STEP 9: ANIMATED HANDOFF SUMMARY */}
+            {step === 'handoff' ? (
+              <View style={styles.handoffWrap}>
+                <Animated.View
+                  style={[
+                    styles.handoffBoltCircle,
+                    STICKER_CARD,
+                    { transform: [{ scale: handoffPulse }] },
+                  ]}>
+                  <Ionicons name="flash" size={40} color={SnitchTheme.ink} />
+                </Animated.View>
+
+                <Text style={styles.headline}>Snatching deals in</Text>
+                <View style={styles.lavenderPillTitle}>
+                  <Text style={styles.headlineHighlight}>
+                    {resolvedLocation.city || countryInput || 'your area'}...
+                  </Text>
+                </View>
+
+                <View style={styles.handoffList}>
+                  <View
+                    style={[
+                      styles.handoffRow,
+                      STICKER_SM,
+                      handoffStage >= 1 && { backgroundColor: SnitchTheme.lime },
+                    ]}>
+                    <Ionicons
+                      name={handoffStage >= 1 ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={20}
+                      color={SnitchTheme.ink}
+                    />
+                    <Text style={styles.handoffRowText}>
+                      {selectedStores.length} supermarkets linked
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.handoffRow,
+                      STICKER_SM,
+                      handoffStage >= 2 && { backgroundColor: SnitchTheme.lime },
+                    ]}>
+                    <Ionicons
+                      name={handoffStage >= 2 ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={20}
+                      color={SnitchTheme.ink}
+                    />
+                    <Text style={styles.handoffRowText}>
+                      Currency set to {currency} ({currencySymbol.trim()})
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.handoffRow,
+                      STICKER_SM,
+                      handoffStage >= 3 && { backgroundColor: SnitchTheme.lime },
+                    ]}>
+                    <Ionicons
+                      name={handoffStage >= 3 ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={20}
+                      color={SnitchTheme.ink}
+                    />
+                    <Text style={styles.handoffRowText}>
+                      Personalizing your {foodLikes.length}-style swipe deck
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
           </Animated.View>
+
+          {flagFlashCountry ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                styles.flagFlashOverlay,
+                { opacity: flagFlashOpacity },
+              ]}>
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    flexDirection:
+                      flagFlashCountry.flagDirection === 'vertical' ? 'row' : 'column',
+                  },
+                ]}>
+                <View style={{ flex: 1, backgroundColor: flagFlashCountry.flagColors[0] }} />
+                <View style={{ flex: 1, backgroundColor: flagFlashCountry.flagColors[1] }} />
+                <View style={{ flex: 1, backgroundColor: flagFlashCountry.flagColors[2] }} />
+              </View>
+              <Animated.View
+                style={[
+                  styles.flagFlashBadge,
+                  STICKER_CARD,
+                  { transform: [{ scale: flagBadgeScale }] },
+                ]}>
+                <Text style={styles.flagFlashEmoji}>{flagFlashCountry.flag}</Text>
+                <Text style={styles.flagFlashName}>{flagFlashCountry.name}</Text>
+                <View style={styles.flagFlashCurrPill}>
+                  <Text style={styles.flagFlashCurrText}>
+                    {flagFlashCountry.currency} · {getCurrencySymbol(flagFlashCountry.currency).trim()}
+                  </Text>
+                </View>
+              </Animated.View>
+            </Animated.View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
       </GestureHandlerRootView>
@@ -2748,5 +3088,164 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '600',
     color: SnitchTheme.muted,
+  },
+  countryInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    height: 58,
+    marginTop: 18,
+    gap: 10,
+  },
+  countryInputFlag: {
+    fontSize: 22,
+  },
+  countryInputField: {
+    flex: 1,
+    height: '100%',
+    fontSize: 17,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+  },
+  countryCurrPill: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
+  },
+  countryCurrPillText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  countrySuggestionsCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  countrySuggestFlag: {
+    fontSize: 22,
+  },
+  countryCurrTag: {
+    backgroundColor: SnitchTheme.bg,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  countryCurrTagText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  countryQuickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+    marginTop: 18,
+  },
+  countryQuickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  countryQuickFlag: {
+    fontSize: 17,
+  },
+  countryQuickName: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  rewardTaglinePill: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginTop: 18,
+  },
+  rewardTaglineText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+    textAlign: 'center',
+  },
+  handoffWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  handoffBoltCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
+  },
+  handoffList: {
+    width: '100%',
+    gap: 10,
+    marginTop: 26,
+  },
+  handoffRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
+  handoffRowText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+  },
+  flagFlashOverlay: {
+    zIndex: 999,
+    elevation: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flagFlashBadge: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    paddingHorizontal: 28,
+    paddingVertical: 20,
+    alignItems: 'center',
+    gap: 6,
+  },
+  flagFlashEmoji: {
+    fontSize: 54,
+  },
+  flagFlashName: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  flagFlashCurrPill: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
+  },
+  flagFlashCurrText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
 });

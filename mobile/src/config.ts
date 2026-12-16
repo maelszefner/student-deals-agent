@@ -35,15 +35,62 @@ export const RADIUS_OPTIONS: Array<{ km: number; label: string; hint: string }> 
   { km: 15, label: '15 km', hint: 'City-wide' },
 ];
 
-export const CURRENCY_OPTIONS: Array<{ code: UserConfig['currency']; symbol: string; label: string }> = [
+export const CURRENCY_OPTIONS: Array<{ code: string; symbol: string; label: string }> = [
   { code: 'EUR', symbol: '€', label: 'EUR (€)' },
   { code: 'USD', symbol: '$', label: 'USD ($)' },
   { code: 'GBP', symbol: '£', label: 'GBP (£)' },
+  { code: 'CHF', symbol: 'CHF ', label: 'CHF' },
 ];
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  EUR: '€',
+  USD: '$',
+  GBP: '£',
+  CHF: 'CHF ',
+  AUD: 'A$',
+  CAD: 'C$',
+  NZD: 'NZ$',
+  JPY: '¥',
+  CNY: '¥',
+  KRW: '₩',
+  INR: '₹',
+  BRL: 'R$',
+  MXN: 'MX$',
+  PLN: 'zł',
+  SEK: 'kr ',
+  NOK: 'kr ',
+  DKK: 'kr ',
+  ISK: 'kr ',
+  CZK: 'Kč',
+  HUF: 'Ft ',
+  RON: 'lei ',
+  ZAR: 'R',
+  TRY: '₺',
+  SGD: 'S$',
+  HKD: 'HK$',
+  TWD: 'NT$',
+  THB: '฿',
+  VND: '₫',
+  IDR: 'Rp ',
+  PHP: '₱',
+  MYR: 'RM ',
+  AED: 'AED ',
+  ILS: '₪',
+  EGP: 'E£',
+  MAD: 'MAD ',
+  NGN: '₦',
+  UAH: '₴',
+  ARS: '$',
+  CLP: '$',
+  COP: '$',
+};
+
+export function getCurrencySymbol(currency: string): string {
+  return CURRENCY_SYMBOLS[(currency || '').toUpperCase()] ?? '€';
+}
+
 export function formatMoney(amount: number, currency: string): string {
-  const symbol = currency === 'USD' ? '$' : currency === 'GBP' ? '£' : '€';
-  return `${symbol}${amount.toFixed(2)}`;
+  return `${getCurrencySymbol(currency)}${amount.toFixed(2)}`;
 }
 
 export const DEFAULT_CONFIG: UserConfig = {

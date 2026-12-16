@@ -26,6 +26,73 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
   foodLikes: [],
 };
 
+export interface SavingsRewardOption {
+  id: string;
+  emoji: string;
+  label: string;
+  wheelLabel: string;
+  tagline: string;
+}
+
+export const SAVINGS_REWARD_OPTIONS: SavingsRewardOption[] = [
+  {
+    id: 'flights',
+    emoji: '✈️',
+    label: 'Weekend flights & travel',
+    wheelLabel: '✈️  Weekend flights',
+    tagline: 'Turn supermarket deals into boarding passes',
+  },
+  {
+    id: 'nights_out',
+    emoji: '🎉',
+    label: 'Nights out & festivals',
+    wheelLabel: '🎉  Nights out & gigs',
+    tagline: 'Guilt-free weekends paid for by smarter groceries',
+  },
+  {
+    id: 'gym_protein',
+    emoji: '💪',
+    label: 'Gym & high-protein fuel',
+    wheelLabel: '💪  Gym & protein',
+    tagline: 'Hit your daily macros without blowing student rent',
+  },
+  {
+    id: 'rent_cushion',
+    emoji: '🏠',
+    label: 'Rent & bills cushion',
+    wheelLabel: '🏠  Rent cushion',
+    tagline: 'Breathe easier every month when rent hits',
+  },
+  {
+    id: 'tech_upgrade',
+    emoji: '🎮',
+    label: 'New tech & gear',
+    wheelLabel: '🎮  New tech & gear',
+    tagline: 'Fund your next laptop, headphones, or console',
+  },
+  {
+    id: 'summer_trip',
+    emoji: '🏖️',
+    label: 'Summer road trip',
+    wheelLabel: '🏖️  Summer road trip',
+    tagline: 'Stack up a real summer fund before finals end',
+  },
+  {
+    id: 'emergency_fund',
+    emoji: '💰',
+    label: 'Rainy-day savings',
+    wheelLabel: '💰  Emergency fund',
+    tagline: 'Keep real cash sitting safely in your account',
+  },
+  {
+    id: 'tuition_books',
+    emoji: '🎓',
+    label: 'Tuition & uni books',
+    wheelLabel: '🎓  Tuition & books',
+    tagline: 'Cut uni stress by keeping groceries dirt cheap',
+  },
+];
+
 export const GOAL_OPTIONS: Array<{ id: string; icon: string; label: string }> = [
   { id: 'cut_bill', icon: 'wallet-outline', label: 'Cut my grocery bill by 35%' },
   { id: 'hit_macros', icon: 'barbell-outline', label: 'Hit daily protein & macros' },

@@ -4,7 +4,7 @@ export interface UserConfig {
   city: string;
   postalCode: string;
   country: string;
-  currency: 'EUR' | 'USD' | 'GBP';
+  currency: string;
   radiusKm: number;
   latitude?: number | null;
   longitude?: number | null;
