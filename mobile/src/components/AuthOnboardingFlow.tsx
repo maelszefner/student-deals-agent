@@ -133,9 +133,10 @@ const YEAR_ITEMS: Array<WheelItem<number>> = Array.from({ length: 38 }, (_, i) =
 
 const SPEND_VALUES = [15, 20, 25, 30, 35, 45, 55, 65, 75, 85, 95, 110, 130, 150, 175, 200];
 
-const SPLASH_HERO_IMG = require('../../assets/images/splash-hero-bag.jpg');
 const SPLASH_RAMEN_IMG = require('../../assets/images/splash-meal-ramen.jpg');
 const SPLASH_PASTA_IMG = require('../../assets/images/splash-meal-pasta.jpg');
+const SPLASH_TACOS_IMG = require('../../assets/images/splash-meal-tacos.jpg');
+const SPLASH_BOWL_IMG = require('../../assets/images/splash-meal-bowl.jpg');
 
 interface AuthOnboardingFlowProps {
   visible: boolean;
@@ -202,6 +203,8 @@ export function AuthOnboardingFlow({
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const suggestReqIdRef = useRef(0);
   const pickingSuggestionRef = useRef(false);
+  const pickedSuggestionRef = useRef<LocationSuggestion | null>(null);
+  const suppressSuggestRef = useRef(false);
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
   const [currency, setCurrency] = useState<UserConfig['currency']>(seedConfig.currency || 'EUR');
   const [frequency, setFrequency] = useState<ScheduleFrequency>(seedConfig.frequency || 'weekly');
@@ -288,6 +291,8 @@ export function AuthOnboardingFlow({
       locationGhostRef.current = '';
       setLocationSuggestions([]);
       setLoadingSuggestions(false);
+      pickedSuggestionRef.current = null;
+      suppressSuggestRef.current = false;
       setRadiusKm(seedConfig.radiusKm || 5);
       setCurrency(seedConfig.currency || 'EUR');
       setFrequency(seedConfig.frequency || 'weekly');
@@ -314,6 +319,8 @@ export function AuthOnboardingFlow({
       setLocationFocused(false);
       setLocationSuggestions([]);
       setLoadingSuggestions(false);
+      pickedSuggestionRef.current = null;
+      suppressSuggestRef.current = false;
     }
     slideDirRef.current = dir;
     setStep(next);
@@ -526,6 +533,7 @@ export function AuthOnboardingFlow({
   };
 
   useEffect(() => {
+    if (suppressSuggestRef.current) return;
     if (step !== 'radarMap' || !locationFocused || locationQuery.trim().length < 2) {
       setLocationSuggestions([]);
       setLoadingSuggestions(false);
@@ -689,22 +697,46 @@ export function AuthOnboardingFlow({
     setScanning(true);
     setErrorMsg(null);
     try {
-      const geo = await geocodeLocation(activeQuery);
-      const displayQuery = [geo.city, geo.postalCode].filter(Boolean).join(' ') || geo.city;
+      const cachedPicked = pickedSuggestionRef.current;
+      pickedSuggestionRef.current = null;
+
+      let targetLat: number;
+      let targetLon: number;
+      let targetCity: string;
+      let targetPostal: string;
+      let targetCountry: string;
+
+      if (cachedPicked && locationQuery.trim().length > 0) {
+        targetLat = cachedPicked.lat;
+        targetLon = cachedPicked.lon;
+        targetCity = cachedPicked.city;
+        targetPostal = cachedPicked.postalCode || seedConfig.postalCode;
+        targetCountry = cachedPicked.country || seedConfig.country;
+      } else {
+        const geo = await geocodeLocation(activeQuery);
+        targetLat = geo.lat;
+        targetLon = geo.lon;
+        targetCity = geo.city;
+        targetPostal = geo.postalCode || seedConfig.postalCode;
+        targetCountry = geo.country || seedConfig.country;
+      }
+
+      const displayQuery = [targetCity, targetPostal].filter(Boolean).join(' ') || targetCity;
+      suppressSuggestRef.current = true;
       setLocationQuery(displayQuery);
       setLocationGhost('');
       locationGhostRef.current = '';
-      setCenter({ lat: geo.lat, lon: geo.lon });
+      setCenter({ lat: targetLat, lon: targetLon });
       setResolvedLocation({
-        city: geo.city,
-        postalCode: geo.postalCode || seedConfig.postalCode,
-        country: geo.country || seedConfig.country,
+        city: targetCity,
+        postalCode: targetPostal,
+        country: targetCountry,
       });
 
-      const instantSeed = getSeedPinsNear(geo.lat, geo.lon, 15.5);
-      if (instantSeed.length > 0) setAllAreaPins(instantSeed);
+      const instantSeed = getSeedPinsNear(targetLat, targetLon, 15.5);
+      setAllAreaPins(instantSeed);
 
-      const pins15km = await fetchAreaSupermarkets15km(geo.lat, geo.lon);
+      const pins15km = await fetchAreaSupermarkets15km(targetLat, targetLon);
       setAllAreaPins(pins15km);
 
       const filtered = filterSupermarketsByRadius(pins15km, radiusKm);
@@ -718,44 +750,22 @@ export function AuthOnboardingFlow({
     }
   };
 
-  const handleSelectSuggestion = async (item: LocationSuggestion) => {
-    Keyboard.dismiss();
+  const handleSelectSuggestion = (item: LocationSuggestion) => {
     suggestReqIdRef.current += 1;
-    setLocationFocused(false);
+    suppressSuggestRef.current = true;
+    pickedSuggestionRef.current = item;
+    const filled = item.postalCode
+      ? `${item.city} ${item.postalCode}`
+      : [
+          item.primaryText,
+          item.secondaryText ? item.secondaryText.split(',')[0]?.trim() : '',
+        ]
+          .filter((part, idx, arr) => Boolean(part) && arr.indexOf(part) === idx)
+          .join(', ');
+    setLocationQuery(filled);
+    locationGhostRef.current = filled;
     setLocationSuggestions([]);
     setLoadingSuggestions(false);
-    setLocationGhost('');
-    locationGhostRef.current = '';
-
-    const displayQuery = item.postalCode
-      ? `${item.city} ${item.postalCode}`
-      : item.primaryText;
-    setLocationQuery(displayQuery);
-    setCenter({ lat: item.lat, lon: item.lon });
-    setResolvedLocation({
-      city: item.city,
-      postalCode: item.postalCode || seedConfig.postalCode,
-      country: item.country || seedConfig.country,
-    });
-
-    setScanning(true);
-    setErrorMsg(null);
-    try {
-      const instantSeed = getSeedPinsNear(item.lat, item.lon, 15.5);
-      setAllAreaPins(instantSeed);
-
-      const pins15km = await fetchAreaSupermarkets15km(item.lat, item.lon);
-      setAllAreaPins(pins15km);
-
-      const filtered = filterSupermarketsByRadius(pins15km, radiusKm);
-      if (filtered.supermarkets.length > 0 && !filtered.fallbackUsed) {
-        setSelectedStores(filtered.supermarkets.slice(0, 4).map((s) => s.name));
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Location scan failed.');
-    } finally {
-      setScanning(false);
-    }
   };
 
   const toggleStore = (storeName: string) => {
@@ -964,14 +974,66 @@ export function AuthOnboardingFlow({
               opacity: fadeAnim,
               transform: [{ translateX: slideAnim }],
             }}>
-            {/* STEP 0: RICH EDITORIAL SNATCH SPLASH */}
+            {/* STEP 0: CENTERED SNATCH LOGO + SURROUNDING STICKER COLLAGE */}
             {step === 'splash' ? (
               <View style={styles.splashWrap}>
-                <View style={styles.splashTopBrand}>
+                <View style={styles.splashUpperCluster}>
+                  <View style={styles.splashStickerRow}>
+                    <View style={[styles.splashDishSticker, STICKER_SM, { transform: [{ rotate: '-5deg' }] }]}>
+                      <Image
+                        source={SPLASH_RAMEN_IMG}
+                        style={styles.splashMiniThumb}
+                        resizeMode="cover"
+                      />
+                      <View>
+                        <Text style={styles.splashMiniTitle}>Teriyaki Ramen</Text>
+                        <View style={styles.splashMiniMetaRow}>
+                          <Text style={styles.splashMiniPrice}>{currencySymbol}1.85</Text>
+                          <View style={styles.splashDiscountPink}>
+                            <Text style={styles.splashDiscountPinkText}>-42%</Text>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.splashDishSticker,
+                        STICKER_SM,
+                        { marginTop: 14, transform: [{ rotate: '5deg' }] },
+                      ]}>
+                      <Image
+                        source={SPLASH_TACOS_IMG}
+                        style={styles.splashMiniThumb}
+                        resizeMode="cover"
+                      />
+                      <View>
+                        <Text style={styles.splashMiniTitle}>Crispy Tacos</Text>
+                        <View style={styles.splashMiniMetaRow}>
+                          <Text style={styles.splashMiniPrice}>{currencySymbol}1.60</Text>
+                          <View style={styles.splashDiscountLime}>
+                            <Text style={styles.splashDiscountLimeText}>-38%</Text>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={styles.splashTagStickersRow}>
+                    <View style={[styles.splashAccentPillYellow, STICKER_SM]}>
+                      <Text style={styles.splashAccentText}>🔥 -45% FLYERS</Text>
+                    </View>
+                    <View style={[styles.splashAccentPillLavender, STICKER_SM]}>
+                      <Text style={styles.splashAccentText}>🛒 1-STOP MEALS</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.splashCenterLogo}>
                   <View style={styles.brandLockupRow}>
                     <View style={styles.brandEmblemWrap}>
                       <View style={[styles.brandEmblemBox, STICKER_SM]}>
-                        <Ionicons name="flash" size={24} color={SnitchTheme.ink} />
+                        <Ionicons name="flash" size={28} color={SnitchTheme.ink} />
                       </View>
                       <View style={[styles.brandEmblemBadge, STICKER_SM]}>
                         <Text style={styles.brandEmblemBadgeText}>-40%</Text>
@@ -992,44 +1054,43 @@ export function AuthOnboardingFlow({
                   </View>
                 </View>
 
-                <View style={styles.splashHeroStage}>
-                  <View style={[styles.splashHeroCard, STICKER_CARD]}>
-                    <Image
-                      source={SPLASH_HERO_IMG}
-                      style={styles.splashHeroImg}
-                      resizeMode="cover"
-                    />
-                  </View>
-
-                  <View style={[styles.splashFloatCardLeft, STICKER_SM]}>
-                    <Image
-                      source={SPLASH_RAMEN_IMG}
-                      style={styles.splashMiniThumb}
-                      resizeMode="cover"
-                    />
-                    <View>
-                      <Text style={styles.splashMiniTitle}>Teriyaki Ramen</Text>
-                      <View style={styles.splashMiniMetaRow}>
-                        <Text style={styles.splashMiniPrice}>{currencySymbol}1.85</Text>
-                        <View style={styles.splashDiscountPink}>
-                          <Text style={styles.splashDiscountPinkText}>-42%</Text>
+                <View style={styles.splashLowerCluster}>
+                  <View style={styles.splashStickerRow}>
+                    <View style={[styles.splashDishSticker, STICKER_SM, { transform: [{ rotate: '4deg' }] }]}>
+                      <Image
+                        source={SPLASH_PASTA_IMG}
+                        style={styles.splashMiniThumb}
+                        resizeMode="cover"
+                      />
+                      <View>
+                        <Text style={styles.splashMiniTitle}>Spicy Rigatoni</Text>
+                        <View style={styles.splashMiniMetaRow}>
+                          <Text style={styles.splashMiniPrice}>{currencySymbol}1.40</Text>
+                          <View style={styles.splashDiscountLime}>
+                            <Text style={styles.splashDiscountLimeText}>-35%</Text>
+                          </View>
                         </View>
                       </View>
                     </View>
-                  </View>
 
-                  <View style={[styles.splashFloatCardRight, STICKER_SM]}>
-                    <Image
-                      source={SPLASH_PASTA_IMG}
-                      style={styles.splashMiniThumb}
-                      resizeMode="cover"
-                    />
-                    <View>
-                      <Text style={styles.splashMiniTitle}>Spicy Rigatoni</Text>
-                      <View style={styles.splashMiniMetaRow}>
-                        <Text style={styles.splashMiniPrice}>{currencySymbol}1.40</Text>
-                        <View style={styles.splashDiscountLime}>
-                          <Text style={styles.splashDiscountLimeText}>-35%</Text>
+                    <View
+                      style={[
+                        styles.splashDishSticker,
+                        STICKER_SM,
+                        { marginTop: 10, transform: [{ rotate: '-5deg' }] },
+                      ]}>
+                      <Image
+                        source={SPLASH_BOWL_IMG}
+                        style={styles.splashMiniThumb}
+                        resizeMode="cover"
+                      />
+                      <View>
+                        <Text style={styles.splashMiniTitle}>Avocado Poke</Text>
+                        <View style={styles.splashMiniMetaRow}>
+                          <Text style={styles.splashMiniPrice}>{currencySymbol}2.10</Text>
+                          <View style={styles.splashDiscountPink}>
+                            <Text style={styles.splashDiscountPinkText}>-45%</Text>
+                          </View>
                         </View>
                       </View>
                     </View>
@@ -1043,18 +1104,6 @@ export function AuthOnboardingFlow({
                 </View>
 
                 <View style={styles.splashBottom}>
-                  <View style={styles.splashFeatureRow}>
-                    <View style={[styles.splashFeaturePill, STICKER_SM]}>
-                      <Text style={styles.splashFeatureText}>📍 Local flyers</Text>
-                    </View>
-                    <View style={[styles.splashFeaturePill, STICKER_SM]}>
-                      <Text style={styles.splashFeatureText}>🍳 Swipe meals</Text>
-                    </View>
-                    <View style={[styles.splashFeaturePill, STICKER_SM]}>
-                      <Text style={styles.splashFeatureText}>⚡ Auto-drops</Text>
-                    </View>
-                  </View>
-
                   <View style={styles.splashBtnsRow}>
                     <Pressable
                       onPress={() => {
@@ -1260,7 +1309,7 @@ export function AuthOnboardingFlow({
                   <View style={styles.lavenderPillTitle}>
                     <Text style={styles.headlineHighlight}>from?</Text>
                   </View>
-                  {!(countryFocused && countryInput.trim().length > 0) ? (
+                  {!(countryInput.trim().length > 0 && !matchedCountry) ? (
                     <Text style={styles.subExplain}>
                       Auto-sets your currency & weekly budget scale.
                     </Text>
@@ -1312,7 +1361,12 @@ export function AuthOnboardingFlow({
                   </View>
 
                   {countryInput.trim().length > 0 && (!matchedCountry || countryFocused) ? (
-                    <View style={[styles.countrySuggestionsCard, STICKER_CARD]}>
+                    <View
+                      style={[
+                        styles.countrySuggestionsCard,
+                        STICKER_CARD,
+                        { maxHeight: keyboardOpen ? 200 : 420 },
+                      ]}>
                       {countrySuggestions.length === 0 ? (
                         <View style={styles.suggestionLoadingRow}>
                           <Text style={styles.suggestionSecondary}>
@@ -1327,7 +1381,7 @@ export function AuthOnboardingFlow({
                           {countrySuggestions.map((item, idx) => (
                             <Pressable
                               key={item.code}
-                              onPressIn={() => {
+                              onPress={() => {
                                 setErrorMsg(null);
                                 setCountryInput(item.name);
                                 setCurrency(item.currency);
@@ -1710,7 +1764,11 @@ export function AuthOnboardingFlow({
                     <View style={[styles.mapInputWrap, STICKER_SM]}>
                       <TextInput
                         value={locationQuery}
-                        onChangeText={setLocationQuery}
+                        onChangeText={(txt) => {
+                          pickedSuggestionRef.current = null;
+                          suppressSuggestRef.current = false;
+                          setLocationQuery(txt);
+                        }}
                         placeholder={
                           locationFocused && locationGhost
                             ? locationGhost
@@ -1752,6 +1810,8 @@ export function AuthOnboardingFlow({
                       {locationQuery.length > 0 ? (
                         <Pressable
                           onPress={() => {
+                            pickedSuggestionRef.current = null;
+                            suppressSuggestRef.current = false;
                             setLocationQuery('');
                             setLocationSuggestions([]);
                           }}
@@ -1796,7 +1856,7 @@ export function AuthOnboardingFlow({
                                 }, 350);
                               }}
                               onPress={() => {
-                                void handleSelectSuggestion(item);
+                                handleSelectSuggestion(item);
                               }}
                               style={[
                                 styles.suggestionRow,
@@ -1818,7 +1878,7 @@ export function AuthOnboardingFlow({
                                 ) : null}
                               </View>
                               <Ionicons
-                                name="arrow-forward-circle-outline"
+                                name="return-up-back"
                                 size={18}
                                 color={SnitchTheme.muted}
                               />
@@ -2189,23 +2249,75 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 4,
   },
-  splashTopBrand: {
+  splashUpperCluster: {
     width: '100%',
+    gap: 10,
+  },
+  splashLowerCluster: {
+    width: '100%',
+    gap: 12,
     alignItems: 'center',
+  },
+  splashStickerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    width: '100%',
+    paddingHorizontal: 2,
+  },
+  splashDishSticker: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 18,
+    padding: 7,
+    paddingRight: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  splashTagStickersRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    width: '100%',
+    marginTop: 2,
+  },
+  splashAccentPillYellow: {
+    backgroundColor: SnitchTheme.yellow,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    transform: [{ rotate: '-6deg' }],
+  },
+  splashAccentPillLavender: {
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    transform: [{ rotate: '6deg' }],
+  },
+  splashAccentText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  splashCenterLogo: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 6,
   },
   brandLockupRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 14,
   },
   brandEmblemWrap: {
     position: 'relative',
   },
   brandEmblemBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     backgroundColor: SnitchTheme.lime,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2218,22 +2330,22 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.pink,
     borderRadius: 999,
     paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingVertical: 2,
     transform: [{ rotate: '8deg' }],
   },
   brandEmblemBadgeText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
     color: '#FFFFFF',
   },
   brandWordmark: {
-    fontSize: 36,
+    fontSize: 44,
     fontWeight: '900',
-    letterSpacing: -1,
+    letterSpacing: -1.2,
     color: SnitchTheme.ink,
   },
   brandUnderline: {
-    height: 6,
+    height: 7,
     borderRadius: 999,
     backgroundColor: SnitchTheme.lime,
     marginTop: -4,
@@ -2247,7 +2359,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   taglinePlain: {
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
@@ -2258,61 +2370,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   taglineBold: {
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
-  splashHeroStage: {
-    flex: 1,
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    marginVertical: 8,
-  },
-  splashHeroCard: {
-    width: '74%',
-    aspectRatio: 1,
-    maxHeight: 255,
-    borderRadius: 30,
-    overflow: 'hidden',
-    backgroundColor: SnitchTheme.bg,
-  },
-  splashHeroImg: {
-    width: '100%',
-    height: '100%',
-  },
-  splashFloatCardLeft: {
-    position: 'absolute',
-    top: 12,
-    left: 2,
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 18,
-    padding: 7,
-    paddingRight: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    transform: [{ rotate: '-5deg' }],
-    zIndex: 4,
-  },
-  splashFloatCardRight: {
-    position: 'absolute',
-    bottom: 28,
-    right: 2,
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 18,
-    padding: 7,
-    paddingRight: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    transform: [{ rotate: '5deg' }],
-    zIndex: 4,
-  },
   splashMiniThumb: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     borderRadius: 12,
   },
   splashMiniTitle: {
@@ -2354,41 +2418,20 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
   },
   splashSavingsPill: {
-    position: 'absolute',
-    bottom: 4,
-    left: 8,
     backgroundColor: SnitchTheme.ink,
     borderRadius: 999,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     transform: [{ rotate: '-2deg' }],
-    zIndex: 5,
   },
   splashSavingsPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
     color: SnitchTheme.lime,
   },
   splashBottom: {
     width: '100%',
     gap: 12,
-  },
-  splashFeatureRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 7,
-  },
-  splashFeaturePill: {
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  splashFeatureText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: SnitchTheme.ink,
   },
   splashBtnsRow: {
     flexDirection: 'row',
@@ -3113,7 +3156,6 @@ const styles = StyleSheet.create({
   },
   countrySuggestionsCard: {
     flexShrink: 1,
-    maxHeight: 210,
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     overflow: 'hidden',

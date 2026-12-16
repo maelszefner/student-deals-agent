@@ -270,7 +270,7 @@ export function searchCountries(query: string): CountryOption[] {
     }
   }
 
-  return [...prefixMatches, ...substringMatches].slice(0, 8);
+  return [...prefixMatches, ...substringMatches].slice(0, 25);
 }
 
 export function findExactCountry(input: string): CountryOption | undefined {
