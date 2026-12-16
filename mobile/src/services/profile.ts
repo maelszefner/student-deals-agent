@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { deleteSupabaseAccount, signOutSupabase } from '@/services/auth';
+import { syncProfileToCloud } from '@/services/cloudSync';
 import type { UserProfile } from '@/types';
 
 const PROFILE_STORAGE_KEY = 'student_deals_profile_v1';
@@ -237,19 +239,33 @@ export async function getUserProfile(): Promise<UserProfile> {
   }
 }
 
-export async function saveUserProfile(profile: UserProfile): Promise<void> {
+export async function saveUserProfile(
+  profile: UserProfile,
+  onboardingCompleted?: boolean
+): Promise<void> {
   await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  await syncProfileToCloud(profile, onboardingCompleted);
 }
 
 export async function signOutUser(): Promise<void> {
+  await signOutSupabase();
   const existing = await getUserProfile();
-  await saveUserProfile({
-    ...existing,
-    isSignedIn: false,
-  });
+  await AsyncStorage.setItem(
+    PROFILE_STORAGE_KEY,
+    JSON.stringify({
+      ...existing,
+      isSignedIn: false,
+    })
+  );
 }
 
 export async function deleteUserAccount(): Promise<void> {
+  try {
+    await deleteSupabaseAccount();
+  } catch (err) {
+    // Only block if there is an active cloud session that failed deletion
+    throw err;
+  }
   await AsyncStorage.multiRemove([
     PROFILE_STORAGE_KEY,
     'student_deals_config_v1',

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { RECIPE_CATALOG } from '@/data/recipeCatalog';
+import { syncTasteSignalsToCloud } from '@/services/cloudSync';
 import { instantiateCatalogDish } from '@/services/customRecipes';
 import { FOOD_LIKE_OPTIONS } from '@/services/profile';
 import type {
@@ -49,6 +50,7 @@ export async function getSwipeSignals(): Promise<SwipeSignals> {
 
 export async function saveSwipeSignals(signals: SwipeSignals): Promise<void> {
   await AsyncStorage.setItem(SWIPE_SIGNALS_KEY, JSON.stringify(signals));
+  void syncTasteSignalsToCloud(signals);
 }
 
 function normalizeTag(raw: string): string {

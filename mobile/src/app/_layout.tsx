@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,6 +14,9 @@ type SnitchTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs
 import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import { DEFAULT_CONFIG } from '@/config';
 import { TabBarVisibilityProvider, useTabBarVisibility } from '@/context/TabBarVisibilityContext';
+import { supabase } from '@/lib/supabase';
+import { completeAuthFromUrl } from '@/services/auth';
+import { hydrateAllFromCloud } from '@/services/cloudSync';
 import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
 import { fetchConfig, hasCompletedOnboarding } from '@/storage';
 import { SnitchTheme, STICKER_CARD } from '@/theme';
@@ -105,18 +109,86 @@ function AppNavigator() {
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
-    (async () => {
+    let active = true;
+
+    const bootstrapSession = async () => {
+      const initialUrl = await Linking.getInitialURL().catch(() => null);
+      if (initialUrl && (initialUrl.includes('auth/callback') || initialUrl.includes('access_token=') || initialUrl.includes('code='))) {
+        try {
+          await completeAuthFromUrl(initialUrl);
+        } catch {
+          // Ignore malformed initial auth callback
+        }
+      }
+
+      const { data: sessionRes } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      if (sessionRes.session) {
+        await hydrateAllFromCloud();
+      }
+
       const [done, cfg, prof] = await Promise.all([
         hasCompletedOnboarding(),
         fetchConfig(),
         getUserProfile(),
       ]);
+
+      if (!active) return;
       setInitialConfig(cfg);
       setInitialProfile(prof);
       if (!prof.isSignedIn || !done) {
         setShowFlow(true);
       }
-    })();
+    };
+
+    void bootstrapSession();
+
+    const urlSub = Linking.addEventListener('url', ({ url }) => {
+      if (!url) return;
+      if (url.includes('auth/callback') || url.includes('access_token=') || url.includes('code=')) {
+        void (async () => {
+          try {
+            const res = await completeAuthFromUrl(url);
+            if (res?.session) {
+              const hydrated = await hydrateAllFromCloud();
+              if (!active) return;
+              if (hydrated.profile) setInitialProfile(hydrated.profile);
+              if (hydrated.config) setInitialConfig(hydrated.config);
+              if (hydrated.onboardingCompleted) {
+                setShowFlow(false);
+              }
+            }
+          } catch {
+            // Ignore failed deep link exchange
+          }
+        })();
+      }
+    });
+
+    const {
+      data: { subscription: authSub },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        void (async () => {
+          const [cfg, prof] = await Promise.all([fetchConfig(), getUserProfile()]);
+          if (!active) return;
+          setInitialConfig(cfg);
+          setInitialProfile(prof);
+        })();
+      } else if (event === 'SIGNED_IN' && session) {
+        void (async () => {
+          const hydrated = await hydrateAllFromCloud();
+          if (!active) return;
+          if (hydrated.profile) setInitialProfile(hydrated.profile);
+          if (hydrated.config) setInitialConfig(hydrated.config);
+        })();
+      }
+    });
+
+    return () => {
+      active = false;
+      urlSub.remove();
+      authSub.unsubscribe();
+    };
   }, []);
 
   return (

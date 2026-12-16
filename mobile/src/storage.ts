@@ -15,6 +15,8 @@ import {
   RAW_CONFIG_URL,
   RAW_LATEST_URL,
 } from '@/config';
+import { supabase } from '@/lib/supabase';
+import { syncConfigToCloud, syncOnboardingFlagToCloud } from '@/services/cloudSync';
 import type {
   DealsPayload,
   SaveConfigResult,
@@ -209,13 +211,19 @@ export async function saveConfig(config: UserConfig, githubToken?: string): Prom
   };
 
   await AsyncStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(nextConfig));
+  await syncConfigToCloud(nextConfig);
+
+  const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+  const isCloudSignedIn = Boolean(sessionData.session);
 
   const token = (githubToken ?? '').trim();
   if (!token) {
     return {
       savedLocally: true,
       syncedToGitHub: false,
-      message: 'Saved locally on device. Add a GitHub token below to sync directly to data/config.json.',
+      message: isCloudSignedIn
+        ? 'Saved to device & synced to your Snatch cloud account!'
+        : 'Saved locally on device. Sign in to sync across devices.',
     };
   }
 
@@ -229,7 +237,9 @@ export async function saveConfig(config: UserConfig, githubToken?: string): Prom
   return {
     savedLocally: true,
     syncedToGitHub: true,
-    message: 'Saved locally and synced to data/config.json on GitHub!',
+    message: isCloudSignedIn
+      ? 'Saved to Snatch cloud and synced to data/config.json on GitHub!'
+      : 'Saved locally and synced to data/config.json on GitHub!',
   };
 }
 
@@ -356,4 +366,5 @@ export async function setOnboardingCompleted(done: boolean): Promise<void> {
   } else {
     await AsyncStorage.removeItem(ONBOARDED_STORAGE_KEY);
   }
+  await syncOnboardingFlagToCloud(done);
 }

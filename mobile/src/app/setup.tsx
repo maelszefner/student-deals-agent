@@ -29,6 +29,8 @@ import {
   getUserProfile,
   signOutUser,
 } from '@/services/profile';
+import { supabase } from '@/lib/supabase';
+import { hydrateAllFromCloud } from '@/services/cloudSync';
 import {
   checkOtaUpdateAsync,
   fetchConfig,
@@ -56,6 +58,8 @@ export default function SetupScreen() {
   const [githubToken, setGithubToken] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+  const [cloudSessionEmail, setCloudSessionEmail] = useState<string | null>(null);
   const [triggering, setTriggering] = useState(false);
   const [checkingOta, setCheckingOta] = useState(false);
   const [flowModal, setFlowModal] = useState<{
@@ -72,15 +76,17 @@ export default function SetupScreen() {
     let active = true;
     (async () => {
       try {
-        const [loadedConfig, savedPat, loadedProfile] = await Promise.all([
+        const [loadedConfig, savedPat, loadedProfile, sessionRes] = await Promise.all([
           fetchConfig(),
           getSavedGitHubToken(),
           getUserProfile(),
+          supabase.auth.getSession().catch(() => ({ data: { session: null } })),
         ]);
         if (active) {
           setConfig(loadedConfig);
           setGithubToken(savedPat);
           setProfile(loadedProfile);
+          setCloudSessionEmail(sessionRes.data.session?.user?.email ?? null);
         }
       } finally {
         if (active) setLoading(false);
@@ -213,10 +219,41 @@ export default function SetupScreen() {
     setFlowModal({ visible: true, startStep: 'name', locked: false });
   };
 
+  const handleCloudSync = async () => {
+    setSyncingCloud(true);
+    setStatusBanner(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        setCloudSessionEmail(null);
+        setStatusBanner({
+          type: 'info',
+          text: 'No active cloud session — log out and sign in with Google or email to sync.',
+        });
+        return;
+      }
+      setCloudSessionEmail(data.session.user.email ?? null);
+      const res = await hydrateAllFromCloud();
+      if (res.profile) setProfile(res.profile);
+      if (res.config) setConfig(res.config);
+      setStatusBanner({
+        type: 'success',
+        text: `Synced account data from Supabase (${data.session.user.email || 'connected'})!`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Cloud sync failed.',
+      });
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
+
   const handleLogOut = () => {
     Alert.alert(
       'Log out of Snatch?',
-      'You can sign back in anytime. Your saved recipes and store settings stay on this device.',
+      'Your Supabase cloud profile, recipes, and supermarkets stay safely backed up for when you sign back in.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -224,6 +261,7 @@ export default function SetupScreen() {
           onPress: () => {
             void (async () => {
               await signOutUser();
+              setCloudSessionEmail(null);
               setProfile((prev) => ({ ...prev, isSignedIn: false }));
               setStatusBanner(null);
               setFlowModal({ visible: true, startStep: 'splash', locked: true });
@@ -236,8 +274,8 @@ export default function SetupScreen() {
 
   const handleDeleteAccount = () => {
     Alert.alert(
-      'Delete account?',
-      'This permanently erases your Snatch profile, goals, saved recipes, taste history, and local settings on this device. This cannot be undone.',
+      'Delete account permanently?',
+      'This permanently deletes your Snatch Supabase user, cloud profile, saved recipes, taste history, and local settings. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -245,12 +283,20 @@ export default function SetupScreen() {
           style: 'destructive',
           onPress: () => {
             void (async () => {
-              await deleteUserAccount();
-              setProfile(DEFAULT_USER_PROFILE);
-              setConfig(DEFAULT_CONFIG);
-              setGithubToken('');
-              setStatusBanner(null);
-              setFlowModal({ visible: true, startStep: 'splash', locked: true });
+              try {
+                await deleteUserAccount();
+                setCloudSessionEmail(null);
+                setProfile(DEFAULT_USER_PROFILE);
+                setConfig(DEFAULT_CONFIG);
+                setGithubToken('');
+                setStatusBanner(null);
+                setFlowModal({ visible: true, startStep: 'splash', locked: true });
+              } catch (err) {
+                setStatusBanner({
+                  type: 'error',
+                  text: err instanceof Error ? err.message : 'Could not delete cloud account.',
+                });
+              }
             })();
           },
         },
@@ -309,9 +355,19 @@ export default function SetupScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.profileName}>{profile.name || 'Student Chef'}</Text>
             <Text style={styles.profileMeta}>
-              {profile.email || 'Signed in'} · {profile.authProvider.toUpperCase()}
+              {cloudSessionEmail || profile.email || 'Signed in'} · {profile.authProvider.toUpperCase()}
               {profile.alcoholOffersUnlocked ? ' · 18+' : ''}
             </Text>
+            <View style={styles.cloudPill}>
+              <Ionicons
+                name={cloudSessionEmail ? 'cloud-done' : 'phone-portrait-outline'}
+                size={11}
+                color={SnitchTheme.ink}
+              />
+              <Text style={styles.cloudPillText}>
+                {cloudSessionEmail ? 'Supabase cloud synced' : 'Local device mode'}
+              </Text>
+            </View>
           </View>
           <Pressable
             onPress={handleLogOut}
@@ -553,6 +609,18 @@ export default function SetupScreen() {
         </Text>
 
         <View style={styles.accountActionsStack}>
+          <Pressable
+            onPress={() => void handleCloudSync()}
+            disabled={syncingCloud}
+            style={[styles.accountWhiteBtn, STICKER_SM]}>
+            {syncingCloud ? (
+              <ActivityIndicator size="small" color={SnitchTheme.ink} />
+            ) : (
+              <Ionicons name="cloud-download-outline" size={17} color={SnitchTheme.ink} />
+            )}
+            <Text style={styles.accountWhiteBtnText}>Sync from Supabase cloud</Text>
+          </Pressable>
+
           <Pressable onPress={handleReplayOnboarding} style={[styles.accountWhiteBtn, STICKER_SM]}>
             <Ionicons name="sparkles-outline" size={17} color={SnitchTheme.ink} />
             <Text style={styles.accountWhiteBtnText}>Replay onboarding</Text>
@@ -587,6 +655,10 @@ export default function SetupScreen() {
           setProfile(prof);
           setConfig(cfg);
           setFlowModal({ visible: false, startStep: 'radarMap', locked: false });
+          void supabase.auth
+            .getSession()
+            .then(({ data }) => setCloudSessionEmail(data.session?.user?.email ?? null))
+            .catch(() => {});
           setStatusBanner({
             type: 'success',
             text:
@@ -673,6 +745,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: SnitchTheme.muted,
+  },
+  cloudPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: SnitchTheme.ink,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 5,
+  },
+  cloudPillText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   replayBtn: {
     flexDirection: 'row',

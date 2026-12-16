@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { RECIPE_CATALOG, type CatalogDish } from '@/data/recipeCatalog';
+import { syncRecipesToCloud } from '@/services/cloudSync';
 import type { Deal, Recipe, RecipeIngredient } from '@/types';
 
 const CUSTOM_RECIPES_KEY = 'student_deals_custom_recipes_v1';
@@ -19,6 +20,7 @@ export async function getSavedCustomRecipes(): Promise<Recipe[]> {
 
 export async function saveCustomRecipes(recipes: Recipe[]): Promise<void> {
   await AsyncStorage.setItem(CUSTOM_RECIPES_KEY, JSON.stringify(recipes));
+  void syncRecipesToCloud('custom', recipes);
 }
 
 export async function getLovedRecipes(): Promise<Recipe[]> {
@@ -34,6 +36,7 @@ export async function getLovedRecipes(): Promise<Recipe[]> {
 
 export async function saveLovedRecipes(recipes: Recipe[]): Promise<void> {
   await AsyncStorage.setItem(LOVED_RECIPES_KEY, JSON.stringify(recipes));
+  void syncRecipesToCloud('loved', recipes);
 }
 
 function scoreDealFit(deal: Deal, anchorKeywords: string[]): number {

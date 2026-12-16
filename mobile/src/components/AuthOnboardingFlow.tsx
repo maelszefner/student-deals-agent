@@ -32,6 +32,13 @@ import {
   type CountryOption,
 } from '@/data/countries';
 import {
+  sendPasswordReset,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+} from '@/services/auth';
+import { hydrateAllFromCloud } from '@/services/cloudSync';
+import {
   fetchAreaSupermarkets15km,
   filterSupermarketsByRadius,
   geocodeLocation,
@@ -166,14 +173,14 @@ export function AuthOnboardingFlow({
   const [step, setStep] = useState<FlowStep>(startStep);
   const [loginIntent, setLoginIntent] = useState<'signin' | 'signup'>('signup');
   const [emailInput, setEmailInput] = useState(seedProfile.email);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authProvider, setAuthProvider] = useState<UserProfile['authProvider']>(
     seedProfile.authProvider || 'google'
   );
-  const [showGoogleChooser, setShowGoogleChooser] = useState(false);
-  const [googleEmailDraft, setGoogleEmailDraft] = useState(
-    seedProfile.email.includes('gmail') ? seedProfile.email : 'maelszefner@gmail.com'
-  );
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   const [name, setName] = useState(seedProfile.name);
   const [countryInput, setCountryInput] = useState(
@@ -254,7 +261,11 @@ export function AuthOnboardingFlow({
     if (visible) {
       setStep(startStep);
       setErrorMsg(null);
-      setShowGoogleChooser(false);
+      setInfoMsg(null);
+      setPasswordInput('');
+      setShowPassword(false);
+      setGoogleLoading(false);
+      setAuthBusy(false);
       setReceiptRevealed(false);
       setReceiptDeployed(false);
       hasAutoScannedMapRef.current = false;
@@ -263,9 +274,6 @@ export function AuthOnboardingFlow({
 
       setAuthProvider(seedProfile.authProvider || 'google');
       setEmailInput(seedProfile.email);
-      setGoogleEmailDraft(
-        seedProfile.email.includes('gmail') ? seedProfile.email : 'maelszefner@gmail.com'
-      );
       setName(seedProfile.name);
       setCountryInput(seedProfile.isSignedIn ? seedConfig.country || '' : '');
       setCountryFocused(false);
@@ -481,23 +489,31 @@ export function AuthOnboardingFlow({
     }
   };
 
-  const finalizeSignIn = async (provider: 'google' | 'email', cleanEmail: string) => {
+  const completeAuthenticatedFlow = async (
+    provider: 'google' | 'email',
+    cleanEmail: string,
+    suggestedName?: string
+  ) => {
     setAuthProvider(provider);
     setEmailInput(cleanEmail);
+    if (!name.trim() && suggestedName?.trim()) {
+      setName(suggestedName.trim());
+    }
 
     if (loginIntent === 'signin') {
-      if (seedProfile.name.trim().length >= 2) {
-        const signedProfile: UserProfile = {
-          ...seedProfile,
-          isSignedIn: true,
-          authProvider: provider,
-          email: cleanEmail,
-        };
-        await saveUserProfile(signedProfile);
-        await setOnboardingCompleted(true);
-        onComplete(signedProfile, seedConfig);
+      const hydrated = await hydrateAllFromCloud();
+      if (hydrated.onboardingCompleted && hydrated.profile) {
+        onComplete(hydrated.profile, hydrated.config ?? seedConfig);
         return;
       }
+
+      // If this device already completed onboarding locally before signing in, push it up cleanly
+      if (name.trim().length >= 2 && selectedStores.length > 0) {
+        pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
+        navigateStep('handoff', 1);
+        return;
+      }
+
       setLoginIntent('signup');
       navigateStep('name', 1);
       return;
@@ -507,29 +523,114 @@ export function AuthOnboardingFlow({
     navigateStep('handoff', 1);
   };
 
-  const handleConfirmGoogleAccount = async (chosenEmail: string) => {
-    const clean = chosenEmail.trim();
-    if (!clean || !clean.includes('@')) {
-      setErrorMsg('Enter a valid Google email address.');
-      return;
-    }
-    setGoogleLoading(true);
+  const handleGoogleOAuthPress = async () => {
+    Keyboard.dismiss();
     setErrorMsg(null);
-    setTimeout(() => {
+    setInfoMsg(null);
+    setGoogleLoading(true);
+    try {
+      const outcome = await signInWithGoogle();
+      if (outcome.cancelled) return;
+      const cleanEmail = outcome.user?.email?.trim() || '';
+      const fullName = String(
+        outcome.user?.user_metadata?.full_name || outcome.user?.user_metadata?.name || ''
+      ).trim();
+      await completeAuthenticatedFlow('google', cleanEmail, fullName);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Google sign-in failed.');
+    } finally {
       setGoogleLoading(false);
-      setShowGoogleChooser(false);
-      void finalizeSignIn('google', clean);
-    }, 300);
+    }
   };
 
-  const handleEmailSignIn = async () => {
+  const handleEmailAuthSubmit = async () => {
     Keyboard.dismiss();
-    const clean = emailInput.trim();
-    if (!clean || !clean.includes('@')) {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const clean = emailInput.trim().toLowerCase();
+    if (!clean || !clean.includes('@') || !clean.includes('.')) {
       setErrorMsg('Enter a valid email address or tap Continue with Google.');
       return;
     }
-    await finalizeSignIn('email', clean);
+    if (passwordInput.length < 6) {
+      setErrorMsg('Password must be at least 6 characters.');
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      if (loginIntent === 'signup') {
+        const outcome = await signUpWithEmail(clean, passwordInput, name);
+        if (outcome.needsEmailConfirmation) {
+          // Persist local onboarding answers now so confirming email later never loses them
+          const draftProfile: UserProfile = {
+            ...seedProfile,
+            isSignedIn: false,
+            authProvider: 'email',
+            email: clean,
+            name: name.trim() || 'Student Chef',
+            birthDay,
+            birthMonth,
+            birthYear,
+            alcoholOffersUnlocked: isAdult,
+            weeklySpend,
+            goals: goals.length > 0 ? goals : [activeReward.label],
+            foodLikes,
+          };
+          await saveUserProfile(draftProfile);
+          await saveConfig({
+            ...seedConfig,
+            city: resolvedLocation.city || locationQuery.trim() || seedConfig.city,
+            postalCode: resolvedLocation.postalCode || seedConfig.postalCode,
+            country: resolvedLocation.country || seedConfig.country,
+            currency,
+            frequency,
+            radiusKm,
+            latitude: center.lat,
+            longitude: center.lon,
+            supermarkets: selectedStores,
+            updatedAt: new Date().toISOString(),
+          });
+          setLoginIntent('signin');
+          setInfoMsg(
+            `Confirmation link sent to ${clean}. Open your email to verify, then tap Sign in below.`
+          );
+          return;
+        }
+        await completeAuthenticatedFlow('email', clean, name);
+      } else {
+        const outcome = await signInWithEmail(clean, passwordInput);
+        const fullName = String(
+          outcome.user?.user_metadata?.full_name || outcome.user?.user_metadata?.name || ''
+        ).trim();
+        await completeAuthenticatedFlow('email', outcome.user?.email || clean, fullName);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Authentication failed.';
+      if (msg.toLowerCase().includes('already registered')) {
+        setLoginIntent('signin');
+        setErrorMsg('An account with this email already exists — switched to Sign in.');
+      } else {
+        setErrorMsg(msg);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    Keyboard.dismiss();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setAuthBusy(true);
+    try {
+      await sendPasswordReset(emailInput);
+      setInfoMsg(`Password reset email sent to ${emailInput.trim().toLowerCase()}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not send password reset.');
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -818,9 +919,7 @@ export function AuthOnboardingFlow({
           : {
               isSignedIn: true,
               authProvider: authOverride?.authProvider ?? authProvider,
-              email:
-                authOverride?.email ??
-                (emailInput.trim() || googleEmailDraft || 'student@gmail.com'),
+              email: authOverride?.email ?? emailInput.trim(),
               name: name.trim() || 'Student Chef',
               birthDay,
               birthMonth,
@@ -845,7 +944,7 @@ export function AuthOnboardingFlow({
         updatedAt: new Date().toISOString(),
       };
 
-      await saveUserProfile(nextProfile);
+      await saveUserProfile(nextProfile, true);
       const updatedSignals = !isRadarOnly
         ? await reconcileDeselectedFoodLikes(seedProfile.foodLikes, nextProfile.foodLikes)
         : await getSwipeSignals();
@@ -1154,67 +1253,32 @@ export function AuthOnboardingFlow({
                     </View>
                   ) : null}
 
+                  {infoMsg ? (
+                    <View style={[styles.infoPill, STICKER_SM]}>
+                      <Text style={styles.infoPillText}>{infoMsg}</Text>
+                    </View>
+                  ) : null}
+
                   <Pressable
-                    onPress={() => {
-                      setErrorMsg(null);
-                      setShowGoogleChooser((prev) => !prev);
-                    }}
+                    onPress={() => void handleGoogleOAuthPress()}
+                    disabled={googleLoading || authBusy}
                     style={[styles.googleBtn, STICKER_CARD]}>
                     <View style={styles.googleBadge}>
                       <Text style={styles.googleG}>G</Text>
                     </View>
-                    <Text style={styles.googleBtnText}>Continue with Google</Text>
-                    <Ionicons
-                      name={showGoogleChooser ? 'chevron-up' : 'chevron-down'}
-                      size={18}
-                      color={SnitchTheme.ink}
-                    />
+                    <Text style={styles.googleBtnText}>
+                      {googleLoading ? 'Connecting Google...' : 'Continue with Google'}
+                    </Text>
+                    {googleLoading ? (
+                      <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                    ) : (
+                      <Ionicons name="arrow-forward" size={18} color={SnitchTheme.ink} />
+                    )}
                   </Pressable>
-
-                  {showGoogleChooser ? (
-                    <View style={[styles.googleChooserCard, STICKER_CARD]}>
-                      <Text style={styles.googleChooserTitle}>Choose a Google account</Text>
-                      <Pressable
-                        onPress={() => void handleConfirmGoogleAccount('maelszefner@gmail.com')}
-                        disabled={googleLoading}
-                        style={[styles.googleAccountRow, STICKER_SM]}>
-                        <View style={styles.googleAvatar}>
-                          <Text style={styles.googleAvatarText}>M</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.googleAccName}>maelszefner</Text>
-                          <Text style={styles.googleAccEmail}>maelszefner@gmail.com</Text>
-                        </View>
-                        {googleLoading ? (
-                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                        ) : (
-                          <Ionicons name="arrow-forward" size={18} color={SnitchTheme.ink} />
-                        )}
-                      </Pressable>
-
-                      <Text style={styles.googleAltLabel}>Or enter another Google email:</Text>
-                      <View style={styles.customRow}>
-                        <TextInput
-                          value={googleEmailDraft}
-                          onChangeText={setGoogleEmailDraft}
-                          placeholder="name@gmail.com"
-                          placeholderTextColor={SnitchTheme.muted}
-                          keyboardType="email-address"
-                          autoCapitalize="none"
-                          style={[styles.customInput, STICKER_SM]}
-                        />
-                        <Pressable
-                          onPress={() => void handleConfirmGoogleAccount(googleEmailDraft)}
-                          style={[styles.addChipBtn, STICKER_SM]}>
-                          <Text style={styles.addChipText}>Go</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ) : null}
 
                   <View style={styles.orRow}>
                     <View style={styles.orLine} />
-                    <Text style={styles.orText}>OR USE EMAIL</Text>
+                    <Text style={styles.orText}>OR USE EMAIL & PASSWORD</Text>
                     <View style={styles.orLine} />
                   </View>
 
@@ -1228,14 +1292,69 @@ export function AuthOnboardingFlow({
                     placeholderTextColor={SnitchTheme.muted}
                     keyboardType="email-address"
                     autoCapitalize="none"
+                    autoCorrect={false}
                     style={[styles.lavenderInput, STICKER_CARD]}
                   />
+
+                  <View style={[styles.passwordRow, STICKER_CARD]}>
+                    <TextInput
+                      value={passwordInput}
+                      onChangeText={(txt) => {
+                        setErrorMsg(null);
+                        setPasswordInput(txt);
+                      }}
+                      placeholder="Password (6+ chars)"
+                      placeholderTextColor={SnitchTheme.muted}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={styles.passwordInput}
+                    />
+                    <Pressable
+                      onPress={() => setShowPassword((prev) => !prev)}
+                      hitSlop={10}
+                      style={styles.eyeBtn}>
+                      <Ionicons
+                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                        size={20}
+                        color={SnitchTheme.ink}
+                      />
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.authLinksRow}>
+                    <Pressable
+                      onPress={() => {
+                        setErrorMsg(null);
+                        setInfoMsg(null);
+                        setLoginIntent((prev) => (prev === 'signin' ? 'signup' : 'signin'));
+                      }}>
+                      <Text style={styles.authSwitchText}>
+                        {loginIntent === 'signin'
+                          ? 'New here? Create account'
+                          : 'Already have an account? Sign in'}
+                      </Text>
+                    </Pressable>
+
+                    {loginIntent === 'signin' ? (
+                      <Pressable onPress={() => void handleForgotPassword()} disabled={authBusy}>
+                        <Text style={styles.authSwitchText}>Forgot password?</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </ScrollView>
 
                 <Pressable
-                  onPress={() => void handleEmailSignIn()}
+                  onPress={() => void handleEmailAuthSubmit()}
+                  disabled={authBusy || googleLoading}
                   style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
-                  <Text style={styles.btnPillText}>Continue with email</Text>
+                  {authBusy ? (
+                    <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                  ) : (
+                    <Text style={styles.btnPillText}>
+                      {loginIntent === 'signin' ? 'Sign in with email' : 'Create Snatch account'}
+                    </Text>
+                  )}
                 </Pressable>
               </View>
             ) : null}
@@ -2662,6 +2781,55 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     color: SnitchTheme.ink,
+  },
+  passwordRow: {
+    width: '100%',
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    height: 54,
+    paddingLeft: 22,
+    paddingRight: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  passwordInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+  },
+  eyeBtn: {
+    padding: 6,
+  },
+  authLinksRow: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    paddingHorizontal: 4,
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  authSwitchText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    textDecorationLine: 'underline',
+  },
+  infoPill: {
+    width: '100%',
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 20,
+    padding: 12,
+    marginTop: 12,
+  },
+  infoPillText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+    textAlign: 'center',
   },
   errorPill: {
     width: '100%',
