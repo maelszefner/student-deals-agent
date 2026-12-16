@@ -18,6 +18,17 @@ export interface GeocodedLocation {
   displayName: string;
 }
 
+export interface LocationSuggestion {
+  id: string;
+  primaryText: string;
+  secondaryText: string;
+  lat: number;
+  lon: number;
+  city: string;
+  postalCode: string;
+  country: string;
+}
+
 export interface MapSupermarketPin {
   id: string;
   name: string;
@@ -171,6 +182,194 @@ export async function geocodeLocation(query: string): Promise<GeocodedLocation> 
     country: addr.country || '',
     displayName: first.display_name,
   };
+}
+
+const ALLOWED_LOCATION_KEYS = new Set(['place', 'boundary', 'highway']);
+const ALLOWED_LOCATION_TYPES = new Set([
+  'city',
+  'town',
+  'village',
+  'suburb',
+  'district',
+  'locality',
+  'county',
+  'state',
+  'country',
+  'street',
+  'postcode',
+  'house',
+]);
+const REJECTED_POI_KEYS = new Set([
+  'shop',
+  'amenity',
+  'tourism',
+  'leisure',
+  'office',
+  'craft',
+  'healthcare',
+  'sport',
+  'building',
+]);
+
+export async function suggestLocations(
+  query: string,
+  bias?: { lat: number; lon: number }
+): Promise<LocationSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  const dedupePush = (list: LocationSuggestion[], seen: Set<string>, item: LocationSuggestion) => {
+    const key = `${item.primaryText.toLowerCase()}|${item.secondaryText.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push(item);
+  };
+
+  const results: LocationSuggestion[] = [];
+  const seen = new Set<string>();
+
+  try {
+    const biasParam = bias ? `&lat=${bias.lat.toFixed(4)}&lon=${bias.lon.toFixed(4)}` : '';
+    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=10${biasParam}`;
+    const resp = await fetchWithTimeout(photonUrl, { headers: { Accept: 'application/json' } }, 4500);
+    if (resp.ok) {
+      const data = (await resp.json()) as {
+        features?: Array<{
+          geometry?: { coordinates?: [number, number] };
+          properties?: {
+            osm_id?: number;
+            osm_key?: string;
+            type?: string;
+            name?: string;
+            city?: string;
+            town?: string;
+            village?: string;
+            municipality?: string;
+            state?: string;
+            postcode?: string;
+            country?: string;
+          };
+        }>;
+      };
+
+      for (let i = 0; i < (data.features?.length ?? 0); i++) {
+        const feature = data.features![i];
+        const coords = feature?.geometry?.coordinates;
+        if (!coords || coords.length < 2) continue;
+
+        const props = feature?.properties ?? {};
+        const osmKey = (props.osm_key ?? '').toLowerCase();
+        const type = (props.type ?? '').toLowerCase();
+
+        if (REJECTED_POI_KEYS.has(osmKey) && type !== 'house' && type !== 'postcode') {
+          continue;
+        }
+        if (!ALLOWED_LOCATION_KEYS.has(osmKey) && !ALLOWED_LOCATION_TYPES.has(type)) {
+          continue;
+        }
+
+        const primaryText =
+          props.name || props.city || props.town || props.village || props.postcode || trimmed;
+        const city =
+          props.city || props.town || props.village || props.municipality || props.name || props.state || trimmed;
+        const secondaryText = [
+          props.postcode,
+          props.city && props.city !== primaryText ? props.city : '',
+          props.state,
+          props.country,
+        ]
+          .filter(Boolean)
+          .join(', ');
+
+        dedupePush(results, seen, {
+          id: `ph-${props.osm_id ?? i}-${coords[1].toFixed(4)}-${coords[0].toFixed(4)}`,
+          primaryText,
+          secondaryText,
+          lat: coords[1],
+          lon: coords[0],
+          city,
+          postalCode: props.postcode || '',
+          country: props.country || '',
+        });
+
+        if (results.length >= 5) return results;
+      }
+      if (results.length > 0) return results;
+    }
+  } catch {
+    // Silent fallback to Nominatim
+  }
+
+  try {
+    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&q=${encodeURIComponent(trimmed)}`;
+    const resp = await fetchWithTimeout(
+      nomUrl,
+      {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'StudentDealsApp/1.0 (student-deals-agent)',
+        },
+      },
+      4500
+    );
+    if (!resp.ok) return results;
+
+    const rows = (await resp.json()) as Array<{
+      place_id?: number;
+      lat: string;
+      lon: string;
+      class?: string;
+      display_name: string;
+      address?: {
+        road?: string;
+        suburb?: string;
+        neighbourhood?: string;
+        city?: string;
+        town?: string;
+        village?: string;
+        municipality?: string;
+        state?: string;
+        postcode?: string;
+        country?: string;
+      };
+    }>;
+
+    const nomRejectedClasses = new Set(['shop', 'amenity', 'tourism', 'leisure', 'office']);
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (row.class && nomRejectedClasses.has(row.class.toLowerCase())) continue;
+
+      const addr = row.address ?? {};
+      const city = addr.city || addr.town || addr.village || addr.municipality || addr.state || trimmed;
+      const primaryText =
+        addr.road || addr.suburb || addr.neighbourhood || city || row.display_name.split(',')[0] || trimmed;
+      const secondaryText = [
+        addr.postcode,
+        city !== primaryText ? city : '',
+        addr.state,
+        addr.country,
+      ]
+        .filter(Boolean)
+        .join(', ');
+
+      dedupePush(results, seen, {
+        id: `nm-${row.place_id ?? i}-${row.lat}-${row.lon}`,
+        primaryText,
+        secondaryText,
+        lat: parseFloat(row.lat),
+        lon: parseFloat(row.lon),
+        city,
+        postalCode: addr.postcode || '',
+        country: addr.country || '',
+      });
+
+      if (results.length >= 5) break;
+    }
+  } catch {
+    return [];
+  }
+
+  return results;
 }
 
 export async function reverseGeocodeCoords(lat: number, lon: number): Promise<GeocodedLocation> {

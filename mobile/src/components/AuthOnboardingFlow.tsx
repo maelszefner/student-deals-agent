@@ -5,6 +5,8 @@ import {
   ActivityIndicator,
   Animated,
   Dimensions,
+  Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -30,6 +32,8 @@ import {
   geocodeLocation,
   getSeedPinsNear,
   reverseGeocodeCoords,
+  suggestLocations,
+  type LocationSuggestion,
   type MapSupermarketPin,
 } from '@/services/places';
 import {
@@ -120,6 +124,10 @@ const YEAR_ITEMS: Array<WheelItem<number>> = Array.from({ length: 38 }, (_, i) =
 
 const SPEND_VALUES = [15, 20, 25, 30, 35, 45, 55, 65, 75, 85, 95, 110, 130, 150, 175, 200];
 
+const SPLASH_HERO_IMG = require('../../assets/images/splash-hero-bag.jpg');
+const SPLASH_RAMEN_IMG = require('../../assets/images/splash-meal-ramen.jpg');
+const SPLASH_PASTA_IMG = require('../../assets/images/splash-meal-pasta.jpg');
+
 interface AuthOnboardingFlowProps {
   visible: boolean;
   initialProfile?: UserProfile;
@@ -173,6 +181,12 @@ export function AuthOnboardingFlow({
   const [locationQuery, setLocationQuery] = useState(
     [seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' ')
   );
+  const [locationFocused, setLocationFocused] = useState(false);
+  const [locationGhost, setLocationGhost] = useState('');
+  const locationGhostRef = useRef('');
+  const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const suggestReqIdRef = useRef(0);
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
   const [currency, setCurrency] = useState<UserConfig['currency']>(seedConfig.currency || 'EUR');
   const [frequency, setFrequency] = useState<ScheduleFrequency>(seedConfig.frequency || 'weekly');
@@ -238,6 +252,11 @@ export function AuthOnboardingFlow({
       setShowCustomGoal(false);
 
       setLocationQuery([seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' '));
+      setLocationFocused(false);
+      setLocationGhost('');
+      locationGhostRef.current = '';
+      setLocationSuggestions([]);
+      setLoadingSuggestions(false);
       setRadiusKm(seedConfig.radiusKm || 5);
       setCurrency(seedConfig.currency || 'EUR');
       setFrequency(seedConfig.frequency || 'weekly');
@@ -259,6 +278,11 @@ export function AuthOnboardingFlow({
     if (next === 'receipt') {
       setReceiptRevealed(false);
       setReceiptDeployed(false);
+    }
+    if (next !== 'radarMap') {
+      setLocationFocused(false);
+      setLocationSuggestions([]);
+      setLoadingSuggestions(false);
     }
     slideDirRef.current = dir;
     setStep(next);
@@ -418,6 +442,7 @@ export function AuthOnboardingFlow({
   };
 
   const handleEmailSignIn = async () => {
+    Keyboard.dismiss();
     const clean = emailInput.trim();
     if (!clean || !clean.includes('@')) {
       setErrorMsg('Enter a valid email address or tap Continue with Google.');
@@ -425,6 +450,29 @@ export function AuthOnboardingFlow({
     }
     await finalizeSignIn('email', clean);
   };
+
+  useEffect(() => {
+    if (step !== 'radarMap' || !locationFocused || locationQuery.trim().length < 2) {
+      setLocationSuggestions([]);
+      setLoadingSuggestions(false);
+      return;
+    }
+
+    const reqId = ++suggestReqIdRef.current;
+    setLoadingSuggestions(true);
+
+    const timer = setTimeout(() => {
+      void suggestLocations(locationQuery, center).then((items) => {
+        if (suggestReqIdRef.current !== reqId) return;
+        setLocationSuggestions(items);
+        setLoadingSuggestions(false);
+      });
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [step, locationFocused, locationQuery, center.lat, center.lon]);
 
   const load15kmAtCoords = async (lat: number, lon: number, autoSelect = true) => {
     setScanning(true);
@@ -490,14 +538,23 @@ export function AuthOnboardingFlow({
   };
 
   const handleSearchAddress = async () => {
-    if (!locationQuery.trim()) {
+    const activeQuery = locationQuery.trim() || locationGhostRef.current.trim();
+    if (!activeQuery) {
       setErrorMsg('Type your city, neighborhood, or postal code first.');
       return;
     }
+    Keyboard.dismiss();
+    setLocationFocused(false);
+    setLocationSuggestions([]);
+    setLoadingSuggestions(false);
     setScanning(true);
     setErrorMsg(null);
     try {
-      const geo = await geocodeLocation(locationQuery);
+      const geo = await geocodeLocation(activeQuery);
+      const displayQuery = [geo.city, geo.postalCode].filter(Boolean).join(' ') || geo.city;
+      setLocationQuery(displayQuery);
+      setLocationGhost('');
+      locationGhostRef.current = '';
       setCenter({ lat: geo.lat, lon: geo.lon });
       setResolvedLocation({
         city: geo.city,
@@ -517,6 +574,46 @@ export function AuthOnboardingFlow({
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Location search failed.');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleSelectSuggestion = async (item: LocationSuggestion) => {
+    Keyboard.dismiss();
+    suggestReqIdRef.current += 1;
+    setLocationFocused(false);
+    setLocationSuggestions([]);
+    setLoadingSuggestions(false);
+    setLocationGhost('');
+    locationGhostRef.current = '';
+
+    const displayQuery = item.postalCode
+      ? `${item.city} ${item.postalCode}`
+      : item.primaryText;
+    setLocationQuery(displayQuery);
+    setCenter({ lat: item.lat, lon: item.lon });
+    setResolvedLocation({
+      city: item.city,
+      postalCode: item.postalCode || seedConfig.postalCode,
+      country: item.country || seedConfig.country,
+    });
+
+    setScanning(true);
+    setErrorMsg(null);
+    try {
+      const instantSeed = getSeedPinsNear(item.lat, item.lon, 15.5);
+      if (instantSeed.length > 0) setAllAreaPins(instantSeed);
+
+      const pins15km = await fetchAreaSupermarkets15km(item.lat, item.lon);
+      setAllAreaPins(pins15km);
+
+      const filtered = filterSupermarketsByRadius(pins15km, radiusKm);
+      if (filtered.supermarkets.length > 0 && !filtered.fallbackUsed) {
+        setSelectedStores(filtered.supermarkets.slice(0, 4).map((s) => s.name));
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Location scan failed.');
     } finally {
       setScanning(false);
     }
@@ -722,39 +819,97 @@ export function AuthOnboardingFlow({
               opacity: fadeAnim,
               transform: [{ translateX: slideAnim }],
             }}>
-            {/* STEP 0: SNITCH-INSPIRED SPLASH */}
+            {/* STEP 0: RICH EDITORIAL SNATCH SPLASH */}
             {step === 'splash' ? (
               <View style={styles.splashWrap}>
-                <View style={styles.collageStage}>
-                  <View style={[styles.stickerPhotoA, STICKER_CARD]}>
-                    <Ionicons name="pricetag" size={34} color={SnitchTheme.ink} />
-                    <Text style={styles.stickerPhotoLabel}>-44% OFF</Text>
+                <View style={styles.splashTopBrand}>
+                  <View style={styles.brandLockupRow}>
+                    <View style={styles.brandEmblemWrap}>
+                      <View style={[styles.brandEmblemBox, STICKER_SM]}>
+                        <Ionicons name="flash" size={24} color={SnitchTheme.ink} />
+                      </View>
+                      <View style={[styles.brandEmblemBadge, STICKER_SM]}>
+                        <Text style={styles.brandEmblemBadgeText}>-40%</Text>
+                      </View>
+                    </View>
+
+                    <View>
+                      <Text style={styles.brandWordmark}>SNATCH</Text>
+                      <View style={styles.brandUnderline} />
+                    </View>
                   </View>
-                  <View style={[styles.stickerPhotoB, STICKER_CARD]}>
-                    <Ionicons name="restaurant" size={32} color={SnitchTheme.ink} />
-                    <Text style={styles.stickerPhotoLabel}>
-                      {currencySymbol}1.20 MEAL
+
+                  <View style={styles.taglineRow}>
+                    <Text style={styles.taglinePlain}>Beat grocery prices</Text>
+                    <View style={styles.lavenderHighlight}>
+                      <Text style={styles.taglineBold}>on autopilot</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.splashHeroStage}>
+                  <View style={[styles.splashHeroCard, STICKER_CARD]}>
+                    <Image
+                      source={SPLASH_HERO_IMG}
+                      style={styles.splashHeroImg}
+                      resizeMode="cover"
+                    />
+                  </View>
+
+                  <View style={[styles.splashFloatCardLeft, STICKER_SM]}>
+                    <Image
+                      source={SPLASH_RAMEN_IMG}
+                      style={styles.splashMiniThumb}
+                      resizeMode="cover"
+                    />
+                    <View>
+                      <Text style={styles.splashMiniTitle}>Teriyaki Ramen</Text>
+                      <View style={styles.splashMiniMetaRow}>
+                        <Text style={styles.splashMiniPrice}>{currencySymbol}1.85</Text>
+                        <View style={styles.splashDiscountPink}>
+                          <Text style={styles.splashDiscountPinkText}>-42%</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={[styles.splashFloatCardRight, STICKER_SM]}>
+                    <Image
+                      source={SPLASH_PASTA_IMG}
+                      style={styles.splashMiniThumb}
+                      resizeMode="cover"
+                    />
+                    <View>
+                      <Text style={styles.splashMiniTitle}>Spicy Rigatoni</Text>
+                      <View style={styles.splashMiniMetaRow}>
+                        <Text style={styles.splashMiniPrice}>{currencySymbol}1.40</Text>
+                        <View style={styles.splashDiscountLime}>
+                          <Text style={styles.splashDiscountLimeText}>-35%</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={styles.splashSavingsPill}>
+                    <Text style={styles.splashSavingsPillText}>
+                      💸 Avg. student saves {currencySymbol}1,000+/yr
                     </Text>
-                  </View>
-                  <View style={[styles.stickerPhotoC, STICKER_CARD]}>
-                    <Text style={styles.stickerEmoji}>🍜</Text>
-                  </View>
-                </View>
-
-                <View style={styles.wordmarkBlock}>
-                  <Text style={styles.wordmarkShadow}>snatch</Text>
-                  <Text style={styles.wordmarkMain}>snatch</Text>
-                </View>
-
-                <View style={styles.taglineRow}>
-                  <Text style={styles.taglinePlain}>Beat grocery prices</Text>
-                  <View style={styles.lavenderHighlight}>
-                    <Text style={styles.taglineBold}>on autopilot</Text>
                   </View>
                 </View>
 
                 <View style={styles.splashBottom}>
-                  <Text style={styles.inviteNote}>Fresh weekly flyers · Zero wasted food</Text>
+                  <View style={styles.splashFeatureRow}>
+                    <View style={[styles.splashFeaturePill, STICKER_SM]}>
+                      <Text style={styles.splashFeatureText}>📍 Local flyers</Text>
+                    </View>
+                    <View style={[styles.splashFeaturePill, STICKER_SM]}>
+                      <Text style={styles.splashFeatureText}>🍳 Swipe meals</Text>
+                    </View>
+                    <View style={[styles.splashFeaturePill, STICKER_SM]}>
+                      <Text style={styles.splashFeatureText}>⚡ Auto-drops</Text>
+                    </View>
+                  </View>
+
                   <View style={styles.splashBtnsRow}>
                     <Pressable
                       onPress={() => {
@@ -782,7 +937,7 @@ export function AuthOnboardingFlow({
               <View style={styles.stepWrap}>
                 {topHeader(false)}
                 <ScrollView
-                  keyboardShouldPersistTaps="handled"
+                  keyboardShouldPersistTaps="always"
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={styles.formTopBody}>
                   <Text style={styles.kicker}>
@@ -893,10 +1048,7 @@ export function AuthOnboardingFlow({
             {step === 'name' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.formTopBody}>
+                <View style={[styles.formTopBody, { flex: 1 }]}>
                   <Text style={styles.kicker}>Let’s begin</Text>
                   <Text style={styles.headline}>What shall we</Text>
                   <View style={styles.lavenderPillTitle}>
@@ -918,9 +1070,18 @@ export function AuthOnboardingFlow({
                     placeholder="Your first name (min 2 letters)..."
                     placeholderTextColor={SnitchTheme.muted}
                     autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={() => {
+                      if (!isNameValid) {
+                        setErrorMsg('Please enter a valid name (at least 2 characters).');
+                        return;
+                      }
+                      Keyboard.dismiss();
+                      navigateStep('dob', 1);
+                    }}
                     style={[styles.lavenderInput, STICKER_CARD, { marginTop: 22 }]}
                   />
-                </ScrollView>
+                </View>
 
                 <Pressable
                   onPress={() => {
@@ -928,6 +1089,7 @@ export function AuthOnboardingFlow({
                       setErrorMsg('Please enter a valid name (at least 2 characters).');
                       return;
                     }
+                    Keyboard.dismiss();
                     navigateStep('dob', 1);
                   }}
                   style={[
@@ -1304,35 +1466,120 @@ export function AuthOnboardingFlow({
                     </View>
                   ) : null}
 
-                  <View style={styles.mapActionsRow}>
-                    <Pressable
-                      onPress={() => void handleUseMyLocation()}
-                      disabled={locatingGps || scanning}
-                      style={[styles.gpsCompactBtn, STICKER_SM]}>
-                      {locatingGps ? (
-                        <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                      ) : (
-                        <>
-                          <Ionicons name="locate" size={16} color={SnitchTheme.ink} />
-                          <Text style={styles.gpsCompactText}>GPS</Text>
-                        </>
-                      )}
-                    </Pressable>
+                  <View style={styles.mapSearchAnchor}>
+                    <View style={styles.mapActionsRow}>
+                      <Pressable
+                        onPress={() => void handleUseMyLocation()}
+                        disabled={locatingGps || scanning}
+                        style={[styles.gpsCompactBtn, STICKER_SM]}>
+                        {locatingGps ? (
+                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                        ) : (
+                          <>
+                            <Ionicons name="locate" size={16} color={SnitchTheme.ink} />
+                            <Text style={styles.gpsCompactText}>GPS</Text>
+                          </>
+                        )}
+                      </Pressable>
 
-                    <TextInput
-                      value={locationQuery}
-                      onChangeText={setLocationQuery}
-                      placeholder="City or postal code..."
-                      placeholderTextColor={SnitchTheme.muted}
-                      style={[styles.customInput, STICKER_SM]}
-                    />
+                      <View style={[styles.mapInputWrap, STICKER_SM]}>
+                        <TextInput
+                          value={locationQuery}
+                          onChangeText={setLocationQuery}
+                          placeholder={
+                            locationFocused && locationGhost
+                              ? locationGhost
+                              : 'City or postal code...'
+                          }
+                          placeholderTextColor={
+                            locationFocused && locationGhost
+                              ? 'rgba(7, 9, 36, 0.34)'
+                              : SnitchTheme.muted
+                          }
+                          returnKeyType="search"
+                          onSubmitEditing={() => void handleSearchAddress()}
+                          onFocus={() => {
+                            if (locationQuery.trim()) {
+                              locationGhostRef.current = locationQuery;
+                              setLocationGhost(locationQuery);
+                              setLocationQuery('');
+                            } else if (!locationGhostRef.current && resolvedLocation.city) {
+                              locationGhostRef.current = resolvedLocation.city;
+                              setLocationGhost(resolvedLocation.city);
+                            }
+                            setLocationFocused(true);
+                          }}
+                          onBlur={() => {
+                            setTimeout(() => {
+                              setLocationFocused(false);
+                              setLocationSuggestions([]);
+                              setLoadingSuggestions(false);
+                              setLocationQuery((cur) =>
+                                cur.trim() ? cur : locationGhostRef.current
+                              );
+                            }, 160);
+                          }}
+                          style={styles.mapInputField}
+                        />
+                        {locationQuery.length > 0 ? (
+                          <Pressable
+                            onPress={() => {
+                              setLocationQuery('');
+                              setLocationSuggestions([]);
+                            }}
+                            hitSlop={8}
+                            style={styles.mapClearBtn}>
+                            <Ionicons name="close-circle" size={17} color={SnitchTheme.muted} />
+                          </Pressable>
+                        ) : null}
+                      </View>
 
-                    <Pressable
-                      onPress={() => void handleSearchAddress()}
-                      disabled={scanning}
-                      style={[styles.addChipBtn, STICKER_SM]}>
-                      <Ionicons name="search" size={18} color={SnitchTheme.ink} />
-                    </Pressable>
+                      <Pressable
+                        onPress={() => void handleSearchAddress()}
+                        disabled={scanning}
+                        style={[styles.addChipBtn, STICKER_SM]}>
+                        <Ionicons name="search" size={18} color={SnitchTheme.ink} />
+                      </Pressable>
+                    </View>
+
+                    {locationFocused &&
+                    (locationSuggestions.length > 0 ||
+                      (loadingSuggestions && locationQuery.trim().length >= 2)) ? (
+                      <View style={[styles.suggestionsCard, STICKER_CARD]}>
+                        {loadingSuggestions && locationSuggestions.length === 0 ? (
+                          <View style={styles.suggestionLoadingRow}>
+                            <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                            <Text style={styles.suggestionSecondary}>Searching places...</Text>
+                          </View>
+                        ) : (
+                          locationSuggestions.map((item, idx) => (
+                            <Pressable
+                              key={item.id}
+                              onPress={() => void handleSelectSuggestion(item)}
+                              style={[
+                                styles.suggestionRow,
+                                idx === locationSuggestions.length - 1 && {
+                                  borderBottomWidth: 0,
+                                },
+                              ]}>
+                              <View style={styles.suggestionPinBadge}>
+                                <Ionicons name="location" size={15} color={SnitchTheme.ink} />
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text numberOfLines={1} style={styles.suggestionPrimary}>
+                                  {item.primaryText}
+                                </Text>
+                                {item.secondaryText ? (
+                                  <Text numberOfLines={1} style={styles.suggestionSecondary}>
+                                    {item.secondaryText}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </Pressable>
+                          ))
+                        )}
+                      </View>
+                    ) : null}
                   </View>
 
                   <InteractiveMapPicker
@@ -1629,127 +1876,209 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 16,
+    paddingTop: 6,
+    paddingBottom: 4,
   },
-  collageStage: {
-    height: 210,
+  splashTopBrand: {
     width: '100%',
     alignItems: 'center',
+  },
+  brandLockupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
+  },
+  brandEmblemWrap: {
     position: 'relative',
   },
-  stickerPhotoA: {
-    position: 'absolute',
-    left: 24,
-    top: 26,
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    alignItems: 'center',
-    transform: [{ rotate: '-8deg' }],
-  },
-  stickerPhotoB: {
-    position: 'absolute',
-    right: 26,
-    top: 62,
-    backgroundColor: SnitchTheme.lavender,
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    alignItems: 'center',
-    transform: [{ rotate: '7deg' }],
-  },
-  stickerPhotoC: {
-    position: 'absolute',
-    bottom: 8,
-    backgroundColor: SnitchTheme.yellow,
-    borderRadius: 999,
-    width: 64,
-    height: 64,
+  brandEmblemBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: SnitchTheme.lime,
     alignItems: 'center',
     justifyContent: 'center',
     transform: [{ rotate: '-6deg' }],
   },
-  stickerPhotoLabel: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-    marginTop: 4,
-  },
-  stickerEmoji: {
-    fontSize: 28,
-  },
-  wordmarkBlock: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  miniTag: {
+  brandEmblemBadge: {
     position: 'absolute',
-    top: -12,
-    right: -28,
-    backgroundColor: SnitchTheme.lavender,
+    top: -6,
+    right: -10,
+    backgroundColor: SnitchTheme.pink,
     borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
     transform: [{ rotate: '8deg' }],
-    zIndex: 4,
   },
-  miniTagText: {
-    fontSize: 10,
+  brandEmblemBadgeText: {
+    fontSize: 9,
     fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  brandWordmark: {
+    fontSize: 36,
+    fontWeight: '900',
+    letterSpacing: -1,
     color: SnitchTheme.ink,
   },
-  wordmarkShadow: {
-    position: 'absolute',
-    top: 5,
-    fontSize: 64,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-    letterSpacing: -2,
-  },
-  wordmarkMain: {
-    fontSize: 64,
-    fontWeight: '900',
-    color: SnitchTheme.surface,
-    letterSpacing: -2,
-    textShadowColor: SnitchTheme.ink,
-    textShadowOffset: { width: -2, height: -2 },
-    textShadowRadius: 1,
+  brandUnderline: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lime,
+    marginTop: -4,
   },
   taglineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
     justifyContent: 'center',
+    gap: 5,
+    flexWrap: 'wrap',
+    marginTop: 10,
   },
   taglinePlain: {
-    fontSize: 20,
+    fontSize: 16.5,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
   lavenderHighlight: {
     backgroundColor: SnitchTheme.lavender,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
   taglineBold: {
-    fontSize: 20,
+    fontSize: 16.5,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
+  splashHeroStage: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    marginVertical: 8,
+  },
+  splashHeroCard: {
+    width: '74%',
+    aspectRatio: 1,
+    maxHeight: 255,
+    borderRadius: 30,
+    overflow: 'hidden',
+    backgroundColor: SnitchTheme.bg,
+  },
+  splashHeroImg: {
+    width: '100%',
+    height: '100%',
+  },
+  splashFloatCardLeft: {
+    position: 'absolute',
+    top: 12,
+    left: 2,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 18,
+    padding: 7,
+    paddingRight: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    transform: [{ rotate: '-5deg' }],
+    zIndex: 4,
+  },
+  splashFloatCardRight: {
+    position: 'absolute',
+    bottom: 28,
+    right: 2,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 18,
+    padding: 7,
+    paddingRight: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    transform: [{ rotate: '5deg' }],
+    zIndex: 4,
+  },
+  splashMiniThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+  },
+  splashMiniTitle: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  splashMiniMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  splashMiniPrice: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  splashDiscountPink: {
+    backgroundColor: SnitchTheme.pink,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  splashDiscountPinkText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  splashDiscountLime: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  splashDiscountLimeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  splashSavingsPill: {
+    position: 'absolute',
+    bottom: 4,
+    left: 8,
+    backgroundColor: SnitchTheme.ink,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    transform: [{ rotate: '-2deg' }],
+    zIndex: 5,
+  },
+  splashSavingsPillText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: SnitchTheme.lime,
+  },
   splashBottom: {
     width: '100%',
-    gap: 14,
+    gap: 12,
   },
-  inviteNote: {
-    textAlign: 'center',
-    fontSize: 13,
-    fontWeight: '700',
-    color: SnitchTheme.muted,
+  splashFeatureRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  splashFeaturePill: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  splashFeatureText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
   },
   splashBtnsRow: {
     flexDirection: 'row',
@@ -2212,10 +2541,82 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
+  mapSearchAnchor: {
+    position: 'relative',
+    zIndex: 40,
+  },
   mapActionsRow: {
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
+  },
+  mapInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    paddingLeft: 14,
+    paddingRight: 8,
+    height: 44,
+  },
+  mapInputField: {
+    flex: 1,
+    height: '100%',
+    fontSize: 14,
+    fontWeight: '700',
+    color: SnitchTheme.ink,
+  },
+  mapClearBtn: {
+    paddingLeft: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  suggestionsCard: {
+    position: 'absolute',
+    top: 50,
+    left: 0,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    overflow: 'hidden',
+    zIndex: 60,
+    elevation: 14,
+  },
+  suggestionLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(7, 9, 36, 0.08)',
+  },
+  suggestionPinBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestionPrimary: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  suggestionSecondary: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: SnitchTheme.muted,
+    marginTop: 1,
   },
   gpsCompactBtn: {
     flexDirection: 'row',
