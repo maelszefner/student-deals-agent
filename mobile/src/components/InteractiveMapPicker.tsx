@@ -131,12 +131,21 @@ export function InteractiveMapPicker({
     let radiusCircle = null;
     let pinsLayer = L.layerGroup().addTo(map);
     let lastPinSignature = '';
+    let lastCenterLat = null;
+    let lastCenterLon = null;
 
     window.updateMapState = function(state) {
       const lat = state.center.lat;
       const lon = state.center.lon;
       const radiusMeters = Math.max(300, state.radiusKm * 1000);
       const selectedSet = new Set((state.selectedNames || []).map(s => s.toLowerCase()));
+      const centerChanged = lastCenterLat === null ||
+        Math.abs(lastCenterLat - lat) > 0.0001 ||
+        Math.abs(lastCenterLon - lon) > 0.0001;
+      if (centerChanged) {
+        lastCenterLat = lat;
+        lastCenterLon = lon;
+      }
 
       if (!radiusCircle) {
         radiusCircle = L.circle([lat, lon], {
@@ -224,9 +233,9 @@ export function InteractiveMapPicker({
         });
       }
 
-      if (state.refit) {
+      if (state.refit || centerChanged) {
         map.invalidateSize(false);
-        map.setView([lat, lon], map.getZoom(), { animate: false });
+        map.setView([lat, lon], 13, { animate: false });
         map.fitBounds(radiusCircle.getBounds(), { padding: [18, 18], animate: false });
       }
     };
@@ -246,41 +255,45 @@ export function InteractiveMapPicker({
 </html>`;
   }, []);
 
-  const prevCenterRef = useRef<{ lat: number; lon: number; radiusKm: number } | null>(null);
+  const latestStateRef = useRef({ center, radiusKm, pins, selectedNames });
+  latestStateRef.current = { center, radiusKm, pins, selectedNames };
 
   useEffect(() => {
-    const prev = prevCenterRef.current;
-    const centerMoved =
-      !prev ||
-      Math.abs(prev.lat - center.lat) > 0.0001 ||
-      Math.abs(prev.lon - center.lon) > 0.0001;
-    const radiusChangedSignificantly = !prev || Math.abs(prev.radiusKm - radiusKm) >= 0.4;
-    if (centerMoved || radiusChangedSignificantly) {
-      prevCenterRef.current = { lat: center.lat, lon: center.lon, radiusKm };
-    }
+    const cur = latestStateRef.current;
+    const payload = JSON.stringify({
+      center: cur.center,
+      radiusKm: cur.radiusKm,
+      pins,
+      selectedNames,
+      refit: false,
+    });
+    webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
+  }, [pins, selectedNames]);
 
+  useEffect(() => {
+    const cur = latestStateRef.current;
     const payload = JSON.stringify({
       center,
       radiusKm,
-      pins,
-      selectedNames,
-      refit: centerMoved || radiusChangedSignificantly,
+      pins: cur.pins,
+      selectedNames: cur.selectedNames,
+      refit: true,
     });
     webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
 
-    if (!centerMoved) return;
     const retryTimer = setTimeout(() => {
+      const latest = latestStateRef.current;
       const refitPayload = JSON.stringify({
-        center,
-        radiusKm,
-        pins,
-        selectedNames,
+        center: latest.center,
+        radiusKm: latest.radiusKm,
+        pins: latest.pins,
+        selectedNames: latest.selectedNames,
         refit: true,
       });
       webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${refitPayload}); } true;`);
-    }, 180);
+    }, 280);
     return () => clearTimeout(retryTimer);
-  }, [center, radiusKm, pins, selectedNames]);
+  }, [center.lat, center.lon, radiusKm]);
 
   const handleLoadEnd = () => {
     const payload = JSON.stringify({

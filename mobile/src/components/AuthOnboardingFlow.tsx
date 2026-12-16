@@ -201,7 +201,7 @@ export function AuthOnboardingFlow({
   const locationGhostRef = useRef('');
   const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
-  const [mapSearchBottomY, setMapSearchBottomY] = useState(88);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const suggestReqIdRef = useRef(0);
   const pickingSuggestionRef = useRef(false);
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
@@ -368,6 +368,17 @@ export function AuthOnboardingFlow({
       if (deployTimer) clearTimeout(deployTimer);
     };
   }, [step, receiptHeaderY, receiptHeaderScale, receiptBodyReveal]);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvt, () => setKeyboardOpen(true));
+    const hideSub = Keyboard.addListener(hideEvt, () => setKeyboardOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     slideAnim.setValue(slideDirRef.current * 44);
@@ -953,7 +964,7 @@ export function AuthOnboardingFlow({
             styles.screen,
             {
               paddingTop: Math.max(insets.top, 20) + 10,
-              paddingBottom: Math.max(insets.bottom, 18) + 12,
+              paddingBottom: keyboardOpen ? 6 : Math.max(insets.bottom, 18) + 12,
             },
           ]}>
           <Animated.View
@@ -1193,11 +1204,7 @@ export function AuthOnboardingFlow({
             {step === 'name' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <ScrollView
-                  keyboardShouldPersistTaps="always"
-                  scrollEnabled={false}
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.formTopBody}>
+                <View style={[styles.formTopBody, { flex: 1 }]}>
                   <Text style={styles.kicker}>Let’s begin</Text>
                   <Text style={styles.headline}>What shall we</Text>
                   <View style={styles.lavenderPillTitle}>
@@ -1230,25 +1237,25 @@ export function AuthOnboardingFlow({
                     }}
                     style={[styles.lavenderInput, STICKER_CARD, { marginTop: 22 }]}
                   />
+                </View>
 
-                  <Pressable
-                    onPress={() => {
-                      if (!isNameValid) {
-                        setErrorMsg('Please enter a valid name (at least 2 characters).');
-                        return;
-                      }
-                      Keyboard.dismiss();
-                      navigateStep('country', 1);
-                    }}
-                    style={[
-                      styles.btnLimeFull,
-                      STICKER_CARD,
-                      { marginTop: 18 },
-                      !isNameValid && styles.btnDisabled,
-                    ]}>
-                    <Text style={styles.btnPillText}>Yep, that’s my name</Text>
-                  </Pressable>
-                </ScrollView>
+                <Pressable
+                  onPressIn={() => {
+                    if (!isNameValid) {
+                      setErrorMsg('Please enter a valid name (at least 2 characters).');
+                      return;
+                    }
+                    Keyboard.dismiss();
+                    navigateStep('country', 1);
+                  }}
+                  style={[
+                    styles.btnLimeFull,
+                    STICKER_CARD,
+                    { flexShrink: 0, marginTop: 6 },
+                    !isNameValid && styles.btnDisabled,
+                  ]}>
+                  <Text style={styles.btnPillText}>Yep, that’s my name</Text>
+                </Pressable>
               </View>
             ) : null}
 
@@ -1390,7 +1397,7 @@ export function AuthOnboardingFlow({
                   style={[
                     styles.btnLimeFull,
                     STICKER_CARD,
-                    { flexShrink: 0, marginTop: 4 },
+                    { flexShrink: 0, marginTop: 2 },
                     !matchedCountry && styles.btnDisabled,
                   ]}>
                   <Text style={styles.btnPillText}>
@@ -1698,7 +1705,16 @@ export function AuthOnboardingFlow({
                 <View style={styles.mapFixedBody}>
                   <View style={styles.mapTitleRow}>
                     <Text style={styles.mapHeadline}>Where do you live?</Text>
-                    {scanning ? <ActivityIndicator size="small" color={SnitchTheme.ink} /> : null}
+                    <View style={styles.mapTitleRight}>
+                      {resolvedLocation.city ? (
+                        <View style={styles.mapCityPill}>
+                          <Text style={styles.mapCityPillText} numberOfLines={1}>
+                            {resolvedLocation.city}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {scanning ? <ActivityIndicator size="small" color={SnitchTheme.ink} /> : null}
+                    </View>
                   </View>
 
                   {errorMsg ? (
@@ -1707,12 +1723,7 @@ export function AuthOnboardingFlow({
                     </View>
                   ) : null}
 
-                  <View
-                    style={styles.mapActionsRow}
-                    onLayout={(e) => {
-                      const { y, height } = e.nativeEvent.layout;
-                      setMapSearchBottomY(y + height + 6);
-                    }}>
+                  <View style={styles.mapActionsRow}>
                     <Pressable
                       onPress={() => void handleUseMyLocation()}
                       disabled={locatingGps || scanning}
@@ -1789,39 +1800,10 @@ export function AuthOnboardingFlow({
                     </Pressable>
                   </View>
 
-                  <View
-                    style={{ flex: 1 }}
-                    pointerEvents={
-                      locationFocused &&
-                      (locationSuggestions.length > 0 ||
-                        (loadingSuggestions && locationQuery.trim().length >= 2))
-                        ? 'none'
-                        : 'auto'
-                    }>
-                    <InteractiveMapPicker
-                      center={center}
-                      radiusKm={radiusKm}
-                      pins={mapPins}
-                      selectedNames={selectedStores}
-                      style={{ flex: 1 }}
-                      onToggleStore={toggleStore}
-                    />
-                  </View>
-
-                  <RadiusSlider
-                    value={radiusKm}
-                    onChange={setRadiusKm}
-                  />
-
                   {locationFocused &&
                   (locationSuggestions.length > 0 ||
                     (loadingSuggestions && locationQuery.trim().length >= 2)) ? (
-                    <View
-                      style={[
-                        styles.suggestionsCard,
-                        STICKER_CARD,
-                        { top: mapSearchBottomY },
-                      ]}>
+                    <View style={[styles.suggestionsCard, STICKER_CARD]}>
                       {loadingSuggestions && locationSuggestions.length === 0 ? (
                         <View style={styles.suggestionLoadingRow}>
                           <ActivityIndicator size="small" color={SnitchTheme.ink} />
@@ -1831,18 +1813,20 @@ export function AuthOnboardingFlow({
                         <ScrollView
                           keyboardShouldPersistTaps="always"
                           nestedScrollEnabled
-                          showsVerticalScrollIndicator={false}
-                          style={{ maxHeight: 230 }}>
+                          showsVerticalScrollIndicator={false}>
                           {locationSuggestions.map((item, idx) => (
                             <Pressable
                               key={item.id}
                               onPressIn={() => {
-                                if (pickingSuggestionRef.current) return;
                                 pickingSuggestionRef.current = true;
-                                void handleSelectSuggestion(item);
+                              }}
+                              onPressOut={() => {
                                 setTimeout(() => {
                                   pickingSuggestionRef.current = false;
-                                }, 320);
+                                }, 350);
+                              }}
+                              onPress={() => {
+                                void handleSelectSuggestion(item);
                               }}
                               style={[
                                 styles.suggestionRow,
@@ -1869,6 +1853,30 @@ export function AuthOnboardingFlow({
                       )}
                     </View>
                   ) : null}
+
+                  <View
+                    style={{ flex: 1 }}
+                    pointerEvents={
+                      locationFocused &&
+                      (locationSuggestions.length > 0 ||
+                        (loadingSuggestions && locationQuery.trim().length >= 2))
+                        ? 'none'
+                        : 'auto'
+                    }>
+                    <InteractiveMapPicker
+                      center={center}
+                      radiusKm={radiusKm}
+                      pins={mapPins}
+                      selectedNames={selectedStores}
+                      style={{ flex: 1 }}
+                      onToggleStore={toggleStore}
+                    />
+                  </View>
+
+                  <RadiusSlider
+                    value={radiusKm}
+                    onChange={setRadiusKm}
+                  />
                 </View>
 
                 {isRadarOnly ? (
@@ -2863,9 +2871,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 6,
+    gap: 8,
   },
   mapHeadline: {
-    fontSize: 24,
+    fontSize: 22,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  mapTitleRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  mapCityPill: {
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    maxWidth: 135,
+  },
+  mapCityPillText: {
+    fontSize: 11,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
@@ -2897,14 +2924,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   suggestionsCard: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     overflow: 'hidden',
-    zIndex: 80,
-    elevation: 20,
+    marginTop: 8,
+    maxHeight: 195,
   },
   suggestionLoadingRow: {
     flexDirection: 'row',
@@ -3077,7 +3101,7 @@ const styles = StyleSheet.create({
     minHeight: 0,
     overflow: 'hidden',
     paddingTop: 10,
-    paddingBottom: 10,
+    paddingBottom: 4,
   },
   countryInputWrap: {
     flexDirection: 'row',
