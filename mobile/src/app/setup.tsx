@@ -114,7 +114,7 @@ export default function SetupScreen() {
   const handleEnablePush = async () => {
     try {
       const result = await registerForPushNotificationsAsync();
-      if (result.token) {
+      if (result.permissionGranted && result.token) {
         const nextConfig: UserConfig = {
           ...config,
           expoPushToken: result.token,
@@ -122,7 +122,10 @@ export default function SetupScreen() {
         };
         setConfig(nextConfig);
         await saveConfig(nextConfig, githubToken);
-        setStatusBanner({ type: 'success', text: 'Push alerts enabled and synced!' });
+        setStatusBanner({
+          type: result.fcmConfigured ? 'success' : 'info',
+          text: result.message,
+        });
       } else {
         setStatusBanner({ type: 'info', text: result.message });
       }
@@ -547,9 +550,11 @@ export default function SetupScreen() {
         <View style={styles.radarCtaLeft}>
           <Text style={styles.radarCtaTitle}>Deal notifications</Text>
           <Text style={styles.radarCtaSub}>
-            {config.expoPushToken
-              ? 'Enabled · Tap to refresh push token'
-              : 'Tap to enable alerts for banger discounts'}
+            {config.expoPushToken?.startsWith('ExponentPushToken[')
+              ? 'Enabled (Cloud Push) · Tap to refresh token'
+              : config.expoPushToken === 'local-enabled'
+                ? 'Enabled on this device · Tap to refresh'
+                : 'Tap to enable alerts for banger discounts'}
           </Text>
         </View>
         <View
