@@ -177,10 +177,20 @@ Your task:
    exact items, sale prices, original prices, units, and valid dates.
 3. Select 6 to 12 student-friendly discounted food ingredients (proteins, carbs, vegetables,
    canned/dry staples, dairy) across the chosen supermarkets.
-4. Implement an **80/20 Explore-vs-Exploit** meal batch of **EXACTLY 5 recipes** (under 35 min prep) that
-   heavily reuse overlapping discounted ingredients:
-   - **4 Exploitation recipes (80%):** Strongly aligned to the user's `topWeightedTags`, `foodLikes`, and `goals`, while STRICTLY avoiding any tags or ingredients in `avoidedTags`.
-   - **1 Exploration Wildcard recipe (20%):** Pick a novel food style from `explorationCandidates` that the user has never tried, set `"isWildcard": true`, `"wildcardStyle": "<chosen style>"`, and `"wildcardHighlight": "<explain which discounted supermarket items make it cheap to try this week>"`.
+4. Implement an **80/20 Explore-vs-Exploit** meal batch of **EXACTLY 5 real, culinary-authentic recipes**
+   (under 35 min prep) that feel like genuine meals rather than forcing all discounted items into every dish:
+   - Use **1 or more discounted items as anchor components** (`"onSale": true`) paired with **authentic
+     everyday non-sale ingredients** (`"onSale": false, "supermarket": null` such as eggs, garlic, ginger,
+     herbs, tortillas, yogurt, soy sauce, lemon, crusty bread, etc.) needed to make each dish genuinely delicious.
+   - **Same-Supermarket Pairing Rule:** Whenever a recipe pairs **2 or more discounted ingredients**,
+     STRONGLY prioritize pairing discounted items from the **SAME supermarket chain** so the student makes
+     fewer trips (only mix chains when no compatible pair exists in one store).
+   - **4 Exploitation recipes (80%):** Strongly aligned to the user's `topWeightedTags`, `foodLikes`,
+     and `goals`, while STRICTLY avoiding any tags or ingredients in `avoidedTags`. Each recipe should be a
+     distinct cuisine/format (never repeating the same 4 deal items across dishes).
+   - **1 Exploration Wildcard recipe (20%):** Pick a novel food style from `explorationCandidates` that the
+     user has never tried, set `"isWildcard": true`, `"wildcardStyle": "<chosen style>"`, and
+     `"wildcardHighlight": "<explain which discounted supermarket items make it cheap to try this week>"`.
 5. Include structured `"tags"` (lowercase cuisine, cooking style, and key discounted ingredient tags) on EVERY recipe.
 6. Output ONLY a single valid JSON object (no surrounding commentary) matching this schema:
 {
@@ -291,8 +301,10 @@ async def run_agent(config: dict, prefs: dict) -> DealsPayload:
         f"Exploration Wildcard candidates (novel cuisines to introduce): {explore_candidates}.\n\n"
         "Find current weekly supermarket deals in this area using google_search and inspect "
         "relevant offer URLs with url_context. Populate specs and macros per 100g for every deal, "
-        "then generate an 80/20 Explore-vs-Exploit batch of 5 recipes (4 matching top-weighted tags "
-        "and 1 Wildcard exploration card from explorationCandidates) with structured tags on every recipe."
+        "then generate an 80/20 Explore-vs-Exploit batch of 5 genuinely varied, real recipes "
+        "(4 matching top-weighted tags and 1 Wildcard exploration card from explorationCandidates), "
+        "each combining 1-2 discounted anchor items (strongly prioritizing items from the SAME "
+        "supermarket chain when pairing 2+ deals) with real everyday non-sale ingredients and structured tags."
     )
 
     message = types.Content(role="user", parts=[types.Part(text=prompt)])

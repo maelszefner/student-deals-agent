@@ -554,13 +554,17 @@ export function buildPersonalizedMealDeck(
       }
     }
 
-    // 2. Discounted ingredients percentage (up to +45)
-    score += (recipe.discountedRatio ?? 50) * 0.45;
+    // 2. Anchor deal bonus (reward having 1-2 compatible deal anchors without punishing real pantry ingredients)
+    const dealCount = recipe.ingredients.filter((i) => i.onSale).length;
+    if (dealCount >= 3) score += 36;
+    else if (dealCount === 2) score += 32;
+    else if (dealCount === 1) score += 20;
 
-    // 3. Same-supermarket efficiency bonus
+    // 3. Same-supermarket pairing priority when putting ingredients together
     const storeCount = recipe.supermarketsUsed?.length ?? 0;
-    if (storeCount <= 1) score += 28;
-    else if (storeCount === 2) score += 10;
+    if (storeCount === 1) score += 34;
+    else if (storeCount === 2) score += 8;
+    else if (storeCount >= 3) score -= 6;
 
     // 4. Goals + ingredient swipe history + cost efficiency
     score += computeGoalScore(recipe, goals);

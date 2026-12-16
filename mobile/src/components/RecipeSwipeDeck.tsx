@@ -210,7 +210,7 @@ export function RecipeSwipeDeck({
     const isWildcard = Boolean(recipe.isWildcard);
     const isAlreadyLoved = lovedIds.has(recipe.id);
     const stores = recipe.supermarketsUsed ?? [];
-    const discountedPct = recipe.discountedRatio ?? 75;
+    const dealCount = recipe.ingredients.filter((i) => i.onSale).length;
     const singleStoreLabel =
       stores.length === 1
         ? `1 STORE · ${stores[0].toUpperCase()}`
@@ -270,7 +270,9 @@ export function RecipeSwipeDeck({
                 STICKER_SM,
                 { backgroundColor: SnitchTheme.yellow },
               ]}>
-              <Text style={styles.pillBadgeText}>{discountedPct}% DEALS</Text>
+              <Text style={styles.pillBadgeText}>
+                {dealCount} {dealCount === 1 ? 'DEAL ITEM' : 'DEAL ITEMS'}
+              </Text>
             </View>
 
             <View

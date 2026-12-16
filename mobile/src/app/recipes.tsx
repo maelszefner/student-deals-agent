@@ -268,7 +268,7 @@ export default function RecipesScreen() {
   const renderLovedCard = (recipe: Recipe) => {
     const isExpanded = Boolean(expandedSteps[recipe.id]);
     const macros = recipe.macros;
-    const discountPct = recipe.discountedRatio ?? 75;
+    const dealCount = recipe.ingredients.filter((i) => i.onSale).length;
 
     return (
       <View key={recipe.id} style={[styles.lovedCard, STICKER_CARD]}>
@@ -280,7 +280,9 @@ export default function RecipesScreen() {
               </Text>
             </View>
             <View style={[styles.dealsBadge, STICKER_SM]}>
-              <Text style={styles.costBadgeText}>{discountPct}% deals</Text>
+              <Text style={styles.costBadgeText}>
+                {dealCount} {dealCount === 1 ? 'deal' : 'deals'}
+              </Text>
             </View>
             {recipe.isWildcard && recipe.wildcardStyle ? (
               <View style={[styles.wildcardMiniPill, STICKER_SM]}>
