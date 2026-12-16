@@ -632,9 +632,12 @@ export function AuthOnboardingFlow({
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      if (msg.toLowerCase().includes('already registered')) {
+      if (
+        msg.toLowerCase().includes('already registered') ||
+        msg.toLowerCase().includes('already exists')
+      ) {
         setLoginIntent('signin');
-        setErrorMsg('An account with this email already exists — switched to Sign in.');
+        setErrorMsg('An account with this email already exists — sign in with Google or your password.');
       } else {
         setErrorMsg(msg);
       }

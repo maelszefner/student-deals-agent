@@ -146,29 +146,11 @@ export async function signInWithGoogle(): Promise<AuthOutcome> {
     throw new Error('Could not generate Google sign-in link.');
   }
 
-  // Pre-flight check so an unconfigured provider surfaces a clean error instead of a raw 400 JSON page
-  try {
-    const preflight = await fetch(data.url, { method: 'GET', redirect: 'manual' });
-    if (preflight.status === 400) {
-      const errBody = await preflight.text().catch(() => '');
-      if (errBody.toLowerCase().includes('not enabled') || errBody.toLowerCase().includes('unsupported provider')) {
-        throw new Error(
-          'Google Sign-In is not enabled in Supabase yet. Enable Google under Supabase Auth → Providers and add your Google OAuth Client ID & Secret.'
-        );
-      }
-      throw new Error('Google Sign-In returned HTTP 400. Check your Supabase Google OAuth configuration.');
-    }
-  } catch (preErr) {
-    if (preErr instanceof Error && (preErr.message.includes('Google Sign-In') || preErr.message.includes('Supabase'))) {
-      throw preErr;
-    }
-  }
-
   const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_REDIRECT_URI, {
     showInRecents: true,
   });
 
-  if (result.type === 'cancel' || result.type === 'dismiss') {
+  if (result.type === 'cancel') {
     return { cancelled: true };
   }
 
@@ -179,13 +161,20 @@ export async function signInWithGoogle(): Promise<AuthOutcome> {
     }
   }
 
-  // Fallback: check whether session was updated via Auth state or URL handler
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (sessionData.session) {
-    return { user: sessionData.session.user, session: sessionData.session };
+  // Fallback: wait briefly for an in-flight deep-link PKCE exchange via auth/callback or Linking
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session) {
+      return { user: sessionData.session.user, session: sessionData.session };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
   }
 
-  throw new Error('Google sign-in did not complete. Check your Supabase Google OAuth credentials.');
+  if (result.type === 'dismiss') {
+    return { cancelled: true };
+  }
+
+  throw new Error('Google sign-in did not complete. Please try again.');
 }
 
 export async function signUpWithEmail(
@@ -207,6 +196,12 @@ export async function signUpWithEmail(
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  // Supabase returns HTTP 200 with an empty `identities` array (and sends NO email)
+  // when signUp() is called for an email that already has an account (e.g. via Google).
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw new Error('An account with this email already exists.');
   }
 
   if (data.session?.access_token && data.session?.refresh_token) {
