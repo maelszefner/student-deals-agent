@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -51,6 +52,8 @@ export function WheelPicker<T extends string | number>({
 
   const scrollY = useRef(new Animated.Value(initialVirtualIndex * ITEM_HEIGHT)).current;
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const webSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isProgrammaticSnapRef = useRef(false);
 
   useEffect(() => {
     const startY = initialVirtualIndex * ITEM_HEIGHT;
@@ -62,7 +65,10 @@ export function WheelPicker<T extends string | number>({
       });
       scrollY.setValue(startY);
     }, 30);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (webSettleTimerRef.current) clearTimeout(webSettleTimerRef.current);
+    };
   }, []);
 
   const commitOffset = (offsetY: number) => {
@@ -101,6 +107,26 @@ export function WheelPicker<T extends string | number>({
     }
   };
 
+  const handleWebScrollSettle = (offsetY: number) => {
+    if (Platform.OS !== 'web') return;
+    if (webSettleTimerRef.current) {
+      clearTimeout(webSettleTimerRef.current);
+    }
+    webSettleTimerRef.current = setTimeout(() => {
+      if (isProgrammaticSnapRef.current) return;
+      const snappedIdx = Math.round(offsetY / ITEM_HEIGHT);
+      const snappedY = snappedIdx * ITEM_HEIGHT;
+      if (Math.abs(offsetY - snappedY) > 1.5) {
+        isProgrammaticSnapRef.current = true;
+        scrollRef.current?.scrollTo({ y: snappedY, animated: true });
+        setTimeout(() => {
+          isProgrammaticSnapRef.current = false;
+        }, 160);
+      }
+      commitOffset(snappedY);
+    }, 120);
+  };
+
   return (
     <View style={[styles.container, { width, height: ITEM_HEIGHT * VISIBLE_ITEMS }]}>
       <View pointerEvents="none" style={styles.highlightBand} />
@@ -115,9 +141,15 @@ export function WheelPicker<T extends string | number>({
         onMomentumScrollEnd={handleMomentumEnd}
         onScrollEndDrag={handleScrollEndDrag}
         scrollEventThrottle={16}
+        style={Platform.OS === 'web' ? ({ scrollSnapType: 'y mandatory' } as never) : undefined}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
+          {
+            useNativeDriver: Platform.OS !== 'web',
+            listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+              handleWebScrollSettle(e.nativeEvent.contentOffset.y);
+            },
+          }
         )}>
         <View style={{ height: ITEM_HEIGHT * 2 }} />
         {renderedItems.map((item, virtualIndex) => {

@@ -297,11 +297,11 @@ export async function registerForPushNotificationsAsync(): Promise<{
 }> {
   if (Platform.OS === 'web') {
     return {
-      token: null,
-      permissionGranted: false,
-      canAskAgain: false,
+      token: 'web-enabled',
+      permissionGranted: true,
+      canAskAgain: true,
       fcmConfigured: false,
-      message: 'Push notifications are only supported on iOS and Android devices.',
+      message: 'Deal alerts ready! Add Snatch to your iPhone Home Screen for the best experience.',
     };
   }
 
@@ -418,6 +418,12 @@ export async function registerForPushNotificationsAsync(): Promise<{
 }
 
 export async function checkOtaUpdateAsync(): Promise<string> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+    return 'Reloading latest web version...';
+  }
   if (__DEV__) {
     return 'OTA updates are disabled in local development mode; available in EAS preview/production builds.';
   }

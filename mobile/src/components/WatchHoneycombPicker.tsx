@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useMemo, useRef } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -290,7 +291,12 @@ export function WatchHoneycombPicker({
   return (
     <View style={styles.root}>
       <GestureDetector gesture={panGesture}>
-        <View style={styles.watchFace} onLayout={handleLayout}>
+        <View
+          style={[
+            styles.watchFace,
+            Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'grab' } as never) : null,
+          ]}
+          onLayout={handleLayout}>
           <View style={styles.canvas} pointerEvents="box-none">
             {placed.map((item) => (
               <WatchBubbleItem

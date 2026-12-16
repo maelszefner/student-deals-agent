@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   PanResponder,
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -25,6 +26,7 @@ export function RadiusSlider({
   onRelease,
 }: RadiusSliderProps) {
   const [trackWidth, setTrackWidth] = useState(260);
+  const trackRef = useRef<React.ComponentRef<typeof View>>(null);
   const trackWidthRef = useRef(260);
   const startRatioRef = useRef(0);
   const latestValueRef = useRef(value);
@@ -50,7 +52,25 @@ export function RadiusSlider({
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (evt) => {
           const w = Math.max(120, trackWidthRef.current);
-          const tapRatio = Math.max(0, Math.min(1, evt.nativeEvent.locationX / w));
+          const nativeEvt = evt.nativeEvent as unknown as {
+            locationX?: number;
+            offsetX?: number;
+            pageX?: number;
+          };
+          let localX = nativeEvt.locationX;
+          if (typeof localX !== 'number' || Number.isNaN(localX)) {
+            if (typeof nativeEvt.offsetX === 'number' && !Number.isNaN(nativeEvt.offsetX)) {
+              localX = nativeEvt.offsetX;
+            } else if (Platform.OS === 'web' && typeof nativeEvt.pageX === 'number') {
+              const rect = (
+                trackRef.current as unknown as { getBoundingClientRect?: () => { left: number } } | null
+              )?.getBoundingClientRect?.();
+              localX = rect ? nativeEvt.pageX - rect.left : w * 0.5;
+            } else {
+              localX = 0;
+            }
+          }
+          const tapRatio = Math.max(0, Math.min(1, localX / w));
           startRatioRef.current = tapRatio;
           const nextKm = ratioToKm(tapRatio);
           if (nextKm !== latestValueRef.current) {
@@ -98,9 +118,13 @@ export function RadiusSlider({
       </View>
 
       <View
+        ref={trackRef}
         onLayout={handleTrackLayout}
         {...panResponder.panHandlers}
-        style={styles.trackTouchArea}>
+        style={[
+          styles.trackTouchArea,
+          Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as never) : null,
+        ]}>
         <View pointerEvents="none" style={styles.trackBg}>
           <View style={[styles.trackFill, { width: `${pct}%` }]} />
         </View>

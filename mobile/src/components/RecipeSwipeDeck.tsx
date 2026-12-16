@@ -5,6 +5,7 @@ import {
   Dimensions,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -449,6 +450,7 @@ export function RecipeSwipeDeck({
           style={[
             styles.cardShell,
             STICKER_CARD,
+            Platform.OS === 'web' ? ({ touchAction: 'pan-y', userSelect: 'none', cursor: 'grab' } as never) : null,
             {
               transform: [
                 { translateX: position.x },

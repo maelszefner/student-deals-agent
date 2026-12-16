@@ -1,8 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { WebView } from 'react-native-webview';
-import type { WebViewMessageEvent } from 'react-native-webview';
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import type { WebView as WebViewType, WebViewMessageEvent } from 'react-native-webview';
+
+const NativeWebView =
+  Platform.OS === 'web'
+    ? null
+    : (require('react-native-webview') as typeof import('react-native-webview')).WebView;
 
 import type { MapSupermarketPin } from '@/services/places';
 import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
@@ -26,7 +30,8 @@ export function InteractiveMapPicker({
   style,
   onToggleStore,
 }: InteractiveMapPickerProps) {
-  const webViewRef = useRef<WebView<Record<string, unknown>>>(null);
+  const webViewRef = useRef<WebViewType<Record<string, unknown>>>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [inspectedPin, setInspectedPin] = useState<MapSupermarketPin | null>(null);
 
   const html = useMemo(() => {
@@ -134,6 +139,21 @@ export function InteractiveMapPicker({
     let lastCenterLat = null;
     let lastCenterLon = null;
 
+    function postToApp(msg) {
+      var str = JSON.stringify(msg);
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(str);
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ __snatchMap: true, payload: str }, '*');
+      }
+    }
+
+    window.addEventListener('message', function(ev) {
+      if (ev.data && ev.data.__snatchMapUpdate && window.updateMapState) {
+        window.updateMapState(ev.data.state);
+      }
+    });
+
     window.updateMapState = function(state) {
       const lat = state.center.lat;
       const lon = state.center.lon;
@@ -196,21 +216,23 @@ export function InteractiveMapPicker({
             if (!el) return;
             let holdTimer = null;
             let didHold = false;
+            let lastTouchEndTs = 0;
 
             el.addEventListener('touchstart', function(e) {
               e.stopPropagation();
               didHold = false;
               holdTimer = setTimeout(function() {
                 didHold = true;
-                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'inspectStore', pin: pin }));
+                postToApp({ type: 'inspectStore', pin: pin });
               }, 340);
             }, { passive: true });
 
             el.addEventListener('touchend', function(e) {
               e.stopPropagation();
+              lastTouchEndTs = Date.now();
               if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
               if (!didHold) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'toggleStore', name: pin.name }));
+                postToApp({ type: 'toggleStore', name: pin.name });
               }
             });
 
@@ -218,10 +240,16 @@ export function InteractiveMapPicker({
               if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
             });
 
+            el.addEventListener('click', function(e) {
+              e.stopPropagation();
+              if (Date.now() - lastTouchEndTs < 450) return;
+              postToApp({ type: 'toggleStore', name: pin.name });
+            });
+
             el.addEventListener('contextmenu', function(e) {
               e.preventDefault();
               e.stopPropagation();
-              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'inspectStore', pin: pin }));
+              postToApp({ type: 'inspectStore', pin: pin });
             });
           });
 
@@ -258,57 +286,69 @@ export function InteractiveMapPicker({
   const latestStateRef = useRef({ center, radiusKm, pins, selectedNames });
   latestStateRef.current = { center, radiusKm, pins, selectedNames };
 
+  const pushStateToMap = (state: {
+    center: { lat: number; lon: number };
+    radiusKm: number;
+    pins: MapSupermarketPin[];
+    selectedNames: string[];
+    refit: boolean;
+  }) => {
+    if (Platform.OS === 'web') {
+      iframeRef.current?.contentWindow?.postMessage({ __snatchMapUpdate: true, state }, '*');
+      return;
+    }
+    const payload = JSON.stringify(state);
+    webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
+  };
+
   useEffect(() => {
     const cur = latestStateRef.current;
-    const payload = JSON.stringify({
+    pushStateToMap({
       center: cur.center,
       radiusKm: cur.radiusKm,
       pins,
       selectedNames,
       refit: false,
     });
-    webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
   }, [pins, selectedNames]);
 
   useEffect(() => {
     const cur = latestStateRef.current;
-    const payload = JSON.stringify({
+    pushStateToMap({
       center,
       radiusKm,
       pins: cur.pins,
       selectedNames: cur.selectedNames,
       refit: true,
     });
-    webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
 
     const retryTimer = setTimeout(() => {
       const latest = latestStateRef.current;
-      const refitPayload = JSON.stringify({
+      pushStateToMap({
         center: latest.center,
         radiusKm: latest.radiusKm,
         pins: latest.pins,
         selectedNames: latest.selectedNames,
         refit: true,
       });
-      webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${refitPayload}); } true;`);
     }, 280);
     return () => clearTimeout(retryTimer);
   }, [center.lat, center.lon, radiusKm]);
 
   const handleLoadEnd = () => {
-    const payload = JSON.stringify({
-      center,
-      radiusKm,
-      pins,
-      selectedNames,
+    const latest = latestStateRef.current;
+    pushStateToMap({
+      center: latest.center,
+      radiusKm: latest.radiusKm,
+      pins: latest.pins,
+      selectedNames: latest.selectedNames,
       refit: true,
     });
-    webViewRef.current?.injectJavaScript(`if (window.updateMapState) { window.updateMapState(${payload}); } true;`);
   };
 
-  const handleMessage = (event: WebViewMessageEvent) => {
+  const handlePayloadString = (raw: string) => {
     try {
-      const msg = JSON.parse(event.nativeEvent.data) as
+      const msg = JSON.parse(raw) as
         | { type: 'toggleStore'; name: string }
         | { type: 'inspectStore'; pin: MapSupermarketPin };
 
@@ -322,24 +362,56 @@ export function InteractiveMapPicker({
     }
   };
 
+  const handleMessage = (event: WebViewMessageEvent) => {
+    handlePayloadString(event.nativeEvent.data);
+  };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const listener = (ev: MessageEvent) => {
+      const data = ev.data as { __snatchMap?: boolean; payload?: string } | null;
+      if (data && data.__snatchMap && typeof data.payload === 'string') {
+        handlePayloadString(data.payload);
+      }
+    };
+    window.addEventListener('message', listener);
+    return () => window.removeEventListener('message', listener);
+  });
+
   const inspectedSelected = inspectedPin
     ? selectedNames.some((n) => n.toLowerCase() === inspectedPin.name.toLowerCase())
     : false;
 
   return (
     <View style={[styles.wrapper, STICKER_CARD, height ? { height } : null, style]}>
-      <WebView<Record<string, unknown>>
-        ref={webViewRef}
-        originWhitelist={['*']}
-        source={{ html, baseUrl: 'https://maelszefner.github.io' }}
-        style={styles.webview}
-        onLoadEnd={handleLoadEnd}
-        onMessage={handleMessage}
-        javaScriptEnabled
-        domStorageEnabled
-        mixedContentMode="compatibility"
-        nestedScrollEnabled
-      />
+      {Platform.OS === 'web' ? (
+        <iframe
+          ref={iframeRef}
+          srcDoc={html}
+          onLoad={handleLoadEnd}
+          title="Supermarket Map"
+          style={{
+            width: '100%',
+            height: '100%',
+            border: 'none',
+            flex: 1,
+            backgroundColor: '#EBF5CE',
+          }}
+        />
+      ) : NativeWebView ? (
+        <NativeWebView
+          ref={webViewRef}
+          originWhitelist={['*']}
+          source={{ html, baseUrl: 'https://maelszefner.github.io' }}
+          style={styles.webview}
+          onLoadEnd={handleLoadEnd}
+          onMessage={handleMessage}
+          javaScriptEnabled
+          domStorageEnabled
+          mixedContentMode="compatibility"
+          nestedScrollEnabled
+        />
+      ) : null}
 
       {inspectedPin ? (
         <View style={[styles.calloutCard, STICKER_CARD]}>

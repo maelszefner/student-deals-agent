@@ -1,0 +1,25 @@
+{
+  "name": "Snatch — Grocery Deals on Autopilot",
+  "short_name": "Snatch",
+  "description": "Live local supermarket discounts & budget student recipes matched to your taste.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5FDE0",
+  "theme_color": "#F5FDE0",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

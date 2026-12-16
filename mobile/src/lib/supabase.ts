@@ -11,11 +11,21 @@ export const SUPABASE_PUBLISHABLE_KEY =
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   'sb_publishable_ixjh45kpO-mgAB7DGLsZAw_RQY540Oa';
 
+const isServerRender = Platform.OS === 'web' && typeof window === 'undefined';
+
+const safeAuthStorage = isServerRender
+  ? {
+      getItem: async () => null,
+      setItem: async () => {},
+      removeItem: async () => {},
+    }
+  : AsyncStorage;
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
+    storage: safeAuthStorage,
+    autoRefreshToken: !isServerRender,
+    persistSession: !isServerRender,
     detectSessionInUrl: false,
     flowType: 'pkce',
   },
@@ -29,6 +39,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
  */
 export const supabaseEmailOtp = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
+    storage: safeAuthStorage,
     persistSession: false,
     autoRefreshToken: false,
     detectSessionInUrl: false,

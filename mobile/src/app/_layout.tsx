@@ -5,7 +5,7 @@ import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -22,14 +22,16 @@ import { fetchConfig, hasCompletedOnboarding } from '@/storage';
 import { SnitchTheme, STICKER_CARD } from '@/theme';
 import type { UserConfig, UserProfile } from '@/types';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -111,10 +113,16 @@ function AppNavigator() {
     let active = true;
 
     const bootstrapSession = async () => {
-      const initialUrl = await Linking.getInitialURL().catch(() => null);
+      const webHref =
+        Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.href : null;
+      const initialUrl = webHref || (await Linking.getInitialURL().catch(() => null));
       if (initialUrl && (initialUrl.includes('auth/callback') || initialUrl.includes('access_token=') || initialUrl.includes('code='))) {
         try {
           await completeAuthFromUrl(initialUrl);
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            const cleanUrl = window.location.pathname;
+            window.history.replaceState({}, '', cleanUrl);
+          }
         } catch {
           // Ignore malformed initial auth callback
         }

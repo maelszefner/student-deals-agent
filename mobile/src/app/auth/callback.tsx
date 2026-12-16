@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { completeAuthFromUrl } from '@/services/auth';
@@ -21,7 +21,15 @@ export default function AuthCallbackScreen() {
 
         const { data: existing } = await supabase.auth.getSession();
         if (!existing.session) {
-          const urlToProcess = incomingUrl || (await Linking.getInitialURL().catch(() => null));
+          const webUrl =
+            Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.href : null;
+          const hasTokensInIncoming = Boolean(
+            incomingUrl && (incomingUrl.includes('code=') || incomingUrl.includes('access_token='))
+          );
+          const urlToProcess =
+            (hasTokensInIncoming ? incomingUrl : webUrl) ||
+            incomingUrl ||
+            (await Linking.getInitialURL().catch(() => null));
           if (urlToProcess) {
             await completeAuthFromUrl(urlToProcess).catch(() => {});
           }

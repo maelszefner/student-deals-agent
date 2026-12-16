@@ -1,11 +1,22 @@
 import * as WebBrowser from 'expo-web-browser';
 import type { Session, User } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 
 import { supabase, supabaseEmailOtp } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export const AUTH_REDIRECT_URI = 'studentdeals://auth/callback';
+
+export function getAuthRedirectUri(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const prefix = window.location.pathname.startsWith('/student-deals-agent')
+      ? '/student-deals-agent'
+      : '';
+    return `${window.location.origin}${prefix}/auth/callback`;
+  }
+  return AUTH_REDIRECT_URI;
+}
 
 export interface AuthOutcome {
   user?: User;
@@ -84,10 +95,36 @@ export async function completeAuthFromUrl(url: string): Promise<AuthOutcome | nu
 }
 
 export async function signInWithGoogle(): Promise<AuthOutcome> {
+  const redirectTo = getAuthRedirectUri();
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'select_account',
+        },
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    if (!data?.url) {
+      throw new Error('Could not generate Google sign-in link.');
+    }
+
+    window.location.assign(data.url);
+    return { cancelled: true };
+  }
+
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: AUTH_REDIRECT_URI,
+      redirectTo,
       skipBrowserRedirect: true,
       queryParams: {
         access_type: 'offline',
@@ -164,7 +201,7 @@ export async function signUpWithEmail(
     password,
     options: {
       data: cleanName ? { full_name: cleanName } : undefined,
-      emailRedirectTo: AUTH_REDIRECT_URI,
+      emailRedirectTo: getAuthRedirectUri(),
     },
   });
 
@@ -217,7 +254,7 @@ export async function resendSignupCode(email: string): Promise<void> {
   const { error } = await supabaseEmailOtp.auth.resend({
     type: 'signup',
     email: cleanEmail,
-    options: { emailRedirectTo: AUTH_REDIRECT_URI },
+    options: { emailRedirectTo: getAuthRedirectUri() },
   });
   if (error) {
     throw new Error(error.message);
@@ -248,7 +285,7 @@ export async function sendPasswordReset(email: string): Promise<void> {
     throw new Error('Enter your account email first to reset your password.');
   }
   const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-    redirectTo: AUTH_REDIRECT_URI,
+    redirectTo: getAuthRedirectUri(),
   });
   if (error) {
     throw new Error(error.message);
