@@ -14,11 +14,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InteractiveMapPicker } from '@/components/InteractiveMapPicker';
 import { RadiusSlider } from '@/components/RadiusSlider';
 import { ThermalReceipt } from '@/components/ThermalReceipt';
+import { WatchHoneycombPicker } from '@/components/WatchHoneycombPicker';
 import { WheelPicker, type WheelItem } from '@/components/WheelPicker';
 import { CURRENCY_OPTIONS, DEFAULT_CONFIG } from '@/config';
 import {
@@ -112,7 +114,7 @@ interface AuthOnboardingFlowProps {
   initialProfile?: UserProfile;
   initialConfig?: UserConfig;
   startStep?: FlowStep;
-  mode?: 'onboarding' | 'radarOnly';
+  mode?: 'onboarding' | 'radarOnly' | 'foodLikesOnly';
   onComplete: (profile: UserProfile, config: UserConfig) => void;
   onDismiss?: () => void;
 }
@@ -130,6 +132,7 @@ export function AuthOnboardingFlow({
   const seedProfile = initialProfile ?? DEFAULT_USER_PROFILE;
   const seedConfig = initialConfig ?? DEFAULT_CONFIG;
   const isRadarOnly = mode === 'radarOnly' || (startStep === 'radarMap' && Boolean(onDismiss));
+  const isFoodLikesOnly = mode === 'foodLikesOnly';
 
   const [step, setStep] = useState<FlowStep>(startStep);
   const [loginIntent, setLoginIntent] = useState<'signin' | 'signup'>('signup');
@@ -279,6 +282,10 @@ export function AuthOnboardingFlow({
 
   const goBack = () => {
     setErrorMsg(null);
+    if (isFoodLikesOnly) {
+      onDismiss?.();
+      return;
+    }
     if (isRadarOnly) {
       if (step === 'radarStores') {
         navigateStep('radarMap', -1);
@@ -479,24 +486,30 @@ export function AuthOnboardingFlow({
     setSaving(true);
     setErrorMsg(null);
     try {
-      const nextProfile: UserProfile = isRadarOnly
+      const nextProfile: UserProfile = isFoodLikesOnly
         ? {
             ...seedProfile,
             isSignedIn: true,
-          }
-        : {
-            isSignedIn: true,
-            authProvider,
-            email: emailInput.trim() || googleEmailDraft || 'student@gmail.com',
-            name: name.trim() || 'Student Chef',
-            birthDay,
-            birthMonth,
-            birthYear,
-            alcoholOffersUnlocked: isAdult,
-            weeklySpend,
-            goals,
             foodLikes,
-          };
+          }
+        : isRadarOnly
+          ? {
+              ...seedProfile,
+              isSignedIn: true,
+            }
+          : {
+              isSignedIn: true,
+              authProvider,
+              email: emailInput.trim() || googleEmailDraft || 'student@gmail.com',
+              name: name.trim() || 'Student Chef',
+              birthDay,
+              birthMonth,
+              birthYear,
+              alcoholOffersUnlocked: isAdult,
+              weeklySpend,
+              goals,
+              foodLikes,
+            };
 
       const nextConfig: UserConfig = {
         ...seedConfig,
@@ -525,6 +538,25 @@ export function AuthOnboardingFlow({
   };
 
   const topHeader = (showProgress: boolean) => {
+    if (isFoodLikesOnly) {
+      return (
+        <View style={styles.topNavRow}>
+          <Pressable
+            onPress={() => onDismiss?.()}
+            style={[styles.circleBackBtn, STICKER_SM]}
+            hitSlop={10}>
+            <Ionicons name="close" size={20} color={SnitchTheme.ink} />
+          </Pressable>
+
+          <View style={[styles.radarHeaderPill, STICKER_SM]}>
+            <Text style={styles.radarHeaderPillText}>Meal Preferences</Text>
+          </View>
+
+          <View style={{ width: 40 }} />
+        </View>
+      );
+    }
+
     if (isRadarOnly) {
       return (
         <View style={styles.topNavRow}>
@@ -595,9 +627,10 @@ export function AuthOnboardingFlow({
 
   return (
     <Modal visible={visible} animationType="fade" statusBarTranslucent onRequestClose={goBack}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}>
         <View
           style={[
             styles.screen,
@@ -1071,71 +1104,66 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 7: FOOD LIKES */}
+            {/* STEP 7: APPLE WATCH HONEYCOMB FOOD LIKES */}
             {step === 'foodLikes' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.scrollStep}>
-                  <Text style={styles.kicker}>Feed the meal engine</Text>
-                  <Text style={styles.headline}>What food do you</Text>
-                  <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>actually love?</Text>
+                <View style={styles.watchStepBody}>
+                  <View style={styles.watchTitleBlock}>
+                    <Text style={styles.watchHeadline}>Pick your cooking styles</Text>
+                    <Text style={styles.watchSub}>
+                      Center enlarges what you focus on — tap 1+ styles for your recipe deck.
+                    </Text>
                   </View>
-                  <Text style={styles.subExplain}>
-                    Pick at least 1 favorite. Combined with your goals & swipes, this builds your deck.
-                  </Text>
 
                   {errorMsg ? (
-                    <View style={[styles.errorPill, STICKER_SM]}>
+                    <View style={[styles.errorPill, STICKER_SM, { marginVertical: 4 }]}>
                       <Text style={styles.errorPillText}>{errorMsg}</Text>
                     </View>
                   ) : null}
 
-                  <View style={styles.foodGrid}>
-                    {FOOD_LIKE_OPTIONS.map((f) => {
-                      const selected = foodLikes.includes(f.label);
-                      return (
-                        <Pressable
-                          key={f.id}
-                          onPress={() => {
-                            setErrorMsg(null);
-                            setFoodLikes((prev) =>
-                              prev.includes(f.label)
-                                ? prev.filter((item) => item !== f.label)
-                                : [...prev, f.label]
-                            );
-                          }}
-                          style={[
-                            styles.foodChip,
-                            STICKER_SM,
-                            selected && { backgroundColor: SnitchTheme.lime },
-                          ]}>
-                          <Text style={styles.foodEmoji}>{f.emoji}</Text>
-                          <Text style={styles.foodLabel}>{f.label}</Text>
-                        </Pressable>
+                  <WatchHoneycombPicker
+                    options={FOOD_LIKE_OPTIONS}
+                    selectedLabels={foodLikes}
+                    onToggle={(label) => {
+                      setErrorMsg(null);
+                      setFoodLikes((prev) =>
+                        prev.includes(label)
+                          ? prev.filter((item) => item !== label)
+                          : [...prev, label]
                       );
-                    })}
-                  </View>
-                </ScrollView>
+                    }}
+                  />
+                </View>
 
                 <Pressable
                   onPress={() => {
                     if (foodLikes.length === 0) {
-                      setErrorMsg('Pick at least 1 food style you enjoy.');
+                      setErrorMsg('Pick at least 1 cooking style you enjoy.');
                       return;
                     }
-                    navigateStep('radarMap', 1);
+                    if (isFoodLikesOnly) {
+                      void handleFinishAll();
+                    } else {
+                      navigateStep('radarMap', 1);
+                    }
                   }}
+                  disabled={saving}
                   style={[
                     styles.btnLimeFull,
                     STICKER_CARD,
                     foodLikes.length === 0 && styles.btnDisabled,
+                    { marginTop: 8 },
                   ]}>
-                  <Text style={styles.btnPillText}>
-                    Next: Set my area ({foodLikes.length})
-                  </Text>
+                  {saving ? (
+                    <ActivityIndicator color={SnitchTheme.ink} />
+                  ) : (
+                    <Text style={styles.btnPillText}>
+                      {isFoodLikesOnly
+                        ? `Save preferences (${foodLikes.length})`
+                        : `Next: Set my area (${foodLikes.length})`}
+                    </Text>
+                  )}
                 </Pressable>
               </View>
             ) : null}
@@ -1426,6 +1454,7 @@ export function AuthOnboardingFlow({
           </Animated.View>
         </View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -1657,6 +1686,27 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingTop: 4,
+  },
+  watchStepBody: {
+    flex: 1,
+    gap: 8,
+  },
+  watchTitleBlock: {
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  watchHeadline: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    textAlign: 'center',
+  },
+  watchSub: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+    textAlign: 'center',
+    marginTop: 2,
   },
   scrollStep: {
     paddingBottom: 20,

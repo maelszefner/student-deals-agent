@@ -59,7 +59,7 @@ export default function SetupScreen() {
   const [checkingOta, setCheckingOta] = useState(false);
   const [flowModal, setFlowModal] = useState<{
     visible: boolean;
-    startStep: 'splash' | 'name' | 'radarMap';
+    startStep: 'splash' | 'name' | 'radarMap' | 'foodLikes';
     locked: boolean;
   }>({ visible: false, startStep: 'radarMap', locked: false });
   const [statusBanner, setStatusBanner] = useState<{
@@ -327,6 +327,22 @@ export default function SetupScreen() {
         </View>
       </Pressable>
 
+      <Pressable
+        onPress={() => setFlowModal({ visible: true, startStep: 'foodLikes', locked: false })}
+        style={[styles.radarCtaCard, STICKER_CARD, { backgroundColor: SnitchTheme.lavender }]}>
+        <View style={styles.radarCtaLeft}>
+          <Text style={styles.radarCtaTitle}>Meal preferences</Text>
+          <Text style={styles.radarCtaSub}>
+            {profile.foodLikes.length > 0
+              ? `${profile.foodLikes.length} cooking styles picked · Tap to explore 61 styles`
+              : 'Explore 61 cooking styles in the honeycomb picker'}
+          </Text>
+        </View>
+        <View style={[styles.radarIconBox, STICKER_SM]}>
+          <Ionicons name="grid" size={20} color={SnitchTheme.ink} />
+        </View>
+      </Pressable>
+
       <View style={[styles.card, STICKER_CARD]}>
         <Text style={styles.cardTitle}>Location, radius & currency</Text>
         <Text style={styles.label}>CITY</Text>
@@ -550,14 +566,24 @@ export default function SetupScreen() {
         initialProfile={profile}
         initialConfig={config}
         startStep={flowModal.startStep}
-        mode={flowModal.startStep === 'radarMap' ? 'radarOnly' : 'onboarding'}
+        mode={
+          flowModal.startStep === 'radarMap'
+            ? 'radarOnly'
+            : flowModal.startStep === 'foodLikes'
+              ? 'foodLikesOnly'
+              : 'onboarding'
+        }
         onComplete={(prof, cfg) => {
+          const prevStep = flowModal.startStep;
           setProfile(prof);
           setConfig(cfg);
           setFlowModal({ visible: false, startStep: 'radarMap', locked: false });
           setStatusBanner({
             type: 'success',
-            text: `Updated ${cfg.city} (${cfg.radiusKm} km) & ${cfg.supermarkets.length} supermarkets!`,
+            text:
+              prevStep === 'foodLikes'
+                ? `Saved ${prof.foodLikes.length} cooking styles to your meal engine!`
+                : `Updated ${cfg.city} (${cfg.radiusKm} km) & ${cfg.supermarkets.length} supermarkets!`,
           });
         }}
         onDismiss={

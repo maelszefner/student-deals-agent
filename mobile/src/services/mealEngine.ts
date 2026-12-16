@@ -51,18 +51,21 @@ export function inferRecipeTags(recipe: Recipe): string[] {
 
   const tags = new Set<string>(recipe.tags?.map(normalizeTag) ?? []);
   const rules: Array<[string, string[]]> = [
-    ['japanese', ['japanese', 'teriyaki', 'ramen', 'donburi', 'shoyu', 'tokyo', 'soy', 'miso', 'katsu']],
-    ['italian pasta', ['pasta', 'penne', 'spaghetti', 'italian', 'trattoria', 'arrabbiata', 'oregano']],
-    ['mexican', ['mexican', 'burrito', 'taco', 'fiesta', 'cumin', 'chili']],
-    ['high-protein', ['chicken', 'protein', 'gym', 'chickpea', 'cheddar', 'macro']],
-    ['spicy asian', ['spicy', 'wok', 'stir-fry', 'thai', 'korean', 'seoul', 'bangkok']],
-    ['mediterranean', ['mediterranean', 'greek', 'olive', 'aegean', 'lemon']],
+    ['japanese', ['japanese', 'teriyaki', 'ramen', 'donburi', 'shoyu', 'tokyo', 'soy', 'miso', 'katsu', 'sushi', 'poke']],
+    ['italian pasta', ['pasta', 'penne', 'spaghetti', 'italian', 'trattoria', 'arrabbiata', 'oregano', 'pizza', 'baked pasta']],
+    ['mexican', ['mexican', 'burrito', 'taco', 'tacos', 'tex-mex', 'fiesta', 'cumin', 'chili']],
+    ['high-protein', ['chicken', 'protein', 'gym', 'chickpea', 'cheddar', 'macro', 'steak', 'beef', 'keto', 'low-carb']],
+    ['spicy asian', ['spicy', 'wok', 'stir-fry', 'thai', 'korean', 'seoul', 'bangkok', 'pho', 'vietnamese', 'noodles', 'dim sum', 'chinese']],
+    ['mediterranean', ['mediterranean', 'greek', 'olive', 'aegean', 'lemon', 'tapas', 'paella', 'lebanese', 'turkish', 'moroccan']],
     ['indian curry', ['curry', 'masala', 'tikka', 'indian']],
-    ['vegan / plant', ['vegan', 'plant', 'chickpea', 'spinach']],
-    ['cheesy comfort', ['cheddar', 'cheese', 'cheesy', 'bake', 'melt']],
-    ['15-min dorm', ['15-min', '15 min', 'dorm', 'one-pan', 'skillet', 'quick']],
+    ['vegan', ['vegan', 'plant', 'vegetarian', 'chickpea', 'spinach', 'tofu', 'salad', 'high-fiber', 'healthy']],
+    ['cheesy comfort', ['cheddar', 'cheese', 'cheesy', 'bake', 'melt', 'burger', 'sandwich', 'pizza']],
+    ['15-min dorm', ['15-min', '15 min', 'dorm', 'one-pan', 'one-pot', 'quick', 'air fryer', 'wrap', 'meal prep', 'budget']],
     ['chicken', ['chicken']],
-    ['rice bowls', ['rice', 'bowl', 'donburi']],
+    ['rice bowls', ['rice', 'bowl', 'bowls', 'donburi', 'poke']],
+    ['seafood', ['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'seafood', 'paella', 'poke']],
+    ['soups & stews', ['soup', 'stew', 'broth', 'pho', 'ramen', 'slow cooker']],
+    ['breakfast', ['breakfast', 'brunch', 'egg', 'oat', 'pancake', 'smoothie']],
   ];
 
   for (const [tag, keywords] of rules) {
@@ -340,10 +343,15 @@ export function buildPersonalizedMealDeck(
     if (storeCount <= 1) score += 35;
     else if (storeCount === 2) score += 15;
 
-    // 2. Match user's onboarding foodLikes
+    // 2. Match user's onboarding foodLikes (tags + title/ingredient substring fallback across 61 styles)
     const tags = recipe.tags ?? [];
+    const textHaystack = `${recipe.title} ${recipe.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
     for (const like of normalizedLikes) {
-      if (tags.some((t) => t.includes(like) || like.includes(t))) {
+      const tokens = like.split(/[\s&/-]+/).filter((t) => t.length >= 3);
+      if (
+        tags.some((t) => t.includes(like) || like.includes(t)) ||
+        tokens.some((tok) => textHaystack.includes(tok))
+      ) {
         score += 20;
       }
     }
