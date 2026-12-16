@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,7 +22,12 @@ import {
   RADIUS_OPTIONS,
 } from '@/config';
 import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
-import { DEFAULT_USER_PROFILE, getUserProfile, signOutUser } from '@/services/profile';
+import {
+  DEFAULT_USER_PROFILE,
+  deleteUserAccount,
+  getUserProfile,
+  signOutUser,
+} from '@/services/profile';
 import {
   checkOtaUpdateAsync,
   fetchConfig,
@@ -53,8 +59,9 @@ export default function SetupScreen() {
   const [checkingOta, setCheckingOta] = useState(false);
   const [flowModal, setFlowModal] = useState<{
     visible: boolean;
-    startStep: 'splash' | 'radarMap';
-  }>({ visible: false, startStep: 'radarMap' });
+    startStep: 'splash' | 'name' | 'radarMap';
+    locked: boolean;
+  }>({ visible: false, startStep: 'radarMap', locked: false });
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -193,9 +200,53 @@ export default function SetupScreen() {
     }
   };
 
-  const handleReplaySplash = async () => {
-    await signOutUser();
-    setFlowModal({ visible: true, startStep: 'splash' });
+  const handleReplayOnboarding = () => {
+    setFlowModal({ visible: true, startStep: 'name', locked: false });
+  };
+
+  const handleLogOut = () => {
+    Alert.alert(
+      'Log out of Snatch?',
+      'You can sign back in anytime. Your saved recipes and store settings stay on this device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log out',
+          onPress: () => {
+            void (async () => {
+              await signOutUser();
+              setProfile((prev) => ({ ...prev, isSignedIn: false }));
+              setStatusBanner(null);
+              setFlowModal({ visible: true, startStep: 'splash', locked: true });
+            })();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete account?',
+      'This permanently erases your Snatch profile, goals, saved recipes, taste history, and local settings on this device. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              await deleteUserAccount();
+              setProfile(DEFAULT_USER_PROFILE);
+              setConfig(DEFAULT_CONFIG);
+              setGithubToken('');
+              setStatusBanner(null);
+              setFlowModal({ visible: true, startStep: 'splash', locked: true });
+            })();
+          },
+        },
+      ]
+    );
   };
 
   if (loading) {
@@ -254,15 +305,16 @@ export default function SetupScreen() {
             </Text>
           </View>
           <Pressable
-            onPress={() => void handleReplaySplash()}
+            onPress={handleLogOut}
             style={[styles.replayBtn, STICKER_SM]}>
-            <Text style={styles.replayBtnText}>Onboarding</Text>
+            <Ionicons name="log-out-outline" size={13} color={SnitchTheme.ink} />
+            <Text style={styles.replayBtnText}>Log out</Text>
           </Pressable>
         </View>
       </View>
 
       <Pressable
-        onPress={() => setFlowModal({ visible: true, startStep: 'radarMap' })}
+        onPress={() => setFlowModal({ visible: true, startStep: 'radarMap', locked: false })}
         style={[styles.radarCtaCard, STICKER_CARD]}>
         <View style={styles.radarCtaLeft}>
           <Text style={styles.radarCtaTitle}>Open interactive store map</Text>
@@ -469,6 +521,30 @@ export default function SetupScreen() {
         </View>
       </View>
 
+      <View style={[styles.card, STICKER_CARD]}>
+        <Text style={styles.cardTitle}>Account</Text>
+        <Text style={styles.cardSub}>
+          Manage your Snatch session or wipe all local data from this device.
+        </Text>
+
+        <View style={styles.accountActionsStack}>
+          <Pressable onPress={handleReplayOnboarding} style={[styles.accountWhiteBtn, STICKER_SM]}>
+            <Ionicons name="sparkles-outline" size={17} color={SnitchTheme.ink} />
+            <Text style={styles.accountWhiteBtnText}>Replay onboarding</Text>
+          </Pressable>
+
+          <Pressable onPress={handleLogOut} style={[styles.secondaryBtn, STICKER_SM]}>
+            <Ionicons name="log-out-outline" size={17} color={SnitchTheme.ink} />
+            <Text style={styles.secondaryBtnText}>Log out</Text>
+          </Pressable>
+
+          <Pressable onPress={handleDeleteAccount} style={[styles.deleteBtn, STICKER_SM]}>
+            <Ionicons name="trash-outline" size={17} color="#FFFFFF" />
+            <Text style={styles.deleteBtnText}>Delete account</Text>
+          </Pressable>
+        </View>
+      </View>
+
       <AuthOnboardingFlow
         visible={flowModal.visible}
         initialProfile={profile}
@@ -478,13 +554,17 @@ export default function SetupScreen() {
         onComplete={(prof, cfg) => {
           setProfile(prof);
           setConfig(cfg);
-          setFlowModal({ visible: false, startStep: 'radarMap' });
+          setFlowModal({ visible: false, startStep: 'radarMap', locked: false });
           setStatusBanner({
             type: 'success',
             text: `Updated ${cfg.city} (${cfg.radiusKm} km) & ${cfg.supermarkets.length} supermarkets!`,
           });
         }}
-        onDismiss={() => setFlowModal({ visible: false, startStep: 'radarMap' })}
+        onDismiss={
+          flowModal.locked
+            ? undefined
+            : () => setFlowModal({ visible: false, startStep: 'radarMap', locked: false })
+        }
       />
     </ScrollView>
   );
@@ -560,6 +640,9 @@ const styles = StyleSheet.create({
     color: SnitchTheme.muted,
   },
   replayBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: SnitchTheme.bg,
     borderRadius: 999,
     paddingHorizontal: 12,
@@ -759,5 +842,38 @@ const styles = StyleSheet.create({
   },
   flexBtn: {
     flex: 1,
+  },
+  accountActionsStack: {
+    gap: 10,
+  },
+  accountWhiteBtn: {
+    flexDirection: 'row',
+    backgroundColor: SnitchTheme.bg,
+    borderRadius: 999,
+    height: 46,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  accountWhiteBtnText: {
+    color: SnitchTheme.ink,
+    fontWeight: '900',
+    fontSize: 13,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    backgroundColor: SnitchTheme.pink,
+    borderRadius: 999,
+    height: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  deleteBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '900',
+    fontSize: 14,
   },
 });

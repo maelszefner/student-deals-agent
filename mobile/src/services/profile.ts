@@ -70,6 +70,18 @@ export async function signOutUser(): Promise<void> {
   });
 }
 
+export async function deleteUserAccount(): Promise<void> {
+  await AsyncStorage.multiRemove([
+    PROFILE_STORAGE_KEY,
+    'student_deals_config_v1',
+    'student_deals_github_pat_v1',
+    'student_deals_onboarded_v1',
+    'student_deals_custom_recipes_v1',
+    'student_deals_loved_recipes_v1',
+    'student_deals_swipe_signals_v1',
+  ]);
+}
+
 export function computeAgeYears(
   year?: number | null,
   month?: number | null,

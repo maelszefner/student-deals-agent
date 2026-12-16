@@ -201,6 +201,22 @@ export function AuthOnboardingFlow({
       setShowGoogleChooser(false);
       setReceiptRevealed(false);
       hasAutoScannedMapRef.current = false;
+
+      setAuthProvider(seedProfile.authProvider || 'google');
+      setEmailInput(seedProfile.email);
+      setGoogleEmailDraft(
+        seedProfile.email.includes('gmail') ? seedProfile.email : 'maelszefner@gmail.com'
+      );
+      setName(seedProfile.name);
+      setBirthDay(seedProfile.birthDay ?? 15);
+      setBirthMonth(seedProfile.birthMonth ?? 6);
+      setBirthYear(seedProfile.birthYear ?? 2004);
+      setWeeklySpend(seedProfile.weeklySpend || 65);
+      setGoals(seedProfile.goals);
+      setFoodLikes(seedProfile.foodLikes);
+      setCustomGoalInput('');
+      setShowCustomGoal(false);
+
       setLocationQuery([seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' '));
       setRadiusKm(seedConfig.radiusKm || 5);
       setCurrency(seedConfig.currency || 'EUR');
