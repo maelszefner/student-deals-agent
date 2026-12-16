@@ -43,29 +43,47 @@ export type FlowStep =
   | 'name'
   | 'dob'
   | 'spend'
-  | 'urgency'
-  | 'promise'
+  | 'receipt'
   | 'goals'
   | 'foodLikes'
   | 'radarMap'
-  | 'radarStores';
+  | 'radarStores'
+  | 'frequency';
 
 const ONBOARDING_STEPS: FlowStep[] = [
   'name',
   'dob',
   'spend',
-  'urgency',
-  'promise',
+  'receipt',
   'goals',
   'foodLikes',
   'radarMap',
   'radarStores',
+  'frequency',
 ];
 
-const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: string }> = [
-  { value: 'daily', label: 'Daily', hint: 'Every day' },
-  { value: 'twice_weekly', label: '2x / wk', hint: 'Mon & Thu' },
-  { value: 'weekly', label: 'Weekly', hint: 'Mondays' },
+const FREQUENCY_CARDS: Array<{
+  value: ScheduleFrequency;
+  title: string;
+  subtitle: string;
+  badge?: string;
+}> = [
+  {
+    value: 'daily',
+    title: 'Every day',
+    subtitle: 'Fresh flash deals & daily recipe refresh at 08:00 UTC.',
+  },
+  {
+    value: 'twice_weekly',
+    title: 'Twice a week',
+    subtitle: 'Monday & Thursday drops — matches supermarket flyer resets.',
+    badge: 'RECOMMENDED',
+  },
+  {
+    value: 'weekly',
+    title: 'Once a week',
+    subtitle: 'One clean Monday morning roundup of deals + 3 meals.',
+  },
 ];
 
 const DAY_ITEMS: Array<WheelItem<number>> = Array.from({ length: 31 }, (_, i) => ({
@@ -86,74 +104,180 @@ const YEAR_ITEMS: Array<WheelItem<number>> = Array.from({ length: 38 }, (_, i) =
 
 const SPEND_VALUES = [15, 20, 25, 30, 35, 45, 55, 65, 75, 85, 95, 110, 130, 150, 175, 200];
 
-function AnimatedUrgencyDots({
+function AnimatedGroceryReceipt({
   currencySymbol,
-  totalAmount,
+  weeklySpend,
+  revealedSavings,
 }: {
   currencySymbol: string;
-  totalAmount: number;
+  weeklySpend: number;
+  revealedSavings: boolean;
 }) {
-  const dotScales = useRef(Array.from({ length: 72 }, () => new Animated.Value(0))).current;
-  const [displayAmount, setDisplayAmount] = useState(0);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const lineAnims = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
+  const savingsAnim = useRef(new Animated.Value(0)).current;
+
+  const threeYearTotal = weeklySpend * 52 * 3;
+  const withSnitchTotal = Math.round(threeYearTotal * 0.7);
+  const totalSaved = threeYearTotal - withSnitchTotal;
+  const freeWeeks = Math.max(8, Math.round(totalSaved / Math.max(1, weeklySpend)));
+  const flights = Math.max(5, Math.round(totalSaved / 95));
+
+  const [displayTotal, setDisplayTotal] = useState(0);
+  const [displaySaved, setDisplaySaved] = useState(0);
 
   useEffect(() => {
-    dotScales.forEach((v) => v.setValue(0));
+    lineAnims.forEach((a) => a.setValue(0));
+    savingsAnim.setValue(0);
+    setDisplaySaved(0);
 
-    const anims = dotScales.map((val, idx) => {
-      const delay = idx < 48 ? idx * 7 : 360 + (idx - 48) * 35;
-      return Animated.sequence([
-        Animated.delay(delay),
-        Animated.spring(val, {
+    Animated.stagger(
+      210,
+      lineAnims.map((a) =>
+        Animated.spring(a, {
           toValue: 1,
-          friction: idx >= 48 ? 4 : 7,
-          tension: idx >= 48 ? 140 : 90,
+          friction: 7,
+          tension: 70,
           useNativeDriver: true,
-        }),
-      ]);
-    });
-    Animated.parallel(anims).start();
+        })
+      )
+    ).start();
 
     let frame = 0;
-    const totalFrames = 24;
+    const frames = 26;
     const timer = setInterval(() => {
       frame += 1;
-      const ratio = Math.min(1, frame / totalFrames);
-      setDisplayAmount(Math.round(totalAmount * ratio));
-      if (frame >= totalFrames) clearInterval(timer);
-    }, 38);
+      setDisplayTotal(Math.round((threeYearTotal * Math.min(1, frame / frames))));
+      if (frame >= frames) clearInterval(timer);
+    }, 34);
 
     return () => clearInterval(timer);
-  }, [totalAmount, dotScales]);
+  }, [threeYearTotal, lineAnims, savingsAnim]);
+
+  useEffect(() => {
+    if (!revealedSavings) return;
+
+    Animated.spring(savingsAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 65,
+      useNativeDriver: true,
+    }).start();
+
+    const scrollTimer = setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 120);
+
+    let frame = 0;
+    const frames = 22;
+    const timer = setInterval(() => {
+      frame += 1;
+      setDisplaySaved(Math.round(totalSaved * Math.min(1, frame / frames)));
+      if (frame >= frames) clearInterval(timer);
+    }, 32);
+
+    return () => {
+      clearTimeout(scrollTimer);
+      clearInterval(timer);
+    };
+  }, [revealedSavings, totalSaved, savingsAnim]);
+
+  const animRowStyle = (a: Animated.Value) => ({
+    opacity: a,
+    transform: [
+      {
+        translateY: a.interpolate({
+          inputRange: [0, 1],
+          outputRange: [14, 0],
+        }),
+      },
+    ],
+  });
 
   return (
-    <View style={styles.urgencyInner}>
-      <View style={styles.lavenderPillTitle}>
-        <Text style={styles.headlineHighlight}>
-          {currencySymbol}
-          {displayAmount}
-        </Text>
+    <View style={[styles.receiptOuter, STICKER_CARD]}>
+      <View style={styles.receiptTopBar}>
+        <Text style={styles.receiptStoreName}>UNI GROCERY CHECK #001</Text>
+        <Text style={styles.receiptStoreSub}>3 YEARS · FULL PRICE RECEIPT</Text>
       </View>
-      <Text style={styles.subExplain}>
-        Every violet dot is a week of paying full supermarket price instead of student deals.
-      </Text>
 
-      <View style={styles.dotsGrid}>
-        {dotScales.map((scaleVal, i) => {
-          const isOverpayDot = i >= 48;
-          return (
-            <Animated.View
-              key={i}
-              style={[
-                styles.gridDot,
-                {
-                  backgroundColor: isOverpayDot ? SnitchTheme.violet : SnitchTheme.ink,
-                  transform: [{ scale: scaleVal }],
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.receiptScroll}>
+        <Animated.View style={[styles.receiptRow, animRowStyle(lineAnims[0])]}>
+          <Text style={styles.receiptItem}>Weekly spend</Text>
+          <Text style={styles.receiptAmount}>
+            {currencySymbol}
+            {weeklySpend} / wk
+          </Text>
+        </Animated.View>
+
+        <Animated.View style={[styles.receiptRow, animRowStyle(lineAnims[1])]}>
+          <Text style={styles.receiptItem}>× Weeks in a year</Text>
+          <Text style={styles.receiptAmount}>× 52 wks</Text>
+        </Animated.View>
+
+        <Animated.View style={[styles.receiptRow, animRowStyle(lineAnims[2])]}>
+          <Text style={styles.receiptItem}>× Years of uni</Text>
+          <Text style={styles.receiptAmount}>× 3 yrs</Text>
+        </Animated.View>
+
+        <View style={styles.receiptDashedDivider} />
+
+        <Animated.View style={[styles.receiptTotalRow, animRowStyle(lineAnims[3])]}>
+          <Text style={styles.receiptTotalLabel}>3-YR TOTAL BILL</Text>
+          <Text style={styles.receiptTotalVal}>
+            {currencySymbol}
+            {displayTotal.toLocaleString()}
+          </Text>
+        </Animated.View>
+
+        {revealedSavings ? (
+          <Animated.View
+            style={[
+              styles.receiptSavingsSection,
+              {
+                opacity: savingsAnim,
+                transform: [
+                  {
+                    translateY: savingsAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [20, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}>
+            <View style={styles.receiptRow}>
+              <Text style={styles.receiptItem}>With Deal Snitch (-30%)</Text>
+              <Text style={styles.receiptMinus}>
+                - {currencySymbol}
+                {withSnitchTotal.toLocaleString()}
+              </Text>
+            </View>
+
+            <View style={styles.receiptDashedDivider} />
+
+            <View style={[styles.receiptSavedStamp, STICKER_SM]}>
+              <Text style={styles.receiptSavedAmount}>
+                {currencySymbol}
+                {displaySaved.toLocaleString()} SAVED
+              </Text>
+              <Text style={styles.receiptSavedTag}>with Deal Snitch!</Text>
+            </View>
+
+            <Text style={styles.receiptPerkNote}>
+              ≈ {flights} weekend flights or {freeWeeks} free weeks of groceries
+            </Text>
+          </Animated.View>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
@@ -196,6 +320,7 @@ export function AuthOnboardingFlow({
   const [birthMonth, setBirthMonth] = useState(seedProfile.birthMonth ?? 6);
   const [birthYear, setBirthYear] = useState(seedProfile.birthYear ?? 2004);
   const [weeklySpend, setWeeklySpend] = useState(seedProfile.weeklySpend || 65);
+  const [receiptRevealed, setReceiptRevealed] = useState(false);
   const [goals, setGoals] = useState<string[]>(seedProfile.goals);
   const [customGoalInput, setCustomGoalInput] = useState('');
   const [showCustomGoal, setShowCustomGoal] = useState(false);
@@ -224,10 +349,8 @@ export function AuthOnboardingFlow({
   const [scanning, setScanning] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Slide transition animation
   const slideAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideDirRef = useRef<1 | -1>(1);
@@ -238,12 +361,14 @@ export function AuthOnboardingFlow({
       setStep(startStep);
       setErrorMsg(null);
       setShowGoogleChooser(false);
+      setReceiptRevealed(false);
       hasAutoScannedMapRef.current = false;
     }
   }, [visible, startStep]);
 
   const navigateStep = (next: FlowStep, dir: 1 | -1 = 1) => {
     setErrorMsg(null);
+    if (next === 'receipt') setReceiptRevealed(false);
     slideDirRef.current = dir;
     setStep(next);
   };
@@ -292,12 +417,12 @@ export function AuthOnboardingFlow({
       'name',
       'dob',
       'spend',
-      'urgency',
-      'promise',
+      'receipt',
       'goals',
       'foodLikes',
       'radarMap',
       'radarStores',
+      'frequency',
     ];
     const idx = order.indexOf(step);
     if (idx > 0) {
@@ -338,7 +463,7 @@ export function AuthOnboardingFlow({
       setGoogleLoading(false);
       setShowGoogleChooser(false);
       void finalizeSignIn('google', clean);
-    }, 350);
+    }, 300);
   };
 
   const handleEmailSignIn = async () => {
@@ -370,11 +495,6 @@ export function AuthOnboardingFlow({
       if (autoSelect && scan.supermarkets.length > 0 && !scan.fallbackUsed) {
         setSelectedStores(scan.supermarkets.slice(0, 4).map((s) => s.name));
       }
-      setScanMessage(
-        scan.fallbackUsed
-          ? `Centered on ${rev.city}. No OSM pins found here—tap another area or pick chains next.`
-          : `Detected ${scan.supermarkets.length} supermarkets (${scan.pins.length} pins) within ${km} km of ${rev.city}!`
-      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Scan failed. Try again.');
     } finally {
@@ -382,7 +502,6 @@ export function AuthOnboardingFlow({
     }
   };
 
-  // Auto-scan supermarkets immediately when entering radarMap so pins appear right away
   useEffect(() => {
     if (visible && step === 'radarMap' && !hasAutoScannedMapRef.current) {
       hasAutoScannedMapRef.current = true;
@@ -393,7 +512,6 @@ export function AuthOnboardingFlow({
   const handleUseMyLocation = async () => {
     setLocatingGps(true);
     setErrorMsg(null);
-    setScanMessage(null);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
@@ -418,7 +536,6 @@ export function AuthOnboardingFlow({
     }
     setScanning(true);
     setErrorMsg(null);
-    setScanMessage(null);
     try {
       const result = await findNearbySupermarkets(locationQuery, radiusKm);
       setCenter({ lat: result.location.lat, lon: result.location.lon });
@@ -432,11 +549,6 @@ export function AuthOnboardingFlow({
       if (result.supermarkets.length > 0 && !result.fallbackUsed) {
         setSelectedStores(result.supermarkets.slice(0, 4).map((s) => s.name));
       }
-      setScanMessage(
-        result.fallbackUsed
-          ? `Found ${result.location.city}. Loaded common chains for next step.`
-          : `Detected ${result.supermarkets.length} supermarkets within ${radiusKm} km of ${result.location.city}!`
-      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Location search failed.');
     } finally {
@@ -473,11 +585,6 @@ export function AuthOnboardingFlow({
   };
 
   const handleFinishAll = async () => {
-    if (selectedStores.length === 0) {
-      setErrorMsg('Select at least one supermarket before continuing.');
-      return;
-    }
-
     setSaving(true);
     setErrorMsg(null);
     try {
@@ -485,7 +592,7 @@ export function AuthOnboardingFlow({
         isSignedIn: true,
         authProvider,
         email: emailInput.trim() || googleEmailDraft || 'student@gmail.com',
-        name: name.trim(),
+        name: name.trim() || 'Student Chef',
         birthDay,
         birthMonth,
         birthYear,
@@ -542,11 +649,6 @@ export function AuthOnboardingFlow({
       ) : null}
     </View>
   );
-
-  const yearlySavings = Math.round(weeklySpend * 52 * 0.3);
-  const fourYearOverpay = yearlySavings * 3;
-  const freeWeeks = Math.max(4, Math.round(yearlySavings / Math.max(1, weeklySpend)));
-  const weekendFlights = Math.max(3, Math.round(yearlySavings / 95));
 
   const storeListToRender: NearbySupermarket[] =
     detectedStores.length > 0
@@ -637,7 +739,7 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 1: LOGIN (WORKING GOOGLE CHOOSER + KEYBOARD-SAFE EMAIL) */}
+            {/* STEP 1: LOGIN */}
             {step === 'login' ? (
               <View style={styles.stepWrap}>
                 {topHeader(false)}
@@ -749,7 +851,7 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 2: NAME (STRICT VALIDATION + KEYBOARD SAFE) */}
+            {/* STEP 2: NAME */}
             {step === 'name' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
@@ -800,7 +902,7 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 3: BIRTHDAY (SCROLLABLE ANIMATED WHEELS) */}
+            {/* STEP 3: BIRTHDAY */}
             {step === 'dob' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
@@ -862,7 +964,7 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 4: GROCERY SPEND (SCROLLABLE ANIMATED WHEEL) */}
+            {/* STEP 4: GROCERY SPEND */}
             {step === 'spend' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
@@ -886,68 +988,52 @@ export function AuthOnboardingFlow({
                 </View>
 
                 <Pressable
-                  onPress={() => navigateStep('urgency', 1)}
+                  onPress={() => navigateStep('receipt', 1)}
                   style={[styles.btnLimeFull, STICKER_CARD]}>
                   <Text style={styles.btnPillText}>Please don’t judge me</Text>
                 </Pressable>
               </View>
             ) : null}
 
-            {/* STEP 5: SENSE OF URGENCY (ANIMATED DOT MATRIX) */}
-            {step === 'urgency' ? (
+            {/* STEP 5: ANIMATED GROCERY RECEIPT + AUTO-SCROLL SAVINGS SUBTRACTION */}
+            {step === 'receipt' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <View style={styles.centeredStepBody}>
-                  <Text style={styles.kicker}>
-                    At {currencySymbol}
-                    {weeklySpend}/week across 3 uni years...
+                <View style={styles.receiptStepBody}>
+                  <Text style={styles.kicker}>Here’s your 3-year grocery bill...</Text>
+                  <Text style={styles.headline}>
+                    {receiptRevealed ? 'Look what Snitch' : 'Your uni'}
                   </Text>
-                  <Text style={styles.headline}>You’re on track to waste</Text>
-                  <AnimatedUrgencyDots
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>
+                      {receiptRevealed ? 'puts back!' : 'receipt check'}
+                    </Text>
+                  </View>
+
+                  <AnimatedGroceryReceipt
                     currencySymbol={currencySymbol}
-                    totalAmount={fourYearOverpay}
+                    weeklySpend={weeklySpend}
+                    revealedSavings={receiptRevealed}
                   />
                 </View>
 
                 <Pressable
-                  onPress={() => navigateStep('promise', 1)}
-                  style={[styles.btnLimeFull, STICKER_CARD]}>
-                  <Text style={styles.btnPillText}>What can I do?</Text>
+                  onPress={() => {
+                    if (!receiptRevealed) {
+                      setReceiptRevealed(true);
+                    } else {
+                      navigateStep('goals', 1);
+                    }
+                  }}
+                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
+                  <Text style={styles.btnPillText}>
+                    {receiptRevealed ? 'Let’s get it back →' : 'What can I do?'}
+                  </Text>
                 </Pressable>
               </View>
             ) : null}
 
-            {/* STEP 6: PROMISE */}
-            {step === 'promise' ? (
-              <View style={styles.stepWrap}>
-                {topHeader(true)}
-                <View style={styles.centeredStepBody}>
-                  <Text style={styles.kicker}>Deal Snitch puts money back in your pocket</Text>
-                  <Text style={styles.bigRevealPlain}>Snitch can help</Text>
-                  <Text style={styles.bigRevealBold}>you save back</Text>
-                  <View style={[styles.bigLavenderBlock, STICKER_CARD]}>
-                    <Text style={styles.bigRevealAmount}>
-                      {currencySymbol}
-                      {yearlySavings}+ / yr
-                    </Text>
-                  </View>
-
-                  <View style={[styles.perkPill, STICKER_SM]}>
-                    <Text style={styles.perkPillText}>
-                      ≈ {weekendFlights} weekend flights or {freeWeeks} free weeks of groceries
-                    </Text>
-                  </View>
-                </View>
-
-                <Pressable
-                  onPress={() => navigateStep('goals', 1)}
-                  style={[styles.btnLimeFull, STICKER_CARD]}>
-                  <Text style={styles.btnPillText}>Let’s get it back</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {/* STEP 7: GOALS (REQUIRED AT LEAST 1) */}
+            {/* STEP 6: GOALS */}
             {step === 'goals' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
@@ -1055,7 +1141,7 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 8: FOOD LIKES (REQUIRED AT LEAST 1) */}
+            {/* STEP 7: FOOD LIKES */}
             {step === 'foodLikes' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
@@ -1124,28 +1210,19 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 9A: BIG INTERACTIVE MAP + RADIUS SLIDER */}
+            {/* STEP 8A: NON-SCROLLING MAP + RADIUS SLIDER */}
             {step === 'radarMap' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.scrollStep}>
-                  <Text style={styles.kicker}>Step 1 of 2 · Location & radius</Text>
-                  <Text style={styles.headline}>Where do you</Text>
-                  <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>live?</Text>
+                <View style={styles.mapFixedBody}>
+                  <View style={styles.mapTitleRow}>
+                    <Text style={styles.mapHeadline}>Where do you live?</Text>
+                    {scanning ? <ActivityIndicator size="small" color={SnitchTheme.ink} /> : null}
                   </View>
 
                   {errorMsg ? (
-                    <View style={[styles.errorPill, STICKER_SM]}>
+                    <View style={[styles.errorPill, STICKER_SM, { marginTop: 4, marginBottom: 4 }]}>
                       <Text style={styles.errorPillText}>{errorMsg}</Text>
-                    </View>
-                  ) : null}
-                  {scanMessage ? (
-                    <View style={[styles.infoPill, STICKER_SM]}>
-                      <Text style={styles.infoPillText}>{scanMessage}</Text>
                     </View>
                   ) : null}
 
@@ -1159,7 +1236,7 @@ export function AuthOnboardingFlow({
                       ) : (
                         <>
                           <Ionicons name="locate" size={16} color={SnitchTheme.ink} />
-                          <Text style={styles.gpsCompactText}>Use GPS</Text>
+                          <Text style={styles.gpsCompactText}>GPS</Text>
                         </>
                       )}
                     </Pressable>
@@ -1176,11 +1253,7 @@ export function AuthOnboardingFlow({
                       onPress={() => void handleSearchAddress()}
                       disabled={scanning}
                       style={[styles.addChipBtn, STICKER_SM]}>
-                      {scanning ? (
-                        <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                      ) : (
-                        <Ionicons name="search" size={18} color={SnitchTheme.ink} />
-                      )}
+                      <Ionicons name="search" size={18} color={SnitchTheme.ink} />
                     </Pressable>
                   </View>
 
@@ -1189,7 +1262,7 @@ export function AuthOnboardingFlow({
                     radiusKm={radiusKm}
                     pins={mapPins}
                     selectedNames={selectedStores}
-                    height={350}
+                    style={{ flex: 1 }}
                     onToggleStore={toggleStore}
                     onMoveCenter={(lat, lon) => void scanAtCoordinates(lat, lon, radiusKm, false)}
                   />
@@ -1199,11 +1272,11 @@ export function AuthOnboardingFlow({
                     onChange={setRadiusKm}
                     onRelease={(km) => void scanAtCoordinates(center.lat, center.lon, km, false)}
                   />
-                </ScrollView>
+                </View>
 
                 <Pressable
                   onPress={() => navigateStep('radarStores', 1)}
-                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 8 }]}>
+                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
                   <Text style={styles.btnPillText}>
                     Next: Pick supermarkets ({detectedStores.length || selectedStores.length})
                   </Text>
@@ -1211,7 +1284,7 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 9B: SUPERMARKETS, CURRENCY & FREQUENCY */}
+            {/* STEP 8B: PICK YOUR SUPERMARKETS & CURRENCY */}
             {step === 'radarStores' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
@@ -1219,7 +1292,7 @@ export function AuthOnboardingFlow({
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={styles.scrollStep}>
-                  <Text style={styles.kicker}>Step 2 of 2 · Supermarkets & schedule</Text>
+                  <Text style={styles.kicker}>Nearby stores</Text>
                   <Text style={styles.headline}>Pick your</Text>
                   <View style={styles.lavenderPillTitle}>
                     <Text style={styles.headlineHighlight}>supermarkets</Text>
@@ -1232,7 +1305,7 @@ export function AuthOnboardingFlow({
                   ) : null}
 
                   <Text style={styles.sectionMiniLabel}>
-                    Near {resolvedLocation.city} ({radiusKm} km · {selectedStores.length} selected)
+                    Around {resolvedLocation.city} ({radiusKm} km · {selectedStores.length} selected)
                   </Text>
 
                   <View style={styles.storesList}>
@@ -1304,40 +1377,86 @@ export function AuthOnboardingFlow({
                       </Pressable>
                     ))}
                   </View>
-
-                  <Text style={styles.sectionMiniLabel}>How many deal updates per week?</Text>
-                  <View style={styles.radiusRow}>
-                    {FREQUENCY_OPTIONS.map((opt) => (
-                      <Pressable
-                        key={opt.value}
-                        onPress={() => setFrequency(opt.value)}
-                        style={[
-                          styles.radiusPill,
-                          STICKER_SM,
-                          frequency === opt.value && { backgroundColor: SnitchTheme.lime },
-                        ]}>
-                        <Text style={styles.radiusLabel}>{opt.label}</Text>
-                        <Text style={styles.radiusHint}>{opt.hint}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
                 </ScrollView>
 
                 <Pressable
-                  onPress={() => void handleFinishAll()}
-                  disabled={saving}
+                  onPress={() => {
+                    if (selectedStores.length === 0) {
+                      setErrorMsg('Pick at least 1 supermarket before continuing.');
+                      return;
+                    }
+                    navigateStep('frequency', 1);
+                  }}
                   style={[
                     styles.btnLimeFull,
                     STICKER_CARD,
                     selectedStores.length === 0 && styles.btnDisabled,
                     { marginTop: 8 },
                   ]}>
+                  <Text style={styles.btnPillText}>
+                    Next: Update schedule ({selectedStores.length})
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 8C: DEDICATED AGENT FREQUENCY SCREEN */}
+            {step === 'frequency' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.scrollStep}>
+                  <Text style={styles.kicker}>Final touch</Text>
+                  <Text style={styles.headline}>How often should we</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>snitch deals?</Text>
+                  </View>
+                  <Text style={styles.subExplain}>
+                    Our cloud agent searches weekly flyers and updates your recipes automatically.
+                  </Text>
+
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.freqStack}>
+                    {FREQUENCY_CARDS.map((opt) => {
+                      const active = frequency === opt.value;
+                      return (
+                        <Pressable
+                          key={opt.value}
+                          onPress={() => setFrequency(opt.value)}
+                          style={[
+                            styles.freqCard,
+                            STICKER_CARD,
+                            active && { backgroundColor: SnitchTheme.lime },
+                          ]}>
+                          <View style={styles.freqTopRow}>
+                            <Text style={styles.freqTitle}>{opt.title}</Text>
+                            {opt.badge ? (
+                              <View style={[styles.freqBadge, STICKER_SM]}>
+                                <Text style={styles.freqBadgeText}>{opt.badge}</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text style={styles.freqSub}>{opt.subtitle}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+
+                <Pressable
+                  onPress={() => void handleFinishAll()}
+                  disabled={saving}
+                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 8 }]}>
                   {saving ? (
                     <ActivityIndicator color={SnitchTheme.ink} />
                   ) : (
-                    <Text style={styles.btnPillText}>
-                      Start snitching deals! ({selectedStores.length})
-                    </Text>
+                    <Text style={styles.btnPillText}>Start snitching deals!</Text>
                   )}
                 </Pressable>
               </View>
@@ -1359,7 +1478,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   circleBackBtn: {
     width: 40,
@@ -1558,6 +1677,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 6,
   },
+  receiptStepBody: {
+    flex: 1,
+    alignItems: 'center',
+    paddingTop: 4,
+  },
   scrollStep: {
     paddingBottom: 20,
   },
@@ -1569,7 +1693,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   headline: {
-    fontSize: 29,
+    fontSize: 28,
     fontWeight: '900',
     color: SnitchTheme.ink,
     textAlign: 'center',
@@ -1583,7 +1707,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   headlineHighlight: {
-    fontSize: 29,
+    fontSize: 28,
     fontWeight: '900',
     color: SnitchTheme.ink,
     textAlign: 'center',
@@ -1607,6 +1731,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     marginTop: 22,
+    paddingHorizontal: 16,
   },
   googleBadge: {
     width: 28,
@@ -1723,19 +1848,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     textAlign: 'center',
   },
-  infoPill: {
-    width: '100%',
-    backgroundColor: SnitchTheme.lavender,
-    borderRadius: 20,
-    padding: 10,
-    marginTop: 8,
-  },
-  infoPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: SnitchTheme.ink,
-    textAlign: 'center',
-  },
   wheelsRow: {
     flexDirection: 'row',
     width: '100%',
@@ -1763,60 +1875,113 @@ const styles = StyleSheet.create({
     color: SnitchTheme.muted,
     textDecorationLine: 'underline',
   },
-  urgencyInner: {
-    alignItems: 'center',
+  receiptOuter: {
+    flex: 1,
     width: '100%',
-  },
-  dotsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 9,
-    marginTop: 20,
-    maxWidth: 300,
-  },
-  gridDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: SnitchTheme.ink,
-  },
-  bigRevealPlain: {
-    fontSize: 32,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-    marginTop: 8,
-  },
-  bigRevealBold: {
-    fontSize: 34,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-  },
-  bigLavenderBlock: {
-    backgroundColor: SnitchTheme.lavender,
-    borderRadius: 24,
-    paddingHorizontal: 26,
-    paddingVertical: 14,
-    marginTop: 12,
-  },
-  bigRevealAmount: {
-    fontSize: 38,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-  },
-  perkPill: {
-    marginTop: 18,
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: 28,
+    marginTop: 14,
+    overflow: 'hidden',
   },
-  perkPillText: {
+  receiptTopBar: {
+    backgroundColor: SnitchTheme.bg,
+    borderBottomWidth: 2,
+    borderStyle: 'dashed',
+    borderBottomColor: SnitchTheme.ink,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+  },
+  receiptStoreName: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '900',
+    letterSpacing: 1,
     color: SnitchTheme.ink,
+  },
+  receiptStoreSub: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
+    marginTop: 2,
+  },
+  receiptScroll: {
+    padding: 18,
+    gap: 12,
+  },
+  receiptRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  receiptItem: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+  },
+  receiptAmount: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  receiptDashedDivider: {
+    borderTopWidth: 2,
+    borderStyle: 'dashed',
+    borderTopColor: SnitchTheme.ink,
+    marginVertical: 4,
+  },
+  receiptTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    paddingVertical: 4,
+  },
+  receiptTotalLabel: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    letterSpacing: 0.6,
+  },
+  receiptTotalVal: {
+    fontSize: 30,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  receiptSavingsSection: {
+    gap: 12,
+    marginTop: 4,
+  },
+  receiptMinus: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: SnitchTheme.pink,
+    fontVariant: ['tabular-nums'],
+  },
+  receiptSavedStamp: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 22,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  receiptSavedAmount: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  receiptSavedTag: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    marginTop: 2,
+  },
+  receiptPerkNote: {
     textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
   },
   goalHeadlineRow: {
     flexDirection: 'row',
@@ -1887,20 +2052,33 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: SnitchTheme.ink,
   },
+  mapFixedBody: {
+    flex: 1,
+  },
+  mapTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  mapHeadline: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
   mapActionsRow: {
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
-    marginTop: 10,
   },
   gpsCompactBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
-    height: 46,
-    paddingHorizontal: 14,
+    height: 44,
+    paddingHorizontal: 13,
   },
   gpsCompactText: {
     fontSize: 12,
@@ -1917,7 +2095,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surface,
     borderRadius: 999,
     paddingHorizontal: 14,
-    height: 46,
+    height: 44,
     fontSize: 14,
     fontWeight: '700',
     color: SnitchTheme.ink,
@@ -1925,7 +2103,7 @@ const styles = StyleSheet.create({
   addChipBtn: {
     backgroundColor: SnitchTheme.lavender,
     borderRadius: 999,
-    height: 46,
+    height: 44,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1943,18 +2121,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: SnitchTheme.surface,
     borderRadius: 999,
-    paddingVertical: 9,
+    paddingVertical: 10,
     alignItems: 'center',
   },
   radiusLabel: {
     fontSize: 12,
     fontWeight: '900',
     color: SnitchTheme.ink,
-  },
-  radiusHint: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: SnitchTheme.muted,
   },
   storesList: {
     gap: 8,
@@ -1990,6 +2163,43 @@ const styles = StyleSheet.create({
   storeDist: {
     fontSize: 11,
     fontWeight: '700',
+    color: SnitchTheme.muted,
+  },
+  freqStack: {
+    gap: 12,
+    marginTop: 20,
+  },
+  freqCard: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 24,
+    padding: 18,
+    gap: 6,
+  },
+  freqTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  freqTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  freqBadge: {
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  freqBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  freqSub: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
     color: SnitchTheme.muted,
   },
 });

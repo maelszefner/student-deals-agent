@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import type { MapSupermarketPin } from '@/services/places';
-import { SnitchTheme, STICKER_CARD } from '@/theme';
+import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 
 interface InteractiveMapPickerProps {
   center: { lat: number; lon: number };
@@ -12,6 +13,7 @@ interface InteractiveMapPickerProps {
   pins: MapSupermarketPin[];
   selectedNames: string[];
   height?: number;
+  style?: ViewStyle;
   onToggleStore: (name: string) => void;
   onMoveCenter: (lat: number, lon: number) => void;
 }
@@ -21,11 +23,13 @@ export function InteractiveMapPicker({
   radiusKm,
   pins,
   selectedNames,
-  height = 340,
+  height,
+  style,
   onToggleStore,
   onMoveCenter,
 }: InteractiveMapPickerProps) {
   const webViewRef = useRef<WebView<Record<string, unknown>>>(null);
+  const [inspectedPin, setInspectedPin] = useState<MapSupermarketPin | null>(null);
 
   const html = useMemo(() => {
     return `<!DOCTYPE html>
@@ -41,6 +45,8 @@ export function InteractiveMapPicker({
       width: 100%;
       height: 100%;
       background: #EBF5CE;
+      -webkit-user-select: none;
+      user-select: none;
     }
     .leaflet-control-attribution {
       font-size: 9px !important;
@@ -51,16 +57,37 @@ export function InteractiveMapPicker({
       color: #070924 !important;
       font-weight: 700;
     }
-    .store-tooltip {
-      background: #FFFFFF;
-      color: #070924;
-      border: 2px solid #070924;
+    .snitch-pin-hit {
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      cursor: pointer;
+    }
+    .snitch-pin-dot {
+      width: 24px;
+      height: 24px;
       border-radius: 999px;
+      border: 3px solid #070924;
+      box-shadow: 0 3px 0 #070924;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       font-family: sans-serif;
       font-weight: 900;
-      font-size: 11px;
-      padding: 3px 10px;
-      box-shadow: 0 3px 0 #070924;
+      font-size: 12px;
+      color: #070924;
+    }
+    .snitch-pin-dot.selected {
+      background: #D2FF00;
+      width: 26px;
+      height: 26px;
+    }
+    .snitch-pin-dot.unselected {
+      background: #9B6BFF;
+      color: #FFFFFF;
     }
   </style>
 </head>
@@ -134,22 +161,57 @@ export function InteractiveMapPicker({
       pinsLayer.clearLayers();
       (state.pins || []).forEach(function(pin) {
         const isSelected = selectedSet.has(pin.name.toLowerCase());
-        const marker = L.circleMarker([pin.lat, pin.lon], {
-          radius: isSelected ? 10 : 8,
-          color: '#070924',
-          weight: 2.5,
-          fillColor: isSelected ? '#D2FF00' : '#9B6BFF',
-          fillOpacity: 1,
+        const iconHtml = '<div class="snitch-pin-hit"><div class="snitch-pin-dot ' +
+          (isSelected ? 'selected' : 'unselected') + '">' +
+          (isSelected ? '✓' : '') + '</div></div>';
+
+        const marker = L.marker([pin.lat, pin.lon], {
+          icon: L.divIcon({
+            className: '',
+            html: iconHtml,
+            iconSize: [42, 42],
+            iconAnchor: [21, 21]
+          })
         });
-        marker.bindTooltip(pin.name + ' (' + pin.distanceKm + ' km)', {
-          direction: 'top',
-          offset: [0, -6],
-          className: 'store-tooltip',
+
+        marker.on('add', function() {
+          const el = marker.getElement();
+          if (!el) return;
+          let holdTimer = null;
+          let didHold = false;
+
+          el.addEventListener('touchstart', function(e) {
+            e.stopPropagation();
+            didHold = false;
+            holdTimer = setTimeout(function() {
+              didHold = true;
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'inspectStore', pin: pin }));
+            }, 340);
+          }, { passive: true });
+
+          el.addEventListener('touchend', function(e) {
+            e.stopPropagation();
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+            if (!didHold) {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'toggleStore', name: pin.name }));
+            }
+          });
+
+          el.addEventListener('touchcancel', function() {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          });
+
+          el.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'inspectStore', pin: pin }));
+          });
         });
+
         marker.on('click', function(e) {
           L.DomEvent.stopPropagation(e);
-          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'toggleStore', name: pin.name }));
         });
+
         marker.addTo(pinsLayer);
       });
 
@@ -206,11 +268,15 @@ export function InteractiveMapPicker({
     try {
       const msg = JSON.parse(event.nativeEvent.data) as
         | { type: 'toggleStore'; name: string }
+        | { type: 'inspectStore'; pin: MapSupermarketPin }
         | { type: 'moveCenter'; lat: number; lon: number };
 
       if (msg.type === 'toggleStore' && msg.name) {
         onToggleStore(msg.name);
+      } else if (msg.type === 'inspectStore' && msg.pin) {
+        setInspectedPin(msg.pin);
       } else if (msg.type === 'moveCenter') {
+        setInspectedPin(null);
         onMoveCenter(msg.lat, msg.lon);
       }
     } catch {
@@ -218,8 +284,12 @@ export function InteractiveMapPicker({
     }
   };
 
+  const inspectedSelected = inspectedPin
+    ? selectedNames.some((n) => n.toLowerCase() === inspectedPin.name.toLowerCase())
+    : false;
+
   return (
-    <View style={[styles.wrapper, STICKER_CARD, { height }]}>
+    <View style={[styles.wrapper, STICKER_CARD, height ? { height } : null, style]}>
       <WebView<Record<string, unknown>>
         ref={webViewRef}
         originWhitelist={['*']}
@@ -232,6 +302,35 @@ export function InteractiveMapPicker({
         mixedContentMode="compatibility"
         nestedScrollEnabled
       />
+
+      {inspectedPin ? (
+        <View style={[styles.calloutCard, STICKER_CARD]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.calloutName} numberOfLines={1}>
+              {inspectedPin.name}
+            </Text>
+            <Text style={styles.calloutSub} numberOfLines={1}>
+              {inspectedPin.distanceKm} km away
+              {inspectedPin.address ? ` · ${inspectedPin.address}` : ''}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => onToggleStore(inspectedPin.name)}
+            style={[
+              styles.calloutBtn,
+              STICKER_SM,
+              inspectedSelected && { backgroundColor: SnitchTheme.lime },
+            ]}>
+            <Text style={styles.calloutBtnText}>
+              {inspectedSelected ? 'Selected ✓' : 'Select'}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => setInspectedPin(null)} hitSlop={8}>
+            <Ionicons name="close" size={18} color={SnitchTheme.ink} />
+          </Pressable>
+        </View>
+      ) : null}
+
       <View style={styles.legendBar}>
         <View style={styles.legendItem}>
           <View style={[styles.dot, { backgroundColor: SnitchTheme.yellow }]} />
@@ -243,7 +342,7 @@ export function InteractiveMapPicker({
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.dot, { backgroundColor: SnitchTheme.violet }]} />
-          <Text style={styles.legendText}>Tap dot to pick</Text>
+          <Text style={styles.legendText}>Tap: pick · Hold: info</Text>
         </View>
       </View>
     </View>
@@ -252,15 +351,51 @@ export function InteractiveMapPicker({
 
 const styles = StyleSheet.create({
   wrapper: {
-    height: 340,
+    flex: 1,
+    minHeight: 220,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: SnitchTheme.surface,
-    marginTop: 12,
+    marginTop: 10,
+    position: 'relative',
   },
   webview: {
     flex: 1,
     backgroundColor: SnitchTheme.surfaceAlt,
+  },
+  calloutCard: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 42,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  calloutName: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  calloutSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+  },
+  calloutBtn: {
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  calloutBtnText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   legendBar: {
     flexDirection: 'row',
@@ -269,8 +404,8 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surface,
     borderTopWidth: 2,
     borderTopColor: SnitchTheme.ink,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
   },
   legendItem: {
     flexDirection: 'row',
@@ -285,7 +420,7 @@ const styles = StyleSheet.create({
     borderColor: SnitchTheme.ink,
   },
   legendText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
     color: SnitchTheme.ink,
   },

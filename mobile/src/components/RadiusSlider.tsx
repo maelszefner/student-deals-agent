@@ -29,38 +29,54 @@ export function RadiusSlider({
 }: RadiusSliderProps) {
   const [trackWidth, setTrackWidth] = useState(260);
   const trackWidthRef = useRef(260);
-  const startValueRef = useRef(value);
+  const startRatioRef = useRef(0);
   const latestValueRef = useRef(value);
+  const onChangeRef = useRef(onChange);
+  const onReleaseRef = useRef(onRelease);
 
   latestValueRef.current = value;
+  onChangeRef.current = onChange;
+  onReleaseRef.current = onRelease;
 
-  const valueToKm = (raw: number) => Math.max(min, Math.min(max, Math.round(raw)));
+  const ratioToKm = (ratio: number) => {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    return Math.round(min + clamped * (max - min));
+  };
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => {
-          startValueRef.current = latestValueRef.current;
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
+        onPanResponderGrant: (evt) => {
+          const w = Math.max(120, trackWidthRef.current);
+          const tapRatio = Math.max(0, Math.min(1, evt.nativeEvent.locationX / w));
+          startRatioRef.current = tapRatio;
+          const nextKm = ratioToKm(tapRatio);
+          if (nextKm !== latestValueRef.current) {
+            latestValueRef.current = nextKm;
+            onChangeRef.current(nextKm);
+          }
         },
         onPanResponderMove: (_, gesture) => {
           const w = Math.max(120, trackWidthRef.current);
-          const ratioDelta = gesture.dx / w;
-          const nextKm = valueToKm(startValueRef.current + ratioDelta * (max - min));
+          const nextRatio = startRatioRef.current + gesture.dx / w;
+          const nextKm = ratioToKm(nextRatio);
           if (nextKm !== latestValueRef.current) {
             latestValueRef.current = nextKm;
-            onChange(nextKm);
+            onChangeRef.current(nextKm);
           }
         },
         onPanResponderRelease: () => {
-          onRelease(latestValueRef.current);
+          onReleaseRef.current(latestValueRef.current);
         },
         onPanResponderTerminate: () => {
-          onRelease(latestValueRef.current);
+          onReleaseRef.current(latestValueRef.current);
         },
       }),
-    [min, max, onChange, onRelease]
+    [min, max]
   );
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
@@ -87,10 +103,10 @@ export function RadiusSlider({
         onLayout={handleTrackLayout}
         {...panResponder.panHandlers}
         style={styles.trackTouchArea}>
-        <View style={styles.trackBg}>
+        <View pointerEvents="none" style={styles.trackBg}>
           <View style={[styles.trackFill, { width: `${pct}%` }]} />
         </View>
-        <View style={[styles.thumb, STICKER_SM, { left: thumbLeft }]} />
+        <View pointerEvents="none" style={[styles.thumb, STICKER_SM, { left: thumbLeft }]} />
       </View>
 
       <View style={styles.stopsRow}>
@@ -115,13 +131,13 @@ export function RadiusSlider({
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: 12,
+    marginTop: 10,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   label: {
     fontSize: 11,
@@ -133,7 +149,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
   badgeText: {
     fontSize: 12,
@@ -141,7 +157,7 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
   },
   trackTouchArea: {
-    height: 36,
+    height: 38,
     justifyContent: 'center',
     position: 'relative',
   },
@@ -163,12 +179,12 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 999,
     backgroundColor: SnitchTheme.yellow,
-    top: 4,
+    top: 5,
   },
   stopsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 4,
   },
   stopPill: {
     paddingHorizontal: 10,

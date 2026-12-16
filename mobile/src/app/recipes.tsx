@@ -40,7 +40,6 @@ export default function RecipesScreen() {
   const [signals, setSignals] = useState<SwipeSignals>(EMPTY_SWIPE_SIGNALS);
   const signalsRef = useRef<SwipeSignals>(EMPTY_SWIPE_SIGNALS);
 
-  // Stable activeDeck prevents cards from scrambling underneath while swiping!
   const [activeDeck, setActiveDeck] = useState<Recipe[]>(() =>
     buildPersonalizedMealDeck(
       DEFAULT_DEALS_PAYLOAD.deals,
@@ -55,7 +54,6 @@ export default function RecipesScreen() {
   const [batchNumber, setBatchNumber] = useState(0);
   const [viewMode, setViewMode] = useState<'swipe' | 'loved'>('swipe');
   const [refreshing, setRefreshing] = useState(false);
-  const [isSwipingCard, setIsSwipingCard] = useState(false);
   const [showGenerator, setShowGenerator] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
@@ -114,7 +112,7 @@ export default function RecipesScreen() {
     setActiveDeck((prev) => [enriched, ...prev]);
     setShowGenerator(false);
     setViewMode('swipe');
-    setStatusNote(`Added "${enriched.title}" to the top of your swipe deck!`);
+    setStatusNote(`Added "${enriched.title}" to your deck!`);
   };
 
   const handleSwipeRight = async (recipe: Recipe) => {
@@ -231,24 +229,17 @@ export default function RecipesScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        scrollEnabled={!isSwipingCard}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => loadRecipes(true)}
-            tintColor={SnitchTheme.ink}
-          />
-        }>
-        {statusNote ? (
-          <View style={[styles.statusBox, STICKER_SM]}>
-            <Text style={styles.statusBoxText}>{statusNote}</Text>
-          </View>
-        ) : null}
+      {viewMode === 'swipe' ? (
+        <View style={styles.swipeLayout}>
+          {statusNote ? (
+            <Pressable
+              onPress={() => setStatusNote(null)}
+              style={[styles.statusBox, STICKER_SM]}>
+              <Text style={styles.statusBoxText}>{statusNote}</Text>
+              <Ionicons name="close" size={14} color={SnitchTheme.ink} />
+            </Pressable>
+          ) : null}
 
-        {/* 1. TOP: RECIPES SWIPE DECK OR LOVED */}
-        {viewMode === 'swipe' ? (
           <RecipeSwipeDeck
             recipes={activeDeck}
             currency={payload.currency}
@@ -259,67 +250,73 @@ export default function RecipesScreen() {
             onUndoLast={(r, dir) => void handleUndoLast(r, dir)}
             onLoadMore={handleLoadMoreBatch}
             onOpenGenerator={() => setShowGenerator(true)}
-            onDragStateChange={setIsSwipingCard}
           />
-        ) : lovedRecipes.length > 0 ? (
-          <View>{lovedRecipes.map(renderLovedCard)}</View>
-        ) : (
-          <View style={[styles.emptyLovedBox, STICKER_CARD]}>
-            <Ionicons name="heart-outline" size={40} color={SnitchTheme.pink} />
-            <Text style={styles.emptyLovedTitle}>No loved recipes yet</Text>
-            <Text style={styles.emptyLovedSub}>
-              Swipe right on meals you want to cook this week and we’ll learn your taste too.
-            </Text>
+
+          {/* Compact bottom dock — cleanly replaces stacked selectors */}
+          <View style={styles.bottomDock}>
             <Pressable
-              onPress={() => setViewMode('swipe')}
-              style={[styles.backToDeckBtn, STICKER_CARD]}>
-              <Text style={styles.backToDeckText}>Start swiping</Text>
+              onPress={() => setShowGenerator(true)}
+              style={[styles.dockCustomBtn, STICKER_CARD]}>
+              <Ionicons name="sparkles" size={17} color={SnitchTheme.ink} />
+              <Text style={styles.dockBtnText}>Custom recipe</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setViewMode('loved')}
+              style={[styles.dockSavedBtn, STICKER_CARD]}>
+              <View style={styles.heartBadge}>
+                <Ionicons name="heart" size={13} color="#FFFFFF" />
+              </View>
+              <Text style={styles.dockBtnText}>Saved ({lovedRecipes.length})</Text>
             </Pressable>
           </View>
-        )}
-
-        {/* 2. MIDDLE: GENERATE CUSTOM RECIPE */}
-        <Pressable
-          onPress={() => setShowGenerator(true)}
-          style={[styles.customCtaCard, STICKER_CARD]}>
-          <View style={styles.customCtaLeft}>
-            <Text style={styles.customCtaTitle}>Generate custom recipe</Text>
-            <Text style={styles.customCtaSub}>
-              Craving Japanese, Mexican, or high-protein? Build one from this week’s deals.
-            </Text>
-          </View>
-          <View style={[styles.customCtaIcon, STICKER_SM]}>
-            <Ionicons name="sparkles" size={20} color={SnitchTheme.ink} />
-          </View>
-        </Pressable>
-
-        {/* 3. BOTTOM: SWIPE DECK / LOVED SELECTOR */}
-        <View style={[styles.modeSwitchRow, STICKER_CARD]}>
-          <Pressable
-            onPress={() => setViewMode('swipe')}
-            style={[styles.modeBtn, viewMode === 'swipe' && styles.modeBtnActive]}>
-            <Ionicons name="flame" size={16} color={SnitchTheme.ink} />
-            <Text style={styles.modeBtnText}>Swipe deck ({activeDeck.length})</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setViewMode('loved')}
-            style={[styles.modeBtn, viewMode === 'loved' && styles.modeBtnLovedActive]}>
-            <Ionicons
-              name="heart"
-              size={16}
-              color={viewMode === 'loved' ? '#FFFFFF' : SnitchTheme.ink}
-            />
-            <Text
-              style={[
-                styles.modeBtnText,
-                viewMode === 'loved' && { color: '#FFFFFF' },
-              ]}>
-              Loved ({lovedRecipes.length})
-            </Text>
-          </Pressable>
         </View>
-      </ScrollView>
+      ) : (
+        <View style={styles.lovedLayout}>
+          <View style={styles.lovedTopDock}>
+            <Pressable
+              onPress={() => setViewMode('swipe')}
+              style={[styles.dockBackBtn, STICKER_SM]}>
+              <Ionicons name="arrow-back" size={16} color={SnitchTheme.ink} />
+              <Text style={styles.dockBtnText}>Back to swipe</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setShowGenerator(true)}
+              style={[styles.dockCustomCompact, STICKER_SM]}>
+              <Ionicons name="sparkles" size={16} color={SnitchTheme.ink} />
+              <Text style={styles.dockBtnText}>Custom</Text>
+            </Pressable>
+          </View>
+
+          <ScrollView
+            contentContainerStyle={styles.lovedScroll}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => loadRecipes(true)}
+                tintColor={SnitchTheme.ink}
+              />
+            }>
+            {lovedRecipes.length > 0 ? (
+              lovedRecipes.map(renderLovedCard)
+            ) : (
+              <View style={[styles.emptyLovedBox, STICKER_CARD]}>
+                <Ionicons name="heart-outline" size={40} color={SnitchTheme.pink} />
+                <Text style={styles.emptyLovedTitle}>No saved recipes yet</Text>
+                <Text style={styles.emptyLovedSub}>
+                  Swipe right on meals you want to cook this week and we’ll learn your taste too.
+                </Text>
+                <Pressable
+                  onPress={() => setViewMode('swipe')}
+                  style={[styles.backToDeckBtn, STICKER_CARD]}>
+                  <Text style={styles.backToDeckText}>Start swiping</Text>
+                </Pressable>
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      )}
 
       <CustomRecipeModal
         visible={showGenerator}
@@ -337,81 +334,101 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: SnitchTheme.bg,
   },
-  content: {
-    padding: 16,
-    paddingBottom: 28,
-  },
-  modeSwitchRow: {
-    flexDirection: 'row',
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 999,
-    padding: 4,
-    marginTop: 4,
-    gap: 4,
-  },
-  modeBtn: {
+  swipeLayout: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
-  modeBtnActive: {
-    backgroundColor: SnitchTheme.lime,
-  },
-  modeBtnLovedActive: {
-    backgroundColor: SnitchTheme.pink,
-  },
-  modeBtnText: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-  },
-  customCtaCard: {
-    backgroundColor: SnitchTheme.lavender,
-    borderRadius: 24,
-    padding: 15,
-    marginTop: 2,
-    marginBottom: 12,
+  statusBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  customCtaLeft: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  customCtaTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-    marginBottom: 2,
-  },
-  customCtaSub: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: SnitchTheme.muted,
-  },
-  customCtaIcon: {
-    width: 44,
-    height: 44,
+    backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusBox: {
-    backgroundColor: SnitchTheme.lime,
-    borderRadius: 20,
-    padding: 12,
-    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginBottom: 8,
   },
   statusBoxText: {
     fontSize: 12,
     fontWeight: '900',
     color: SnitchTheme.ink,
+    flex: 1,
+  },
+  bottomDock: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 4,
+  },
+  dockCustomBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    height: 48,
+  },
+  dockSavedBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    height: 48,
+  },
+  heartBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.pink,
+    borderWidth: 1.5,
+    borderColor: SnitchTheme.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dockBtnText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  lovedLayout: {
+    flex: 1,
+  },
+  lovedTopDock: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 10,
+  },
+  dockBackBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    height: 44,
+  },
+  dockCustomCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 999,
+    height: 44,
+    paddingHorizontal: 18,
+  },
+  lovedScroll: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
   },
   lovedCard: {
     backgroundColor: SnitchTheme.surface,
@@ -490,7 +507,7 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
     gap: 10,
-    marginBottom: 14,
+    marginTop: 10,
   },
   emptyLovedTitle: {
     fontSize: 18,

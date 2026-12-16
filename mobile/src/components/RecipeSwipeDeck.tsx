@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -18,7 +18,7 @@ import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { Recipe, SwipeSignals } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.24;
+const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.23;
 
 interface RecipeSwipeDeckProps {
   recipes: Recipe[];
@@ -30,7 +30,6 @@ interface RecipeSwipeDeckProps {
   onUndoLast: (recipe: Recipe, direction: 'left' | 'right') => void;
   onLoadMore: () => void;
   onOpenGenerator: () => void;
-  onDragStateChange?: (dragging: boolean) => void;
 }
 
 function MacroTile({
@@ -65,7 +64,6 @@ export function RecipeSwipeDeck({
   onUndoLast,
   onLoadMore,
   onOpenGenerator,
-  onDragStateChange,
 }: RecipeSwipeDeckProps) {
   const insets = useSafeAreaInsets();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -75,17 +73,19 @@ export function RecipeSwipeDeck({
   const position = useRef(new Animated.ValueXY()).current;
   const isAnimating = useRef(false);
 
-  // Only reset to index 0 when the entire deck reference changes (new batch or custom recipe added)
   const deckSignature = recipes.map((r) => r.id).join('|');
   const prevSigRef = useRef(deckSignature);
-  useEffect(() => {
+
+  useLayoutEffect(() => {
     if (deckSignature !== prevSigRef.current) {
       prevSigRef.current = deckSignature;
       setCurrentIndex(0);
       setHistory([]);
-      position.setValue({ x: 0, y: 0 });
     }
-  }, [deckSignature, position]);
+    // Reset translation synchronously with index commit so there is zero 1-frame snap-back flash
+    position.setValue({ x: 0, y: 0 });
+    isAnimating.current = false;
+  }, [currentIndex, deckSignature, position]);
 
   const currentRecipe = recipes[currentIndex];
   const nextRecipe = recipes[currentIndex + 1];
@@ -94,23 +94,20 @@ export function RecipeSwipeDeck({
   completeSwipeRef.current = (dir: 'left' | 'right') => {
     if (!currentRecipe || isAnimating.current) return;
     isAnimating.current = true;
-    onDragStateChange?.(false);
-
+    const swiped = currentRecipe;
     const toX = dir === 'right' ? SCREEN_WIDTH * 1.35 : -SCREEN_WIDTH * 1.35;
 
     Animated.timing(position, {
-      toValue: { x: toX, y: 24 },
+      toValue: { x: toX, y: 18 },
       duration: 210,
       useNativeDriver: true,
     }).start(() => {
-      position.setValue({ x: 0, y: 0 });
-      isAnimating.current = false;
-      setHistory((prev) => [...prev, { recipe: currentRecipe, dir }]);
+      setHistory((prev) => [...prev, { recipe: swiped, dir }]);
       setCurrentIndex((prev) => prev + 1);
       if (dir === 'right') {
-        onSwipeRight(currentRecipe);
+        onSwipeRight(swiped);
       } else {
-        onSwipeLeft(currentRecipe);
+        onSwipeLeft(swiped);
       }
     });
   };
@@ -120,20 +117,15 @@ export function RecipeSwipeDeck({
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
         onMoveShouldSetPanResponder: (_, gesture) =>
-          !isAnimating.current &&
-          Math.abs(gesture.dx) > 10 &&
-          Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.1,
-        onPanResponderGrant: () => {
-          onDragStateChange?.(true);
-        },
+          !isAnimating.current && Math.abs(gesture.dx) > 8,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_, gesture) => {
-          position.setValue({ x: gesture.dx, y: gesture.dy * 0.28 });
+          position.setValue({ x: gesture.dx, y: gesture.dy * 0.25 });
         },
         onPanResponderRelease: (_, gesture) => {
-          onDragStateChange?.(false);
-          if (gesture.dx > SWIPE_THRESHOLD || gesture.vx > 0.65) {
+          if (gesture.dx > SWIPE_THRESHOLD || gesture.vx > 0.6) {
             completeSwipeRef.current('right');
-          } else if (gesture.dx < -SWIPE_THRESHOLD || gesture.vx < -0.65) {
+          } else if (gesture.dx < -SWIPE_THRESHOLD || gesture.vx < -0.6) {
             completeSwipeRef.current('left');
           } else {
             Animated.spring(position, {
@@ -145,7 +137,6 @@ export function RecipeSwipeDeck({
           }
         },
         onPanResponderTerminate: () => {
-          onDragStateChange?.(false);
           Animated.spring(position, {
             toValue: { x: 0, y: 0 },
             friction: 6,
@@ -153,7 +144,7 @@ export function RecipeSwipeDeck({
           }).start();
         },
       }),
-    [position, onDragStateChange]
+    [position]
   );
 
   const handleUndo = () => {
@@ -161,13 +152,12 @@ export function RecipeSwipeDeck({
     const last = history[history.length - 1];
     setHistory((prev) => prev.slice(0, -1));
     setCurrentIndex((prev) => Math.max(0, prev - 1));
-    position.setValue({ x: 0, y: 0 });
     onUndoLast(last.recipe, last.dir);
   };
 
   const rotate = position.x.interpolate({
     inputRange: [-SCREEN_WIDTH * 0.7, 0, SCREEN_WIDTH * 0.7],
-    outputRange: ['-11deg', '0deg', '11deg'],
+    outputRange: ['-10deg', '0deg', '10deg'],
     extrapolate: 'clamp',
   });
 
@@ -185,19 +175,13 @@ export function RecipeSwipeDeck({
 
   const nextCardScale = position.x.interpolate({
     inputRange: [-SCREEN_WIDTH * 0.8, 0, SCREEN_WIDTH * 0.8],
-    outputRange: [1, 0.93, 1],
+    outputRange: [1, 0.95, 1],
     extrapolate: 'clamp',
   });
 
   const nextCardTranslateY = position.x.interpolate({
     inputRange: [-SCREEN_WIDTH * 0.8, 0, SCREEN_WIDTH * 0.8],
-    outputRange: [0, 14, 0],
-    extrapolate: 'clamp',
-  });
-
-  const nextCardOpacity = position.x.interpolate({
-    inputRange: [-SCREEN_WIDTH * 0.8, 0, SCREEN_WIDTH * 0.8],
-    outputRange: [1, 0.72, 1],
+    outputRange: [0, 10, 0],
     extrapolate: 'clamp',
   });
 
@@ -319,7 +303,6 @@ export function RecipeSwipeDeck({
     );
   };
 
-  // Extra "Swipe more recipes" flash card when the current batch finishes
   if (!currentRecipe) {
     return (
       <View style={styles.container}>
@@ -373,7 +356,6 @@ export function RecipeSwipeDeck({
               styles.cardShell,
               STICKER_CARD,
               {
-                opacity: nextCardOpacity,
                 transform: [{ scale: nextCardScale }, { translateY: nextCardTranslateY }],
               },
             ]}>
@@ -410,7 +392,7 @@ export function RecipeSwipeDeck({
         <Pressable
           onPress={() => completeSwipeRef.current('left')}
           style={[styles.circleBtn, styles.nopeBtn, STICKER_CARD]}>
-          <Ionicons name="close" size={30} color="#FFFFFF" />
+          <Ionicons name="close" size={28} color="#FFFFFF" />
         </Pressable>
 
         <Pressable
@@ -421,13 +403,13 @@ export function RecipeSwipeDeck({
             STICKER_CARD,
             history.length === 0 && { opacity: 0.4 },
           ]}>
-          <Ionicons name="arrow-undo" size={20} color={SnitchTheme.ink} />
+          <Ionicons name="arrow-undo" size={19} color={SnitchTheme.ink} />
         </Pressable>
 
         <Pressable
           onPress={() => completeSwipeRef.current('right')}
           style={[styles.circleBtn, styles.loveBtn, STICKER_CARD]}>
-          <Ionicons name="heart" size={28} color={SnitchTheme.ink} />
+          <Ionicons name="heart" size={26} color={SnitchTheme.ink} />
         </Pressable>
       </View>
 
@@ -513,6 +495,7 @@ export function RecipeSwipeDeck({
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
     width: '100%',
   },
   deckHintRow: {
@@ -534,16 +517,17 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
   },
   deckStage: {
-    height: 430,
+    flex: 1,
+    minHeight: 370,
     position: 'relative',
     marginBottom: 12,
   },
   cardShell: {
     position: 'absolute',
     top: 0,
+    bottom: 0,
     left: 0,
     right: 0,
-    height: 425,
     backgroundColor: SnitchTheme.surface,
     borderRadius: 28,
     padding: 18,
@@ -585,7 +569,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardTitle: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
@@ -716,11 +700,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 20,
-    marginBottom: 14,
+    marginBottom: 8,
   },
   circleBtn: {
-    width: 64,
-    height: 64,
+    width: 60,
+    height: 60,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -732,21 +716,21 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lime,
   },
   undoBtn: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
     borderRadius: 999,
     backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   moreCardShell: {
+    flex: 1,
     backgroundColor: SnitchTheme.surface,
     borderRadius: 28,
     padding: 24,
     alignItems: 'center',
     gap: 12,
-    marginBottom: 14,
-    minHeight: 380,
+    marginBottom: 10,
     justifyContent: 'center',
   },
   moreBadge: {

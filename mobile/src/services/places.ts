@@ -221,7 +221,7 @@ interface OverpassElement {
 
 async function queryOverpass(lat: number, lon: number, radiusKm: number): Promise<OverpassElement[]> {
   const radiusMeters = Math.max(500, Math.round(radiusKm * 1000));
-  const query = `[out:json][timeout:10];(node["shop"~"supermarket|discount|grocery"](around:${radiusMeters},${lat},${lon});way["shop"~"supermarket|discount|grocery"](around:${radiusMeters},${lat},${lon}););out center 60;`;
+  const query = `[out:json][timeout:14];nwr["shop"~"supermarket|convenience|grocery|discount|greengrocer|department_store"](around:${radiusMeters},${lat},${lon});out center 100;`;
 
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
@@ -235,7 +235,7 @@ async function queryOverpass(lat: number, lon: number, radiusKm: number): Promis
           },
           body: `data=${encodeURIComponent(query)}`,
         },
-        10000
+        14000
       );
       if (!resp.ok) continue;
       const data = (await resp.json()) as { elements?: OverpassElement[] };
@@ -249,52 +249,79 @@ async function queryOverpass(lat: number, lon: number, radiusKm: number): Promis
   return [];
 }
 
+const PHOTON_SUPERMARKET_TERMS = [
+  'supermarket',
+  'supermercado',
+  'Mercadona',
+  'Lidl',
+  'Aldi',
+  'Carrefour',
+  'Condis',
+  'Bonpreu',
+  'Dia',
+  'Consum',
+  'Caprabo',
+  'Spar',
+];
+
 async function queryPhotonSupermarkets(
   lat: number,
   lon: number,
   radiusKm: number
 ): Promise<MapSupermarketPin[]> {
-  try {
-    const url = `https://photon.komoot.io/api/?q=supermarket&lat=${lat}&lon=${lon}&limit=30`;
-    const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 8000);
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as {
-      features?: Array<{
-        geometry?: { coordinates?: [number, number] };
-        properties?: {
-          osm_id?: number;
-          name?: string;
-          street?: string;
-          housenumber?: string;
-          osm_value?: string;
-        };
-      }>;
-    };
+  const seenIds = new Set<string>();
+  const pins: MapSupermarketPin[] = [];
 
-    const pins: MapSupermarketPin[] = [];
-    for (const feat of data.features ?? []) {
-      const coords = feat.geometry?.coordinates;
-      const props = feat.properties ?? {};
-      const name = (props.name || '').trim();
-      if (!coords || coords.length < 2 || !name) continue;
-      const storeLon = coords[0];
-      const storeLat = coords[1];
-      const distanceKm = haversineKm(lat, lon, storeLat, storeLon);
-      if (distanceKm <= radiusKm + 0.5) {
-        pins.push({
-          id: `photon-${props.osm_id ?? pins.length}`,
-          name,
-          lat: storeLat,
-          lon: storeLon,
-          distanceKm,
-          address: [props.street, props.housenumber].filter(Boolean).join(' ') || undefined,
-        });
+  await Promise.all(
+    PHOTON_SUPERMARKET_TERMS.map(async (term) => {
+      try {
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(term)}&lat=${lat}&lon=${lon}&limit=15`;
+        const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 8000);
+        if (!resp.ok) return;
+        const data = (await resp.json()) as {
+          features?: Array<{
+            geometry?: { coordinates?: [number, number] };
+            properties?: {
+              osm_id?: number;
+              name?: string;
+              street?: string;
+              housenumber?: string;
+              osm_key?: string;
+              osm_value?: string;
+            };
+          }>;
+        };
+
+        for (const feat of data.features ?? []) {
+          const coords = feat.geometry?.coordinates;
+          const props = feat.properties ?? {};
+          const name = (props.name || '').trim();
+          if (!coords || coords.length < 2 || !name) continue;
+          const storeLon = coords[0];
+          const storeLat = coords[1];
+          const distanceKm = haversineKm(lat, lon, storeLat, storeLon);
+          if (distanceKm > radiusKm + 0.5) continue;
+
+          const dedupKey = `${props.osm_id ?? ''}-${name.toLowerCase()}-${storeLat.toFixed(4)}`;
+          if (seenIds.has(dedupKey)) continue;
+          seenIds.add(dedupKey);
+
+          pins.push({
+            id: `photon-${props.osm_id ?? dedupKey}`,
+            name,
+            lat: storeLat,
+            lon: storeLon,
+            distanceKm,
+            address: [props.street, props.housenumber].filter(Boolean).join(' ') || undefined,
+          });
+        }
+      } catch {
+        // Ignore single-term network failures.
       }
-    }
-    return pins;
-  } catch {
-    return [];
-  }
+    })
+  );
+
+  return pins;
 }
 
 function normalizeStoreName(tags: Record<string, string>): string | null {
