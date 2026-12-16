@@ -21,6 +21,22 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   },
 });
 
+/**
+ * Implicit-flow helper client used for email signup & resend OTP requests.
+ * With `flowType: 'pkce'`, GoTrue attaches a `code_challenge` and stores a
+ * `pkce_`-prefixed confirmation token hash, which causes 6-digit `verifyOtp`
+ * calls to fail with "token has expired or is invalid".
+ */
+export const supabaseEmailOtp = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    flowType: 'implicit',
+    storageKey: 'snatch-email-otp-helper',
+  },
+});
+
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {
     if (state === 'active') {

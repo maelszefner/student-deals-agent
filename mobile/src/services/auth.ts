@@ -1,7 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import type { Session, User } from '@supabase/supabase-js';
 
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseEmailOtp } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -159,7 +159,7 @@ export async function signUpWithEmail(
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = (name ?? '').trim();
 
-  const { data, error } = await supabase.auth.signUp({
+  const { data, error } = await supabaseEmailOtp.auth.signUp({
     email: cleanEmail,
     password,
     options: {
@@ -170,6 +170,13 @@ export async function signUpWithEmail(
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  if (data.session?.access_token && data.session?.refresh_token) {
+    await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    });
   }
 
   return {
@@ -207,7 +214,7 @@ export async function verifyEmailSignupCode(
 
 export async function resendSignupCode(email: string): Promise<void> {
   const cleanEmail = email.trim().toLowerCase();
-  const { error } = await supabase.auth.resend({
+  const { error } = await supabaseEmailOtp.auth.resend({
     type: 'signup',
     email: cleanEmail,
     options: { emailRedirectTo: AUTH_REDIRECT_URI },
