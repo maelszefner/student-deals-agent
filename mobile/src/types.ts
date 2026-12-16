@@ -14,6 +14,20 @@ export interface UserConfig {
   updatedAt: string;
 }
 
+export interface UserProfile {
+  isSignedIn: boolean;
+  authProvider: 'google' | 'email' | 'guest';
+  email: string;
+  name: string;
+  birthYear?: number | null;
+  birthMonth?: number | null;
+  birthDay?: number | null;
+  alcoholOffersUnlocked: boolean;
+  weeklySpend: number;
+  goals: string[];
+  foodLikes: string[];
+}
+
 export interface DealSpecs {
   brand: string;
   pricePerUnit: string;
@@ -51,6 +65,14 @@ export interface RecipeIngredient {
   supermarket?: string | null;
 }
 
+export interface RecipeMacros {
+  caloriesPerServing: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+}
+
 export interface Recipe {
   id: string;
   title: string;
@@ -63,6 +85,19 @@ export interface Recipe {
   ingredients: RecipeIngredient[];
   steps: string[];
   studentTip: string;
+  macros?: RecipeMacros;
+  tags?: string[];
+  supermarketsUsed?: string[];
+  isSingleStore?: boolean;
+}
+
+export interface SwipeSignals {
+  likedTags: Record<string, number>;
+  dislikedTags: Record<string, number>;
+  likedIngredients: Record<string, number>;
+  dislikedIngredients: Record<string, number>;
+  totalRight: number;
+  totalLeft: number;
 }
 
 export interface DealsPayload {

@@ -38,29 +38,27 @@ export function InteractiveMapPicker({
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #0D0D11;
-    }
-    .osm-dark-filter .leaflet-tile-pane {
-      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+      background: #EBF5CE;
     }
     .leaflet-control-attribution {
       font-size: 9px !important;
-      background: rgba(13,13,17,0.75) !important;
-      color: #9CA3AF !important;
+      background: rgba(255,255,255,0.85) !important;
+      color: #070924 !important;
     }
     .leaflet-control-attribution a {
-      color: #C6FF00 !important;
+      color: #070924 !important;
+      font-weight: 700;
     }
     .store-tooltip {
-      background: #17171F;
-      color: #FAFAFA;
-      border: 2px solid #000000;
+      background: #FFFFFF;
+      color: #070924;
+      border: 2px solid #070924;
       border-radius: 999px;
       font-family: sans-serif;
-      font-weight: 800;
+      font-weight: 900;
       font-size: 11px;
-      padding: 3px 9px;
-      box-shadow: 2px 2px 0 #000;
+      padding: 3px 10px;
+      box-shadow: 0 3px 0 #070924;
     }
   </style>
 </head>
@@ -68,23 +66,15 @@ export function InteractiveMapPicker({
   <div id="map"></div>
   <script>
     const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([${center.lat}, ${center.lon}], 13);
-    const mapEl = document.getElementById('map');
 
     const providers = [
       {
-        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-        opts: { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OSM &copy; CARTO' },
-        darkFilter: false
-      },
-      {
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-        opts: { maxZoom: 16, attribution: '&copy; Esri' },
-        darkFilter: false
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        opts: { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
       },
       {
         url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        opts: { maxZoom: 19, attribution: '&copy; OpenStreetMap' },
-        darkFilter: true
+        opts: { maxZoom: 19, attribution: '&copy; OpenStreetMap' }
       }
     ];
 
@@ -97,11 +87,6 @@ export function InteractiveMapPicker({
       if (activeTileLayer) map.removeLayer(activeTileLayer);
       errorCount = 0;
       const p = providers[idx];
-      if (p.darkFilter) {
-        mapEl.classList.add('osm-dark-filter');
-      } else {
-        mapEl.classList.remove('osm-dark-filter');
-      }
       activeTileLayer = L.tileLayer(p.url, p.opts);
       activeTileLayer.on('tileerror', function() {
         errorCount += 1;
@@ -130,15 +115,15 @@ export function InteractiveMapPicker({
 
       radiusCircle = L.circle([lat, lon], {
         radius: radiusMeters,
-        color: '#C6FF00',
+        color: '#070924',
         weight: 2.5,
-        fillColor: '#C6FF00',
-        fillOpacity: 0.12,
+        fillColor: '#D2FF00',
+        fillOpacity: 0.22,
       }).addTo(map);
 
       centerMarker = L.circleMarker([lat, lon], {
-        radius: 8,
-        color: '#000000',
+        radius: 9,
+        color: '#070924',
         weight: 3,
         fillColor: '#FFE500',
         fillOpacity: 1,
@@ -148,10 +133,10 @@ export function InteractiveMapPicker({
       (state.pins || []).forEach(function(pin) {
         const isSelected = selectedSet.has(pin.name.toLowerCase());
         const marker = L.circleMarker([pin.lat, pin.lon], {
-          radius: isSelected ? 10 : 7.5,
-          color: '#000000',
+          radius: isSelected ? 10 : 8,
+          color: '#070924',
           weight: 2.5,
-          fillColor: isSelected ? '#C6FF00' : '#38BDF8',
+          fillColor: isSelected ? '#D2FF00' : '#9B6BFF',
           fillOpacity: 1,
         });
         marker.bindTooltip(pin.name + ' (' + pin.distanceKm + ' km)', {
@@ -255,8 +240,8 @@ export function InteractiveMapPicker({
           <Text style={styles.legendText}>Selected</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: SnitchTheme.cyan }]} />
-          <Text style={styles.legendText}>Tap pin to pick</Text>
+          <View style={[styles.dot, { backgroundColor: SnitchTheme.violet }]} />
+          <Text style={styles.legendText}>Tap dot to pick</Text>
         </View>
       </View>
     </View>
@@ -265,23 +250,23 @@ export function InteractiveMapPicker({
 
 const styles = StyleSheet.create({
   wrapper: {
-    height: 260,
-    borderRadius: 24,
+    height: 255,
+    borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: SnitchTheme.surface,
     marginTop: 12,
   },
   webview: {
     flex: 1,
-    backgroundColor: SnitchTheme.bg,
+    backgroundColor: SnitchTheme.surfaceAlt,
   },
   legendBar: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.surface,
     borderTopWidth: 2,
-    borderTopColor: SnitchTheme.hardBorder,
+    borderTopColor: SnitchTheme.ink,
     paddingVertical: 8,
     paddingHorizontal: 10,
   },
@@ -291,15 +276,15 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   dot: {
-    width: 10,
-    height: 10,
+    width: 11,
+    height: 11,
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: SnitchTheme.hardBorder,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
   },
   legendText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
   },
 });

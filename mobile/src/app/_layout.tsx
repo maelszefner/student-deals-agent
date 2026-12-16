@@ -6,11 +6,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { OnboardingModal } from '@/components/OnboardingModal';
+import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import { DEFAULT_CONFIG } from '@/config';
+import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
 import { fetchConfig, hasCompletedOnboarding } from '@/storage';
 import { SnitchTheme } from '@/theme';
-import type { UserConfig } from '@/types';
+import type { UserConfig, UserProfile } from '@/types';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -25,26 +26,31 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function AppNavigator() {
   const insets = useSafeAreaInsets();
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showFlow, setShowFlow] = useState(false);
   const [initialConfig, setInitialConfig] = useState<UserConfig>(DEFAULT_CONFIG);
+  const [initialProfile, setInitialProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
     (async () => {
-      const [done, cfg] = await Promise.all([hasCompletedOnboarding(), fetchConfig()]);
+      const [done, cfg, prof] = await Promise.all([
+        hasCompletedOnboarding(),
+        fetchConfig(),
+        getUserProfile(),
+      ]);
       setInitialConfig(cfg);
-      if (!done) {
-        setShowOnboarding(true);
+      setInitialProfile(prof);
+      if (!prof.isSignedIn || !done) {
+        setShowFlow(true);
       }
     })();
   }, []);
 
-  // Raise bottom tab icons & labels cleanly above Android gesture/3-button navigation bars
   const bottomPad = Math.max(insets.bottom, 22) + 10;
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Tabs
         screenOptions={{
           headerStyle: {
@@ -52,16 +58,16 @@ function AppNavigator() {
           },
           headerTitleStyle: {
             fontWeight: '900',
-            color: SnitchTheme.text,
-            fontSize: 18,
+            color: SnitchTheme.ink,
+            fontSize: 19,
           },
           headerShadowVisible: false,
-          tabBarActiveTintColor: SnitchTheme.lime,
-          tabBarInactiveTintColor: SnitchTheme.dim,
+          tabBarActiveTintColor: SnitchTheme.ink,
+          tabBarInactiveTintColor: SnitchTheme.muted,
           tabBarStyle: {
-            backgroundColor: '#14141B',
-            borderTopWidth: 2,
-            borderTopColor: SnitchTheme.border,
+            backgroundColor: SnitchTheme.surface,
+            borderTopWidth: 2.5,
+            borderTopColor: SnitchTheme.ink,
             height: 62 + bottomPad,
             paddingTop: 10,
             paddingBottom: bottomPad,
@@ -69,20 +75,20 @@ function AppNavigator() {
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '900',
-            letterSpacing: 0.5,
+            letterSpacing: 0.4,
             marginTop: 2,
           },
         }}>
         <Tabs.Screen
           name="index"
           options={{
-            title: 'SNITCHED DEALS',
-            tabBarLabel: 'DEALS',
+            title: 'Snitched Deals',
+            tabBarLabel: 'Deals',
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'pricetag' : 'pricetag-outline'}
                 size={size}
-                color={typeof color === 'string' ? color : focused ? SnitchTheme.lime : SnitchTheme.dim}
+                color={typeof color === 'string' ? color : SnitchTheme.ink}
               />
             ),
           }}
@@ -90,13 +96,13 @@ function AppNavigator() {
         <Tabs.Screen
           name="recipes"
           options={{
-            title: 'BUDGET RECIPES',
-            tabBarLabel: 'RECIPES',
+            title: 'Meal Swipe',
+            tabBarLabel: 'Recipes',
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'restaurant' : 'restaurant-outline'}
                 size={size}
-                color={typeof color === 'string' ? color : focused ? SnitchTheme.lime : SnitchTheme.dim}
+                color={typeof color === 'string' ? color : SnitchTheme.ink}
               />
             ),
           }}
@@ -104,27 +110,29 @@ function AppNavigator() {
         <Tabs.Screen
           name="setup"
           options={{
-            title: 'RADAR & SETUP',
-            tabBarLabel: 'SETUP',
+            title: 'Profile & Radar',
+            tabBarLabel: 'Setup',
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'settings' : 'settings-outline'}
                 size={size}
-                color={typeof color === 'string' ? color : focused ? SnitchTheme.lime : SnitchTheme.dim}
+                color={typeof color === 'string' ? color : SnitchTheme.ink}
               />
             ),
           }}
         />
       </Tabs>
 
-      <OnboardingModal
-        visible={showOnboarding}
+      <AuthOnboardingFlow
+        visible={showFlow}
+        initialProfile={initialProfile}
         initialConfig={initialConfig}
-        onComplete={(saved) => {
-          setInitialConfig(saved);
-          setShowOnboarding(false);
+        startStep="splash"
+        onComplete={(prof, cfg) => {
+          setInitialProfile(prof);
+          setInitialConfig(cfg);
+          setShowFlow(false);
         }}
-        onDismiss={() => setShowOnboarding(false)}
       />
     </>
   );

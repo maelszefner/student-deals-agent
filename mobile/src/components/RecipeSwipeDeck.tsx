@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatMoney } from '@/config';
-import { SnitchTheme, STICKER_CARD } from '@/theme';
+import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { Recipe } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -29,6 +29,28 @@ interface RecipeSwipeDeckProps {
   onUndoLast: (recipe: Recipe, direction: 'left' | 'right') => void;
   onReshuffle: () => void;
   onOpenGenerator: () => void;
+}
+
+function MacroTile({
+  label,
+  value,
+  unit,
+  accent,
+}: {
+  label: string;
+  value: number;
+  unit: string;
+  accent: string;
+}) {
+  return (
+    <View style={[styles.macroTile, STICKER_SM, { backgroundColor: accent }]}>
+      <Text style={styles.macroTileVal}>
+        {value}
+        {unit}
+      </Text>
+      <Text style={styles.macroTileLabel}>{label}</Text>
+    </View>
+  );
 }
 
 export function RecipeSwipeDeck({
@@ -49,7 +71,6 @@ export function RecipeSwipeDeck({
   const position = useRef(new Animated.ValueXY()).current;
   const isAnimating = useRef(false);
 
-  // Reset to top when a brand new custom recipe is prepended
   const topRecipeId = recipes[0]?.id;
   const prevTopRef = useRef<string | undefined>(topRecipeId);
   useEffect(() => {
@@ -155,6 +176,21 @@ export function RecipeSwipeDeck({
   const renderCardFace = (recipe: Recipe, isTop: boolean) => {
     const isCustom = recipe.id.startsWith('custom-');
     const isAlreadyLoved = lovedIds.has(recipe.id);
+    const stores = recipe.supermarketsUsed ?? [];
+    const singleStoreLabel =
+      stores.length === 1
+        ? `1 STORE · ${stores[0].toUpperCase()}`
+        : stores.length > 1
+          ? `${stores.length} STORES · MIXED`
+          : 'DEAL MATCH';
+
+    const macros = recipe.macros ?? {
+      caloriesPerServing: 460,
+      proteinG: 26,
+      carbsG: 52,
+      fatG: 14,
+      fiberG: 6,
+    };
 
     return (
       <View style={styles.cardInner}>
@@ -163,27 +199,39 @@ export function RecipeSwipeDeck({
             <View
               style={[
                 styles.pillBadge,
-                STICKER_CARD,
-                { backgroundColor: isCustom ? SnitchTheme.pink : SnitchTheme.yellow },
+                STICKER_SM,
+                {
+                  backgroundColor: isCustom
+                    ? SnitchTheme.pink
+                    : stores.length <= 1
+                      ? SnitchTheme.lime
+                      : SnitchTheme.lavender,
+                },
               ]}>
               <Text
                 style={[
                   styles.pillBadgeText,
-                  { color: isCustom ? '#FFFFFF' : SnitchTheme.textDark },
+                  { color: isCustom ? '#FFFFFF' : SnitchTheme.ink },
                 ]}>
-                {isCustom ? 'CUSTOM' : 'DEAL DROP'}
+                {isCustom ? 'CUSTOM' : singleStoreLabel}
               </Text>
             </View>
-            <View style={[styles.pillBadge, STICKER_CARD, { backgroundColor: SnitchTheme.lime }]}>
-              <Text style={[styles.pillBadgeText, { color: SnitchTheme.textDark }]}>
-                {formatMoney(recipe.estimatedCostPerServing, currency)} / SERVING
+
+            <View
+              style={[
+                styles.pillBadge,
+                STICKER_SM,
+                { backgroundColor: SnitchTheme.surfaceAlt },
+              ]}>
+              <Text style={styles.pillBadgeText}>
+                {formatMoney(recipe.estimatedCostPerServing, currency)} / serv
               </Text>
             </View>
           </View>
 
           {isAlreadyLoved ? (
             <View style={styles.lovedMiniBadge}>
-              <Ionicons name="heart" size={14} color={SnitchTheme.pink} />
+              <Ionicons name="heart" size={15} color={SnitchTheme.pink} />
             </View>
           ) : null}
         </View>
@@ -193,54 +241,57 @@ export function RecipeSwipeDeck({
         </Text>
 
         <View style={styles.metaPillsRow}>
-          <View style={styles.metaPill}>
-            <Ionicons name="time-outline" size={13} color={SnitchTheme.cyan} />
-            <Text style={styles.metaPillText}>{recipe.prepTimeMinutes}m</Text>
+          <View style={[styles.metaPill, STICKER_SM]}>
+            <Ionicons name="time-outline" size={13} color={SnitchTheme.ink} />
+            <Text style={styles.metaPillText}>{recipe.prepTimeMinutes} min</Text>
           </View>
-          <View style={styles.metaPill}>
-            <Ionicons name="people-outline" size={13} color={SnitchTheme.cyan} />
+          <View style={[styles.metaPill, STICKER_SM]}>
+            <Ionicons name="people-outline" size={13} color={SnitchTheme.ink} />
             <Text style={styles.metaPillText}>{recipe.servings} serv</Text>
           </View>
-          <View style={styles.metaPill}>
-            <Ionicons name="wallet-outline" size={13} color={SnitchTheme.lime} />
-            <Text style={[styles.metaPillText, { color: SnitchTheme.lime }]}>
+          <View style={[styles.metaPill, STICKER_SM, { backgroundColor: SnitchTheme.yellow }]}>
+            <Ionicons name="flame" size={13} color={SnitchTheme.ink} />
+            <Text style={styles.metaPillText}>{macros.caloriesPerServing} kcal/serv</Text>
+          </View>
+        </View>
+
+        <View style={[styles.macrosCardBox, STICKER_SM]}>
+          <View style={styles.macrosHeader}>
+            <Text style={styles.boxHeading}>MACROS PER SERVING</Text>
+            <Text style={styles.totalCostText}>
               {formatMoney(recipe.totalEstimatedCost, currency)} total
             </Text>
           </View>
-        </View>
-
-        <View style={styles.overlapBox}>
-          <Text style={styles.boxHeading}>ON-SALE INGREDIENTS ({recipe.overlappingDealItems.length})</Text>
-          <View style={styles.chipsWrap}>
-            {recipe.overlappingDealItems.slice(0, 4).map((item) => (
-              <View key={item} style={styles.dealChip}>
-                <Text style={styles.dealChipText} numberOfLines={1}>
-                  {item}
-                </Text>
-              </View>
-            ))}
+          <View style={styles.macroGrid}>
+            <MacroTile
+              label="PROTEIN"
+              value={macros.proteinG}
+              unit="g"
+              accent={SnitchTheme.lime}
+            />
+            <MacroTile
+              label="CARBS"
+              value={macros.carbsG}
+              unit="g"
+              accent={SnitchTheme.lavender}
+            />
+            <MacroTile
+              label="FAT"
+              value={macros.fatG}
+              unit="g"
+              accent={SnitchTheme.yellow}
+            />
+            <MacroTile
+              label="FIBER"
+              value={macros.fiberG}
+              unit="g"
+              accent="#FFD6E5"
+            />
           </View>
         </View>
 
-        <View style={styles.ingredientsPreview}>
-          {recipe.ingredients.slice(0, 4).map((ing, i) => (
-            <View key={`${recipe.id}-prev-${i}`} style={styles.ingLine}>
-              <View
-                style={[
-                  styles.ingDot,
-                  { backgroundColor: ing.onSale ? SnitchTheme.lime : SnitchTheme.dim },
-                ]}
-              />
-              <Text style={styles.ingName} numberOfLines={1}>
-                {ing.name}
-              </Text>
-              <Text style={styles.ingAmt}>{ing.amount}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={[styles.tipBox, STICKER_CARD]}>
-          <Ionicons name="bulb" size={15} color={SnitchTheme.textDark} />
+        <View style={[styles.tipBox, STICKER_SM]}>
+          <Ionicons name="bulb" size={16} color={SnitchTheme.ink} />
           <Text style={styles.tipText} numberOfLines={2}>
             {recipe.studentTip}
           </Text>
@@ -249,11 +300,11 @@ export function RecipeSwipeDeck({
         {isTop ? (
           <Pressable
             onPress={() => setInspectingRecipe(recipe)}
-            style={[styles.stepsBtn, STICKER_CARD]}>
+            style={[styles.stepsBtn, STICKER_SM]}>
             <Text style={styles.stepsBtnText}>
-              VIEW ALL INGREDIENTS & {recipe.steps.length} STEPS
+              View ingredients & {recipe.steps.length} steps
             </Text>
-            <Ionicons name="chevron-up" size={16} color={SnitchTheme.lime} />
+            <Ionicons name="chevron-up" size={16} color={SnitchTheme.ink} />
           </Pressable>
         ) : null}
       </View>
@@ -263,18 +314,18 @@ export function RecipeSwipeDeck({
   if (!currentRecipe) {
     return (
       <View style={[styles.emptyCard, STICKER_CARD]}>
-        <Ionicons name="flame" size={44} color={SnitchTheme.lime} />
-        <Text style={styles.emptyTitle}>YOU SWIPED EVERY RECIPE!</Text>
+        <Ionicons name="flame" size={44} color={SnitchTheme.ink} />
+        <Text style={styles.emptyTitle}>You swiped every recipe!</Text>
         <Text style={styles.emptySub}>
-          Check your Loved tab for saved meals, reshuffle the deck, or generate a fresh custom craving.
+          Check your Loved tab for saved meals, reshuffle with your updated taste score, or generate a custom craving.
         </Text>
         <Pressable onPress={handleRestartDeck} style={[styles.emptyBtnPrimary, STICKER_CARD]}>
-          <Ionicons name="refresh" size={18} color={SnitchTheme.textDark} />
-          <Text style={styles.emptyBtnPrimaryText}>RESHUFFLE DECK</Text>
+          <Ionicons name="refresh" size={18} color={SnitchTheme.ink} />
+          <Text style={styles.emptyBtnPrimaryText}>Reshuffle deck</Text>
         </Pressable>
         <Pressable onPress={onOpenGenerator} style={[styles.emptyBtnSecondary, STICKER_CARD]}>
-          <Ionicons name="sparkles" size={18} color={SnitchTheme.lime} />
-          <Text style={styles.emptyBtnSecondaryText}>GENERATE CUSTOM RECIPE</Text>
+          <Ionicons name="sparkles" size={18} color={SnitchTheme.ink} />
+          <Text style={styles.emptyBtnSecondaryText}>Generate custom recipe</Text>
         </Pressable>
       </View>
     );
@@ -283,9 +334,7 @@ export function RecipeSwipeDeck({
   return (
     <View style={styles.container}>
       <View style={styles.deckHintRow}>
-        <Text style={styles.deckHintText}>
-          ← SWIPE LEFT TO SKIP · SWIPE RIGHT TO LOVE →
-        </Text>
+        <Text style={styles.deckHintText}>← PASS · SWIPE RIGHT TO LOVE →</Text>
         <Text style={styles.deckCounter}>
           {currentIndex + 1}/{recipes.length}
         </Text>
@@ -343,13 +392,13 @@ export function RecipeSwipeDeck({
             STICKER_CARD,
             history.length === 0 && { opacity: 0.4 },
           ]}>
-          <Ionicons name="arrow-undo" size={20} color={SnitchTheme.textDark} />
+          <Ionicons name="arrow-undo" size={20} color={SnitchTheme.ink} />
         </Pressable>
 
         <Pressable
           onPress={() => completeSwipeRef.current('right')}
           style={[styles.circleBtn, styles.loveBtn, STICKER_CARD]}>
-          <Ionicons name="heart" size={28} color={SnitchTheme.textDark} />
+          <Ionicons name="heart" size={28} color={SnitchTheme.ink} />
         </Pressable>
       </View>
 
@@ -368,15 +417,13 @@ export function RecipeSwipeDeck({
               },
             ]}>
             <View style={styles.modalTopBar}>
-              <View style={[styles.pillBadge, STICKER_CARD, { backgroundColor: SnitchTheme.lime }]}>
-                <Text style={[styles.pillBadgeText, { color: SnitchTheme.textDark }]}>
-                  FULL RECIPE
-                </Text>
+              <View style={[styles.pillBadge, STICKER_SM, { backgroundColor: SnitchTheme.lime }]}>
+                <Text style={styles.pillBadgeText}>Full Recipe</Text>
               </View>
               <Pressable
                 onPress={() => setInspectingRecipe(null)}
-                style={[styles.modalCloseBtn, STICKER_CARD]}>
-                <Ionicons name="close" size={20} color={SnitchTheme.text} />
+                style={[styles.modalCloseBtn, STICKER_SM]}>
+                <Ionicons name="close" size={20} color={SnitchTheme.ink} />
               </Pressable>
             </View>
 
@@ -389,17 +436,17 @@ export function RecipeSwipeDeck({
                 </Text>
 
                 <Text style={styles.modalHeading}>INGREDIENTS</Text>
-                <View style={styles.modalBox}>
+                <View style={[styles.modalBox, STICKER_SM]}>
                   {inspectingRecipe.ingredients.map((ing, idx) => (
                     <View key={`m-ing-${idx}`} style={styles.modalIngRow}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.ingName}>{ing.name}</Text>
                         <Text style={styles.ingAmt}>{ing.amount}</Text>
                       </View>
-                      {ing.onSale ? (
+                      {ing.onSale && ing.supermarket ? (
                         <View style={styles.salePill}>
                           <Text style={styles.salePillText}>
-                            DEAL{ing.supermarket ? ` · ${ing.supermarket.toUpperCase()}` : ''}
+                            {ing.supermarket.toUpperCase()}
                           </Text>
                         </View>
                       ) : null}
@@ -410,7 +457,7 @@ export function RecipeSwipeDeck({
                 <Text style={styles.modalHeading}>STEPS</Text>
                 <View style={styles.modalStepsList}>
                   {inspectingRecipe.steps.map((step, sIdx) => (
-                    <View key={`m-step-${sIdx}`} style={styles.modalStepRow}>
+                    <View key={`m-step-${sIdx}`} style={[styles.modalStepRow, STICKER_SM]}>
                       <View style={styles.stepNum}>
                         <Text style={styles.stepNumText}>{sIdx + 1}</Text>
                       </View>
@@ -445,12 +492,12 @@ const styles = StyleSheet.create({
     color: SnitchTheme.muted,
   },
   deckCounter: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.lime,
+    color: SnitchTheme.ink,
   },
   deckStage: {
-    height: 455,
+    height: 440,
     position: 'relative',
     marginBottom: 14,
   },
@@ -459,7 +506,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 450,
+    height: 435,
     backgroundColor: SnitchTheme.surface,
     borderRadius: 28,
     padding: 18,
@@ -481,6 +528,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
+    flexWrap: 'wrap',
   },
   pillBadge: {
     paddingHorizontal: 12,
@@ -490,24 +538,26 @@ const styles = StyleSheet.create({
   pillBadgeText: {
     fontSize: 11,
     fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   lovedMiniBadge: {
     width: 30,
     height: 30,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.lavender,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardTitle: {
     fontSize: 22,
     fontWeight: '900',
-    color: SnitchTheme.text,
-    marginTop: 4,
+    color: SnitchTheme.ink,
   },
   metaPillsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 7,
     flexWrap: 'wrap',
   },
   metaPill: {
@@ -522,70 +572,56 @@ const styles = StyleSheet.create({
   metaPillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
   },
-  overlapBox: {
+  macrosCardBox: {
     backgroundColor: SnitchTheme.bg,
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 12,
-    borderWidth: 2,
-    borderColor: SnitchTheme.border,
+  },
+  macrosHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   boxHeading: {
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.8,
     color: SnitchTheme.muted,
-    marginBottom: 6,
   },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  dealChip: {
-    backgroundColor: SnitchTheme.surfaceAlt,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: SnitchTheme.lime,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-  },
-  dealChipText: {
+  totalCostText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: SnitchTheme.text,
-    maxWidth: 130,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
-  ingredientsPreview: {
-    gap: 5,
-  },
-  ingLine: {
+  macroGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
-  ingDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 999,
-  },
-  ingName: {
+  macroTile: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: SnitchTheme.text,
+    borderRadius: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
   },
-  ingAmt: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: SnitchTheme.muted,
+  macroTileVal: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  macroTileLabel: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    marginTop: 2,
   },
   tipBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: SnitchTheme.yellow,
+    backgroundColor: SnitchTheme.lavender,
     borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -595,32 +631,31 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     fontWeight: '800',
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   stepsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   stepsBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.lime,
-    letterSpacing: 0.5,
+    color: SnitchTheme.ink,
   },
   stampOverlay: {
     position: 'absolute',
     top: 26,
     zIndex: 20,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: 3,
-    borderColor: SnitchTheme.hardBorder,
+    borderWidth: 2.5,
+    borderColor: SnitchTheme.ink,
   },
   loveStamp: {
     left: 20,
@@ -630,7 +665,7 @@ const styles = StyleSheet.create({
   loveStampText: {
     fontSize: 16,
     fontWeight: '900',
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   nopeStamp: {
     right: 20,
@@ -666,7 +701,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.yellow,
+    backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -681,7 +716,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: '900',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
     textAlign: 'center',
   },
   emptySub: {
@@ -693,7 +728,7 @@ const styles = StyleSheet.create({
   },
   emptyBtnPrimary: {
     width: '100%',
-    height: 48,
+    height: 50,
     borderRadius: 999,
     backgroundColor: SnitchTheme.lime,
     flexDirection: 'row',
@@ -704,13 +739,13 @@ const styles = StyleSheet.create({
   emptyBtnPrimaryText: {
     fontSize: 14,
     fontWeight: '900',
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   emptyBtnSecondary: {
     width: '100%',
-    height: 48,
+    height: 50,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.lavender,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -719,11 +754,11 @@ const styles = StyleSheet.create({
   emptyBtnSecondaryText: {
     fontSize: 14,
     fontWeight: '900',
-    color: SnitchTheme.lime,
+    color: SnitchTheme.ink,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: 'rgba(7,9,36,0.5)',
   },
   modalSheet: {
     flex: 1,
@@ -740,14 +775,14 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalTitle: {
     fontSize: 24,
     fontWeight: '900',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
     marginBottom: 4,
   },
   modalSub: {
@@ -766,8 +801,8 @@ const styles = StyleSheet.create({
   },
   modalBox: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 22,
-    padding: 14,
+    borderRadius: 24,
+    padding: 16,
     gap: 10,
     marginBottom: 14,
   },
@@ -777,21 +812,31 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  ingName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+  },
+  ingAmt: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: SnitchTheme.muted,
+  },
   salePill: {
-    backgroundColor: SnitchTheme.surfaceAlt,
-    borderWidth: 1,
-    borderColor: SnitchTheme.lime,
+    backgroundColor: SnitchTheme.lime,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
     borderRadius: 999,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
   salePillText: {
     fontSize: 10,
     fontWeight: '900',
-    color: SnitchTheme.lime,
+    color: SnitchTheme.ink,
   },
   modalStepsList: {
-    gap: 12,
+    gap: 10,
     paddingBottom: 24,
   },
   modalStepRow: {
@@ -799,7 +844,7 @@ const styles = StyleSheet.create({
     gap: 10,
     alignItems: 'flex-start',
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 14,
   },
   stepNum: {
@@ -807,18 +852,21 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 999,
     backgroundColor: SnitchTheme.lime,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepNumText: {
     fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   modalStepText: {
     flex: 1,
     fontSize: 14,
     lineHeight: 20,
-    color: SnitchTheme.text,
+    fontWeight: '600',
+    color: SnitchTheme.ink,
   },
 });

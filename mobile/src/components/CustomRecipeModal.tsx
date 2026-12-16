@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { generateCustomRecipe } from '@/services/customRecipes';
-import { SnitchTheme, STICKER_CARD } from '@/theme';
+import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { Deal, Recipe } from '@/types';
 
 const QUICK_CRAVINGS = [
@@ -69,22 +69,25 @@ export function CustomRecipeModal({
             },
           ]}>
           <View style={styles.topBar}>
-            <View style={[styles.badge, STICKER_CARD]}>
-              <Text style={styles.badgeText}>CUSTOM RECIPE LAB</Text>
+            <View style={[styles.badge, STICKER_SM]}>
+              <Text style={styles.badgeText}>Custom Recipe Lab</Text>
             </View>
-            <Pressable onPress={onClose} style={[styles.closeBtn, STICKER_CARD]} hitSlop={10}>
-              <Ionicons name="close" size={20} color={SnitchTheme.text} />
+            <Pressable onPress={onClose} style={[styles.closeBtn, STICKER_SM]} hitSlop={10}>
+              <Ionicons name="close" size={20} color={SnitchTheme.ink} />
             </Pressable>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
-            <Text style={styles.title}>WHAT ARE YOU CRAVING?</Text>
+            <Text style={styles.title}>What are you</Text>
+            <View style={styles.titlePill}>
+              <Text style={styles.titleHighlight}>craving today?</Text>
+            </View>
             <Text style={styles.subtitle}>
-              Tap any cuisine or type your own idea—we instantly remix this week’s supermarket deals into a budget student recipe. No API key needed!
+              Tap any cuisine or type your own idea—we instantly remix this week’s supermarket deals into a budget student meal. No API key needed.
             </Text>
 
             {errorMsg ? (
-              <View style={[styles.errorBox, STICKER_CARD]}>
+              <View style={[styles.errorBox, STICKER_SM]}>
                 <Text style={styles.errorText}>{errorMsg}</Text>
               </View>
             ) : null}
@@ -97,10 +100,8 @@ export function CustomRecipeModal({
                   <Pressable
                     key={craving}
                     onPress={() => setPrompt(craving)}
-                    style={[styles.chip, STICKER_CARD, active && styles.chipActive]}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {craving.toUpperCase()}
-                    </Text>
+                    style={[styles.chip, STICKER_SM, active && styles.chipActive]}>
+                    <Text style={styles.chipText}>{craving}</Text>
                   </Pressable>
                 );
               })}
@@ -111,15 +112,15 @@ export function CustomRecipeModal({
               value={prompt}
               onChangeText={setPrompt}
               placeholder="e.g. Japanese inspired chicken rice, spicy pasta..."
-              placeholderTextColor={SnitchTheme.dim}
+              placeholderTextColor={SnitchTheme.muted}
               multiline
               style={[styles.promptInput, STICKER_CARD]}
             />
           </ScrollView>
 
           <Pressable onPress={handleGenerate} style={[styles.generateBtn, STICKER_CARD]}>
-            <Ionicons name="flash" size={20} color={SnitchTheme.textDark} />
-            <Text style={styles.generateBtnText}>GENERATE RECIPE FROM DEALS</Text>
+            <Ionicons name="flash" size={20} color={SnitchTheme.ink} />
+            <Text style={styles.generateBtnText}>Generate recipe from deals</Text>
           </Pressable>
         </View>
       </View>
@@ -130,7 +131,7 @@ export function CustomRecipeModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: 'rgba(7,9,36,0.5)',
   },
   sheet: {
     flex: 1,
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   badge: {
-    backgroundColor: SnitchTheme.pink,
+    backgroundColor: SnitchTheme.lavender,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 999,
@@ -152,14 +153,13 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.6,
+    color: SnitchTheme.ink,
   },
   closeBtn: {
     width: 42,
     height: 42,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -167,14 +167,28 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   title: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '900',
-    color: SnitchTheme.text,
-    marginBottom: 6,
+    color: SnitchTheme.ink,
+  },
+  titlePill: {
+    backgroundColor: SnitchTheme.lavender,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 14,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  titleHighlight: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   subtitle: {
     fontSize: 13,
     lineHeight: 19,
+    fontWeight: '600',
     color: SnitchTheme.muted,
     marginBottom: 16,
   },
@@ -213,21 +227,18 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lime,
   },
   chipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.text,
-  },
-  chipTextActive: {
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   promptInput: {
-    backgroundColor: SnitchTheme.surface,
-    borderRadius: 22,
+    backgroundColor: SnitchTheme.lavender,
+    borderRadius: 24,
     padding: 16,
-    minHeight: 100,
+    minHeight: 104,
     fontSize: 15,
     fontWeight: '700',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
     textAlignVertical: 'top',
   },
   generateBtn: {
@@ -243,7 +254,6 @@ const styles = StyleSheet.create({
   generateBtnText: {
     fontSize: 15,
     fontWeight: '900',
-    color: SnitchTheme.textDark,
-    letterSpacing: 0.4,
+    color: SnitchTheme.ink,
   },
 });

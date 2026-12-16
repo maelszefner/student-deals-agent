@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatMoney } from '@/config';
-import { getStoreStickerStyle, SnitchTheme, STICKER_CARD } from '@/theme';
+import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { Deal } from '@/types';
 
 interface DealDetailModalProps {
@@ -33,7 +33,7 @@ function MacroBar({
   maxGrams: number;
   color: string;
 }) {
-  const pct = Math.min(100, Math.max(6, Math.round((grams / Math.max(maxGrams, 1)) * 100)));
+  const pct = Math.min(100, Math.max(8, Math.round((grams / Math.max(maxGrams, 1)) * 100)));
   return (
     <View style={styles.macroRow}>
       <View style={styles.macroLabelRow}>
@@ -76,7 +76,7 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
           ]}>
           <View style={styles.topBar}>
             <View style={styles.badgesRow}>
-              <View style={[styles.stickerPill, STICKER_CARD, { backgroundColor: storeSticker.bg }]}>
+              <View style={[styles.stickerPill, STICKER_SM, { backgroundColor: storeSticker.bg }]}>
                 <Text style={[styles.stickerPillText, { color: storeSticker.text }]}>
                   {deal.supermarket.toUpperCase()}
                 </Text>
@@ -84,7 +84,7 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
               <View
                 style={[
                   styles.stickerPill,
-                  STICKER_CARD,
+                  STICKER_SM,
                   {
                     backgroundColor:
                       deal.discountPercent >= 40 ? SnitchTheme.pink : SnitchTheme.lime,
@@ -93,15 +93,15 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
                 <Text
                   style={[
                     styles.stickerPillText,
-                    { color: deal.discountPercent >= 40 ? '#FFFFFF' : SnitchTheme.textDark },
+                    { color: deal.discountPercent >= 40 ? '#FFFFFF' : SnitchTheme.ink },
                   ]}>
                   -{deal.discountPercent}% OFF
                 </Text>
               </View>
             </View>
 
-            <Pressable onPress={onClose} style={[styles.closeBtn, STICKER_CARD]} hitSlop={10}>
-              <Ionicons name="close" size={20} color={SnitchTheme.text} />
+            <Pressable onPress={onClose} style={[styles.closeBtn, STICKER_SM]} hitSlop={10}>
+              <Ionicons name="close" size={20} color={SnitchTheme.ink} />
             </Pressable>
           </View>
 
@@ -122,7 +122,7 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
                   </Text>
                 </View>
               </View>
-              <View style={styles.saveStamp}>
+              <View style={[styles.saveStamp, STICKER_SM]}>
                 <Text style={styles.saveStampText}>
                   SAVE {formatMoney(savedAmount, currency)}
                 </Text>
@@ -131,31 +131,31 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
 
             <Text style={styles.sectionHeader}>PRODUCT SPECS</Text>
             <View style={styles.specsGrid}>
-              <View style={[styles.specBox, STICKER_CARD]}>
+              <View style={[styles.specBox, STICKER_SM]}>
                 <Text style={styles.specLabel}>PACK SIZE</Text>
                 <Text style={styles.specValue}>{deal.unit}</Text>
               </View>
-              <View style={[styles.specBox, STICKER_CARD]}>
+              <View style={[styles.specBox, STICKER_SM]}>
                 <Text style={styles.specLabel}>UNIT PRICE</Text>
                 <Text style={styles.specValue}>
                   {deal.specs?.pricePerUnit || 'See pack'}
                 </Text>
               </View>
-              <View style={[styles.specBox, STICKER_CARD]}>
+              <View style={[styles.specBox, STICKER_SM]}>
                 <Text style={styles.specLabel}>STORAGE</Text>
                 <Text style={styles.specValue}>
                   {deal.specs?.storage || 'Standard'}
                 </Text>
               </View>
-              <View style={[styles.specBox, STICKER_CARD]}>
+              <View style={[styles.specBox, STICKER_SM]}>
                 <Text style={styles.specLabel}>VALID UNTIL</Text>
                 <Text style={styles.specValue}>{deal.validUntil}</Text>
               </View>
             </View>
 
             {deal.specs?.notes ? (
-              <View style={[styles.notesCard, STICKER_CARD]}>
-                <Ionicons name="information-circle" size={18} color={SnitchTheme.yellow} />
+              <View style={[styles.notesCard, STICKER_SM]}>
+                <Ionicons name="information-circle" size={18} color={SnitchTheme.ink} />
                 <Text style={styles.notesText}>{deal.specs.notes}</Text>
               </View>
             ) : null}
@@ -163,8 +163,8 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
             <View style={styles.macrosHeaderRow}>
               <Text style={styles.sectionHeader}>MACROS (PER 100G)</Text>
               {deal.macros ? (
-                <View style={styles.kcalBadge}>
-                  <Text style={styles.kcalBadgeText}>{deal.macros.caloriesPer100g} KCAL</Text>
+                <View style={[styles.kcalBadge, STICKER_SM]}>
+                  <Text style={styles.kcalBadgeText}>{deal.macros.caloriesPer100g} kcal</Text>
                 </View>
               ) : null}
             </View>
@@ -181,7 +181,7 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
                   label="CARBS"
                   grams={deal.macros.carbsG}
                   maxGrams={80}
-                  color={SnitchTheme.cyan}
+                  color={SnitchTheme.violet}
                 />
                 <MacroBar
                   label="FAT"
@@ -197,7 +197,7 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
                 />
               </View>
             ) : (
-              <View style={[styles.notesCard, STICKER_CARD]}>
+              <View style={[styles.notesCard, STICKER_SM]}>
                 <Ionicons name="nutrition-outline" size={18} color={SnitchTheme.muted} />
                 <Text style={styles.notesText}>
                   Macro breakdown will populate on the next cloud agent refresh.
@@ -214,11 +214,11 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
                 STICKER_CARD,
                 !deal.sourceUrl && styles.flyerBtnDisabled,
               ]}>
-              <Ionicons name="newspaper-outline" size={20} color={SnitchTheme.textDark} />
+              <Ionicons name="newspaper-outline" size={20} color={SnitchTheme.ink} />
               <Text style={styles.flyerBtnText}>
-                {deal.sourceUrl ? `VIEW ${deal.supermarket.toUpperCase()} FLYER` : 'NO FLYER LINK'}
+                {deal.sourceUrl ? `View ${deal.supermarket} flyer` : 'No flyer link'}
               </Text>
-              <Ionicons name="open-outline" size={18} color={SnitchTheme.textDark} />
+              <Ionicons name="open-outline" size={18} color={SnitchTheme.ink} />
             </Pressable>
           </View>
         </View>
@@ -230,7 +230,7 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    backgroundColor: 'rgba(7, 9, 36, 0.5)',
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -257,13 +257,13 @@ const styles = StyleSheet.create({
   stickerPillText: {
     fontSize: 12,
     fontWeight: '900',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   closeBtn: {
     width: 42,
     height: 42,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 24,
     fontWeight: '900',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
     marginBottom: 4,
   },
   brandSub: {
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   salePrice: {
     fontSize: 30,
     fontWeight: '900',
-    color: SnitchTheme.lime,
+    color: SnitchTheme.ink,
   },
   originalPrice: {
     fontSize: 16,
@@ -315,22 +315,20 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   saveStamp: {
-    backgroundColor: SnitchTheme.yellow,
+    backgroundColor: SnitchTheme.lime,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 2,
-    borderColor: SnitchTheme.hardBorder,
   },
   saveStampText: {
     fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   sectionHeader: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '900',
-    letterSpacing: 1.2,
+    letterSpacing: 1,
     color: SnitchTheme.muted,
     marginBottom: 10,
   },
@@ -350,19 +348,19 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.8,
-    color: SnitchTheme.dim,
+    color: SnitchTheme.muted,
     marginBottom: 4,
   },
   specValue: {
     fontSize: 14,
     fontWeight: '800',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
   },
   notesCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.lavender,
     borderRadius: 20,
     padding: 14,
     marginBottom: 20,
@@ -371,8 +369,8 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 19,
-    color: SnitchTheme.text,
-    fontWeight: '600',
+    color: SnitchTheme.ink,
+    fontWeight: '700',
   },
   macrosHeaderRow: {
     flexDirection: 'row',
@@ -381,17 +379,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   kcalBadge: {
-    backgroundColor: SnitchTheme.surfaceAlt,
-    borderWidth: 2,
-    borderColor: SnitchTheme.lime,
+    backgroundColor: SnitchTheme.yellow,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 4,
   },
   kcalBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.lime,
+    color: SnitchTheme.ink,
   },
   macrosCard: {
     backgroundColor: SnitchTheme.surface,
@@ -414,20 +410,20 @@ const styles = StyleSheet.create({
   },
   macroValue: {
     fontSize: 12,
-    fontWeight: '800',
-    color: SnitchTheme.text,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   macroTrack: {
-    height: 10,
-    borderRadius: 5,
+    height: 12,
+    borderRadius: 999,
     backgroundColor: SnitchTheme.bg,
-    borderWidth: 1,
-    borderColor: SnitchTheme.border,
+    borderWidth: 1.5,
+    borderColor: SnitchTheme.ink,
     overflow: 'hidden',
   },
   macroFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 999,
   },
   footer: {
     paddingTop: 10,
@@ -447,7 +443,6 @@ const styles = StyleSheet.create({
   flyerBtnText: {
     fontSize: 15,
     fontWeight: '900',
-    letterSpacing: 0.6,
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
 });

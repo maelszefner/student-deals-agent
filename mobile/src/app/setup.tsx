@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 
-import { OnboardingModal } from '@/components/OnboardingModal';
+import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import {
   CURRENCY_OPTIONS,
   DEFAULT_CONFIG,
@@ -19,6 +19,7 @@ import {
   PRESET_SUPERMARKETS,
   RADIUS_OPTIONS,
 } from '@/config';
+import { DEFAULT_USER_PROFILE, getUserProfile, signOutUser } from '@/services/profile';
 import {
   checkOtaUpdateAsync,
   fetchConfig,
@@ -28,24 +29,28 @@ import {
   saveGitHubToken,
   triggerWorkflowRun,
 } from '@/storage';
-import { SnitchTheme, STICKER_CARD } from '@/theme';
-import type { ScheduleFrequency, UserConfig } from '@/types';
+import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
+import type { ScheduleFrequency, UserConfig, UserProfile } from '@/types';
 
 const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: string }> = [
-  { value: 'daily', label: 'DAILY', hint: 'Every day' },
-  { value: 'twice_weekly', label: '2X / WK', hint: 'Mon & Thu' },
-  { value: 'weekly', label: 'WEEKLY', hint: 'Mondays' },
+  { value: 'daily', label: 'Daily', hint: 'Every day' },
+  { value: 'twice_weekly', label: '2x / wk', hint: 'Mon & Thu' },
+  { value: 'weekly', label: 'Weekly', hint: 'Mondays' },
 ];
 
 export default function SetupScreen() {
   const [config, setConfig] = useState<UserConfig>(DEFAULT_CONFIG);
+  const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [customMarket, setCustomMarket] = useState('');
   const [githubToken, setGithubToken] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [triggering, setTriggering] = useState(false);
   const [checkingOta, setCheckingOta] = useState(false);
-  const [showRadarModal, setShowRadarModal] = useState(false);
+  const [flowModal, setFlowModal] = useState<{
+    visible: boolean;
+    startStep: 'splash' | 'radar';
+  }>({ visible: false, startStep: 'radar' });
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -55,10 +60,15 @@ export default function SetupScreen() {
     let active = true;
     (async () => {
       try {
-        const [loadedConfig, savedPat] = await Promise.all([fetchConfig(), getSavedGitHubToken()]);
+        const [loadedConfig, savedPat, loadedProfile] = await Promise.all([
+          fetchConfig(),
+          getSavedGitHubToken(),
+          getUserProfile(),
+        ]);
         if (active) {
           setConfig(loadedConfig);
           setGithubToken(savedPat);
+          setProfile(loadedProfile);
         }
       } finally {
         if (active) setLoading(false);
@@ -152,7 +162,7 @@ export default function SetupScreen() {
       await triggerWorkflowRun(githubToken);
       setStatusBanner({
         type: 'success',
-        text: 'Cloud agent triggered on GitHub Actions! Pull to refresh Deals in ~1-2 minutes.',
+        text: 'Cloud agent triggered on GitHub Actions! Refresh Deals in ~1-2 minutes.',
       });
     } catch (error) {
       setStatusBanner({
@@ -179,10 +189,15 @@ export default function SetupScreen() {
     }
   };
 
+  const handleReplaySplash = async () => {
+    await signOutUser();
+    setFlowModal({ visible: true, startStep: 'splash' });
+  };
+
   if (loading) {
     return (
       <View style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color={SnitchTheme.lime} />
+        <ActivityIndicator size="large" color={SnitchTheme.ink} />
       </View>
     );
   }
@@ -193,7 +208,7 @@ export default function SetupScreen() {
         <View
           style={[
             styles.banner,
-            STICKER_CARD,
+            STICKER_SM,
             statusBanner.type === 'success'
               ? styles.bannerSuccess
               : statusBanner.type === 'error'
@@ -210,50 +225,72 @@ export default function SetupScreen() {
         </View>
       ) : null}
 
+      <View style={[styles.profileCard, STICKER_CARD]}>
+        <View style={styles.profileRow}>
+          <View style={[styles.avatarCircle, STICKER_SM]}>
+            <Text style={styles.avatarLetter}>
+              {(profile.name || 'S').slice(0, 1).toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.profileName}>{profile.name || 'Student Chef'}</Text>
+            <Text style={styles.profileMeta}>
+              {profile.email || 'Signed in'} · {profile.authProvider.toUpperCase()}
+              {profile.alcoholOffersUnlocked ? ' · 18+' : ''}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => void handleReplaySplash()}
+            style={[styles.replayBtn, STICKER_SM]}>
+            <Text style={styles.replayBtnText}>Onboarding</Text>
+          </Pressable>
+        </View>
+      </View>
+
       <Pressable
-        onPress={() => setShowRadarModal(true)}
+        onPress={() => setFlowModal({ visible: true, startStep: 'radar' })}
         style={[styles.radarCtaCard, STICKER_CARD]}>
         <View style={styles.radarCtaLeft}>
-          <Text style={styles.radarCtaTitle}>SUPERMARKET RADAR</Text>
+          <Text style={styles.radarCtaTitle}>Open interactive store map</Text>
           <Text style={styles.radarCtaSub}>
-            Scan nearby stores within {config.radiusKm || 5} km of {config.city}
+            GPS + {config.radiusKm || 5} km radius around {config.city}
           </Text>
         </View>
-        <View style={styles.radarIconBox}>
-          <Ionicons name="radio" size={22} color={SnitchTheme.lime} />
+        <View style={[styles.radarIconBox, STICKER_SM]}>
+          <Ionicons name="radio" size={22} color={SnitchTheme.ink} />
         </View>
       </Pressable>
 
       <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>LOCATION, RADIUS & CURRENCY</Text>
+        <Text style={styles.cardTitle}>Location, radius & currency</Text>
         <Text style={styles.label}>CITY</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, STICKER_SM]}
           value={config.city}
           onChangeText={(city) => setConfig((prev) => ({ ...prev, city }))}
           placeholder="e.g. Madrid"
-          placeholderTextColor={SnitchTheme.dim}
+          placeholderTextColor={SnitchTheme.muted}
         />
 
         <View style={styles.rowInputs}>
           <View style={styles.halfInput}>
             <Text style={styles.label}>POSTAL CODE</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, STICKER_SM]}
               value={config.postalCode}
               onChangeText={(postalCode) => setConfig((prev) => ({ ...prev, postalCode }))}
               placeholder="e.g. 28015"
-              placeholderTextColor={SnitchTheme.dim}
+              placeholderTextColor={SnitchTheme.muted}
             />
           </View>
           <View style={styles.halfInput}>
             <Text style={styles.label}>COUNTRY</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, STICKER_SM]}
               value={config.country}
               onChangeText={(country) => setConfig((prev) => ({ ...prev, country }))}
               placeholder="e.g. Spain"
-              placeholderTextColor={SnitchTheme.dim}
+              placeholderTextColor={SnitchTheme.muted}
             />
           </View>
         </View>
@@ -266,10 +303,8 @@ export default function SetupScreen() {
               <Pressable
                 key={opt.km}
                 onPress={() => setConfig((prev) => ({ ...prev, radiusKm: opt.km }))}
-                style={[styles.segmentBtn, active && styles.segmentBtnActive]}>
-                <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>
-                  {opt.label}
-                </Text>
+                style={[styles.segmentBtn, STICKER_SM, active && styles.segmentBtnActive]}>
+                <Text style={styles.segmentLabel}>{opt.label}</Text>
               </Pressable>
             );
           })}
@@ -283,10 +318,8 @@ export default function SetupScreen() {
               <Pressable
                 key={opt.code}
                 onPress={() => setConfig((prev) => ({ ...prev, currency: opt.code }))}
-                style={[styles.segmentBtn, active && styles.segmentBtnCyan]}>
-                <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>
-                  {opt.label}
-                </Text>
+                style={[styles.segmentBtn, STICKER_SM, active && styles.segmentBtnLavender]}>
+                <Text style={styles.segmentLabel}>{opt.label}</Text>
               </Pressable>
             );
           })}
@@ -294,7 +327,7 @@ export default function SetupScreen() {
       </View>
 
       <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>SELECTED SUPERMARKETS</Text>
+        <Text style={styles.cardTitle}>Selected supermarkets</Text>
         <Text style={styles.cardSub}>
           The cloud agent hunts weekly flyers for these stores.
         </Text>
@@ -306,15 +339,13 @@ export default function SetupScreen() {
               <Pressable
                 key={market}
                 onPress={() => toggleMarket(market)}
-                style={[styles.marketChip, selected && styles.marketChipSelected]}>
+                style={[styles.marketChip, STICKER_SM, selected && styles.marketChipSelected]}>
                 <Ionicons
                   name={selected ? 'checkmark-circle' : 'add-circle-outline'}
                   size={15}
-                  color={selected ? SnitchTheme.textDark : SnitchTheme.muted}
+                  color={SnitchTheme.ink}
                 />
-                <Text style={[styles.marketChipText, selected && styles.marketChipTextSelected]}>
-                  {market}
-                </Text>
+                <Text style={styles.marketChipText}>{market}</Text>
               </Pressable>
             );
           })}
@@ -322,20 +353,20 @@ export default function SetupScreen() {
 
         <View style={styles.addRow}>
           <TextInput
-            style={[styles.input, styles.addInput]}
+            style={[styles.input, styles.addInput, STICKER_SM]}
             value={customMarket}
             onChangeText={setCustomMarket}
             placeholder="Add another supermarket..."
-            placeholderTextColor={SnitchTheme.dim}
+            placeholderTextColor={SnitchTheme.muted}
           />
-          <Pressable onPress={addCustomMarket} style={[styles.addBtn, STICKER_CARD]}>
-            <Text style={styles.addBtnText}>ADD</Text>
+          <Pressable onPress={addCustomMarket} style={[styles.addBtn, STICKER_SM]}>
+            <Text style={styles.addBtnText}>Add</Text>
           </Pressable>
         </View>
       </View>
 
       <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>AGENT SCHEDULE</Text>
+        <Text style={styles.cardTitle}>Agent schedule</Text>
         <View style={styles.segmentedRow}>
           {FREQUENCY_OPTIONS.map((opt) => {
             const active = config.frequency === opt.value;
@@ -343,13 +374,9 @@ export default function SetupScreen() {
               <Pressable
                 key={opt.value}
                 onPress={() => setConfig((prev) => ({ ...prev, frequency: opt.value }))}
-                style={[styles.segmentBtn, active && styles.segmentBtnActive]}>
-                <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>
-                  {opt.label}
-                </Text>
-                <Text style={[styles.segmentHint, active && styles.segmentHintActive]}>
-                  {opt.hint}
-                </Text>
+                style={[styles.segmentBtn, STICKER_SM, active && styles.segmentBtnActive]}>
+                <Text style={styles.segmentLabel}>{opt.label}</Text>
+                <Text style={styles.segmentHint}>{opt.hint}</Text>
               </Pressable>
             );
           })}
@@ -357,15 +384,15 @@ export default function SetupScreen() {
       </View>
 
       <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>PUSH ALERTS & GITHUB SYNC</Text>
+        <Text style={styles.cardTitle}>Push alerts & GitHub sync</Text>
         <Text style={styles.cardSub}>
-          Repo: {GITHUB_OWNER}/{GITHUB_REPO} (data/config.json)
+          Target: {GITHUB_OWNER}/{GITHUB_REPO} (data/config.json)
         </Text>
 
-        <Pressable onPress={handleEnablePush} style={[styles.secondaryBtn, STICKER_CARD]}>
-          <Ionicons name="notifications-outline" size={18} color={SnitchTheme.lime} />
+        <Pressable onPress={handleEnablePush} style={[styles.secondaryBtn, STICKER_SM]}>
+          <Ionicons name="notifications-outline" size={18} color={SnitchTheme.ink} />
           <Text style={styles.secondaryBtnText}>
-            {config.expoPushToken ? 'REFRESH EXPO PUSH TOKEN' : 'ENABLE PUSH ALERTS'}
+            {config.expoPushToken ? 'Refresh Expo push token' : 'Enable push alerts'}
           </Text>
         </Pressable>
         {config.expoPushToken ? (
@@ -376,11 +403,11 @@ export default function SetupScreen() {
 
         <Text style={[styles.label, { marginTop: 12 }]}>GITHUB TOKEN (LOCAL ONLY)</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, STICKER_SM]}
           value={githubToken}
           onChangeText={setGithubToken}
           placeholder="github_pat_... (Contents & Actions: Read/Write)"
-          placeholderTextColor={SnitchTheme.dim}
+          placeholderTextColor={SnitchTheme.muted}
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
@@ -388,11 +415,11 @@ export default function SetupScreen() {
 
         <Pressable onPress={handleSave} disabled={saving} style={[styles.primaryBtn, STICKER_CARD]}>
           {saving ? (
-            <ActivityIndicator color={SnitchTheme.textDark} />
+            <ActivityIndicator color={SnitchTheme.ink} />
           ) : (
             <>
-              <Ionicons name="cloud-upload-outline" size={18} color={SnitchTheme.textDark} />
-              <Text style={styles.primaryBtnText}>SAVE & SYNC TO GITHUB</Text>
+              <Ionicons name="cloud-upload-outline" size={18} color={SnitchTheme.ink} />
+              <Text style={styles.primaryBtnText}>Save & sync to GitHub</Text>
             </>
           )}
         </Pressable>
@@ -401,13 +428,13 @@ export default function SetupScreen() {
           <Pressable
             onPress={handleTriggerCloudAgent}
             disabled={triggering}
-            style={[styles.secondaryBtn, STICKER_CARD, styles.flexBtn]}>
+            style={[styles.secondaryBtn, STICKER_SM, styles.flexBtn]}>
             {triggering ? (
-              <ActivityIndicator size="small" color={SnitchTheme.lime} />
+              <ActivityIndicator size="small" color={SnitchTheme.ink} />
             ) : (
               <>
-                <Ionicons name="play-outline" size={16} color={SnitchTheme.lime} />
-                <Text style={styles.secondaryBtnText}>RUN AGENT</Text>
+                <Ionicons name="play-outline" size={16} color={SnitchTheme.ink} />
+                <Text style={styles.secondaryBtnText}>Run agent</Text>
               </>
             )}
           </Pressable>
@@ -415,31 +442,34 @@ export default function SetupScreen() {
           <Pressable
             onPress={handleCheckOta}
             disabled={checkingOta}
-            style={[styles.secondaryBtn, STICKER_CARD, styles.flexBtn]}>
+            style={[styles.secondaryBtn, STICKER_SM, styles.flexBtn]}>
             {checkingOta ? (
-              <ActivityIndicator size="small" color={SnitchTheme.lime} />
+              <ActivityIndicator size="small" color={SnitchTheme.ink} />
             ) : (
               <>
-                <Ionicons name="refresh-outline" size={16} color={SnitchTheme.lime} />
-                <Text style={styles.secondaryBtnText}>OTA UPDATE</Text>
+                <Ionicons name="refresh-outline" size={16} color={SnitchTheme.ink} />
+                <Text style={styles.secondaryBtnText}>OTA update</Text>
               </>
             )}
           </Pressable>
         </View>
       </View>
 
-      <OnboardingModal
-        visible={showRadarModal}
+      <AuthOnboardingFlow
+        visible={flowModal.visible}
+        initialProfile={profile}
         initialConfig={config}
-        onComplete={(saved) => {
-          setConfig(saved);
-          setShowRadarModal(false);
+        startStep={flowModal.startStep}
+        onComplete={(prof, cfg) => {
+          setProfile(prof);
+          setConfig(cfg);
+          setFlowModal({ visible: false, startStep: 'radar' });
           setStatusBanner({
             type: 'success',
-            text: `Updated area to ${saved.city} (${saved.radiusKm} km) with ${saved.supermarkets.length} supermarkets!`,
+            text: `Updated ${cfg.city} (${cfg.radiusKm} km) & ${cfg.supermarkets.length} supermarkets!`,
           });
         }}
-        onDismiss={() => setShowRadarModal(false)}
+        onDismiss={() => setFlowModal({ visible: false, startStep: 'radar' })}
       />
     </ScrollView>
   );
@@ -472,17 +502,62 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.pink,
   },
   bannerInfo: {
-    backgroundColor: SnitchTheme.cyan,
+    backgroundColor: SnitchTheme.lavender,
   },
   bannerText: {
     fontSize: 13,
     fontWeight: '800',
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
     lineHeight: 18,
   },
+  profileCard: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 26,
+    padding: 14,
+    marginBottom: 12,
+  },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatarCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarLetter: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  profileName: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  profileMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+  },
+  replayBtn: {
+    backgroundColor: SnitchTheme.bg,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  replayBtnText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
   radarCtaCard: {
-    backgroundColor: SnitchTheme.yellow,
-    borderRadius: 24,
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 26,
     padding: 16,
     marginBottom: 14,
     flexDirection: 'row',
@@ -496,37 +571,37 @@ const styles = StyleSheet.create({
   radarCtaTitle: {
     fontSize: 16,
     fontWeight: '900',
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
     marginBottom: 2,
   },
   radarCtaSub: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1F2937',
+    color: SnitchTheme.muted,
   },
   radarIconBox: {
     width: 46,
     height: 46,
     borderRadius: 999,
-    backgroundColor: SnitchTheme.bg,
+    backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   card: {
     backgroundColor: SnitchTheme.surface,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 18,
     marginBottom: 14,
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '900',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
     marginBottom: 4,
-    letterSpacing: 0.4,
   },
   cardSub: {
     fontSize: 12,
+    fontWeight: '600',
     color: SnitchTheme.muted,
     marginBottom: 12,
   },
@@ -540,14 +615,12 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: SnitchTheme.bg,
-    borderWidth: 2,
-    borderColor: SnitchTheme.border,
-    borderRadius: 20,
+    borderRadius: 999,
     paddingHorizontal: 16,
     height: 46,
     fontSize: 14,
     fontWeight: '700',
-    color: SnitchTheme.text,
+    color: SnitchTheme.ink,
   },
   rowInputs: {
     flexDirection: 'row',
@@ -564,35 +637,26 @@ const styles = StyleSheet.create({
   segmentBtn: {
     flex: 1,
     backgroundColor: SnitchTheme.bg,
-    borderWidth: 2,
-    borderColor: SnitchTheme.border,
     borderRadius: 999,
     paddingVertical: 10,
     alignItems: 'center',
   },
   segmentBtnActive: {
     backgroundColor: SnitchTheme.lime,
-    borderColor: SnitchTheme.hardBorder,
   },
-  segmentBtnCyan: {
-    backgroundColor: SnitchTheme.cyan,
-    borderColor: SnitchTheme.hardBorder,
+  segmentBtnLavender: {
+    backgroundColor: SnitchTheme.lavender,
   },
   segmentLabel: {
     fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.muted,
-  },
-  segmentLabelActive: {
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   segmentHint: {
     fontSize: 10,
-    color: SnitchTheme.dim,
-    marginTop: 2,
-  },
-  segmentHintActive: {
-    color: SnitchTheme.textDark,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+    marginTop: 1,
   },
   chipsWrap: {
     flexDirection: 'row',
@@ -608,20 +672,14 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 999,
     backgroundColor: SnitchTheme.bg,
-    borderWidth: 2,
-    borderColor: SnitchTheme.border,
   },
   marketChipSelected: {
     backgroundColor: SnitchTheme.lime,
-    borderColor: SnitchTheme.hardBorder,
   },
   marketChipText: {
     fontSize: 13,
     fontWeight: '800',
-    color: SnitchTheme.muted,
-  },
-  marketChipTextSelected: {
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
   },
   addRow: {
     flexDirection: 'row',
@@ -632,7 +690,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   addBtn: {
-    backgroundColor: SnitchTheme.yellow,
+    backgroundColor: SnitchTheme.lavender,
     paddingHorizontal: 18,
     height: 46,
     borderRadius: 999,
@@ -640,7 +698,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addBtnText: {
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
     fontWeight: '900',
     fontSize: 13,
   },
@@ -648,20 +706,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
-    height: 50,
+    height: 52,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
     marginTop: 14,
   },
   primaryBtnText: {
-    color: SnitchTheme.textDark,
+    color: SnitchTheme.ink,
     fontWeight: '900',
-    fontSize: 14,
+    fontSize: 15,
   },
   secondaryBtn: {
     flexDirection: 'row',
-    backgroundColor: SnitchTheme.surfaceAlt,
+    backgroundColor: SnitchTheme.lavender,
     borderRadius: 999,
     height: 46,
     justifyContent: 'center',
@@ -670,9 +728,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   secondaryBtnText: {
-    color: SnitchTheme.lime,
+    color: SnitchTheme.ink,
     fontWeight: '900',
-    fontSize: 12,
+    fontSize: 13,
   },
   tokenText: {
     fontSize: 11,
