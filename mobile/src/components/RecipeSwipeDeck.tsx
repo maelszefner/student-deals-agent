@@ -249,9 +249,11 @@ export function RecipeSwipeDeck({
                   {
                     backgroundColor: isCustom
                       ? SnitchTheme.pink
-                      : stores.length <= 1
-                        ? SnitchTheme.lime
-                        : SnitchTheme.lavender,
+                      : dealCount === 0
+                        ? SnitchTheme.lavender
+                        : stores.length <= 1
+                          ? SnitchTheme.lime
+                          : SnitchTheme.lavender,
                   },
                 ]}>
                 <Text
@@ -259,7 +261,11 @@ export function RecipeSwipeDeck({
                     styles.pillBadgeText,
                     { color: isCustom ? '#FFFFFF' : SnitchTheme.ink },
                   ]}>
-                  {isCustom ? 'CUSTOM' : singleStoreLabel}
+                  {isCustom
+                    ? 'CUSTOM'
+                    : dealCount === 0
+                      ? 'FRESH BONUS'
+                      : singleStoreLabel}
                 </Text>
               </View>
             )}
@@ -271,7 +277,9 @@ export function RecipeSwipeDeck({
                 { backgroundColor: SnitchTheme.yellow },
               ]}>
               <Text style={styles.pillBadgeText}>
-                {dealCount} {dealCount === 1 ? 'DEAL ITEM' : 'DEAL ITEMS'}
+                {dealCount === 0
+                  ? 'EVERYDAY ALIMENTS'
+                  : `${dealCount} ${dealCount === 1 ? 'DEAL ITEM' : 'DEAL ITEMS'}`}
               </Text>
             </View>
 
@@ -527,13 +535,26 @@ export function RecipeSwipeDeck({
                         <Text style={styles.ingName}>{ing.name}</Text>
                         <Text style={styles.ingAmt}>{ing.amount}</Text>
                       </View>
-                      {ing.onSale && ing.supermarket ? (
-                        <View style={styles.salePill}>
-                          <Text style={styles.salePillText}>
-                            {ing.supermarket.toUpperCase()}
-                          </Text>
+                      {ing.onSale ? (
+                        <View style={styles.saleBadgeGroup}>
+                          {typeof ing.discountPercent === 'number' && ing.discountPercent > 0 ? (
+                            <View style={styles.discountPctPill}>
+                              <Text style={styles.discountPctPillText}>-{ing.discountPercent}%</Text>
+                            </View>
+                          ) : null}
+                          {ing.supermarket ? (
+                            <View style={styles.salePill}>
+                              <Text style={styles.salePillText}>
+                                {ing.supermarket.toUpperCase()}
+                              </Text>
+                            </View>
+                          ) : null}
                         </View>
-                      ) : null}
+                      ) : (
+                        <View style={styles.regularPill}>
+                          <Text style={styles.regularPillText}>Regular</Text>
+                        </View>
+                      )}
                     </View>
                   ))}
                 </View>
@@ -946,6 +967,24 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: SnitchTheme.muted,
   },
+  saleBadgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  discountPctPill: {
+    backgroundColor: SnitchTheme.pink,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  discountPctPillText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
   salePill: {
     backgroundColor: SnitchTheme.lime,
     borderWidth: 2,
@@ -958,6 +997,19 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     color: SnitchTheme.ink,
+  },
+  regularPill: {
+    backgroundColor: SnitchTheme.bg,
+    borderWidth: 1.5,
+    borderColor: SnitchTheme.softBorder,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  regularPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
   },
   modalStepsList: {
     gap: 10,

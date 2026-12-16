@@ -79,6 +79,7 @@ class RecipeIngredient(BaseModel):
     amount: str
     onSale: bool
     supermarket: Optional[str] = None
+    discountPercent: Optional[int] = Field(default=None, ge=0, le=99)
 
 
 class Recipe(BaseModel):
@@ -236,7 +237,8 @@ Your task:
       "difficulty": "Easy",
       "overlappingDealItems": ["<exact deal item name>", "..."],
       "ingredients": [
-        { "name": "<ingredient>", "amount": "<qty>", "onSale": true, "supermarket": "<name or null>" }
+        { "name": "<ingredient>", "amount": "<qty>", "onSale": true, "supermarket": "<name or null>", "discountPercent": 40 },
+        { "name": "<fresh non-sale aliment>", "amount": "<qty>", "onSale": false, "supermarket": null, "discountPercent": null }
       ],
       "steps": ["<step 1>", "<step 2>", "..."],
       "studentTip": "<practical leftover/budget tip>",

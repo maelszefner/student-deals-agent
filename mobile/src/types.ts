@@ -63,6 +63,7 @@ export interface RecipeIngredient {
   amount: string;
   onSale: boolean;
   supermarket?: string | null;
+  discountPercent?: number | null;
 }
 
 export interface RecipeMacros {

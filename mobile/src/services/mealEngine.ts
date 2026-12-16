@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { generateCustomRecipe } from '@/services/customRecipes';
+import { RECIPE_CATALOG } from '@/data/recipeCatalog';
+import { instantiateCatalogDish } from '@/services/customRecipes';
 import { FOOD_LIKE_OPTIONS } from '@/services/profile';
 import type {
   Deal,
@@ -67,20 +68,20 @@ export function inferRecipeTags(recipe: Recipe): string[] {
   const tags = new Set<string>(recipe.tags?.map(normalizeTag) ?? []);
   const rules: Array<[string, string[]]> = [
     ['japanese', ['japanese', 'teriyaki', 'ramen', 'donburi', 'shoyu', 'tokyo', 'soy', 'miso', 'katsu', 'sushi', 'poke', 'bento']],
-    ['italian pasta', ['pasta', 'penne', 'spaghetti', 'italian', 'trattoria', 'arrabbiata', 'oregano', 'pizza', 'baked pasta', 'lasagna', 'gnocchi', 'risotto']],
-    ['mexican', ['mexican', 'burrito', 'taco', 'tacos', 'tex-mex', 'fajita', 'quesadilla', 'fiesta', 'cumin', 'chili']],
-    ['high-protein', ['chicken', 'protein', 'gym', 'chickpea', 'cheddar', 'macro', 'steak', 'beef', 'keto', 'low-carb']],
-    ['spicy asian', ['spicy', 'wok', 'stir-fry', 'thai', 'korean', 'seoul', 'bangkok', 'pho', 'vietnamese', 'noodles', 'dim sum', 'chinese', 'sichuan', 'cantonese', 'malaysian']],
-    ['mediterranean', ['mediterranean', 'greek', 'olive', 'aegean', 'lemon', 'tapas', 'paella', 'lebanese', 'turkish', 'moroccan', 'israeli', 'pintxos']],
-    ['indian curry', ['curry', 'masala', 'tikka', 'indian', 'indonesian']],
-    ['vegan', ['vegan', 'plant', 'vegetarian', 'chickpea', 'spinach', 'tofu', 'salad', 'high-fiber', 'healthy', 'dairy-free']],
-    ['cheesy comfort', ['cheddar', 'cheese', 'cheesy', 'bake', 'melt', 'burger', 'sandwich', 'pizza', 'lasagna', 'georgian']],
+    ['italian pasta', ['pasta', 'penne', 'spaghetti', 'rigatoni', 'italian', 'trattoria', 'arrabbiata', 'oregano', 'pizza', 'baked pasta', 'lasagna', 'gnocchi', 'risotto', 'panini']],
+    ['mexican', ['mexican', 'burrito', 'taco', 'tacos', 'tex-mex', 'fajita', 'quesadilla', 'chipotle', 'baja', 'cumin', 'chili']],
+    ['high-protein', ['chicken', 'protein', 'gym', 'chickpea', 'cheddar', 'macro', 'steak', 'beef', 'keto', 'low-carb', 'tuna', 'salmon', 'cottage cheese']],
+    ['spicy asian', ['spicy', 'wok', 'stir-fry', 'thai', 'korean', 'seoul', 'bangkok', 'pho', 'vietnamese', 'noodles', 'dim sum', 'chinese', 'sichuan', 'cantonese', 'malaysian', 'dumplings']],
+    ['mediterranean', ['mediterranean', 'greek', 'olive', 'aegean', 'lemon', 'tapas', 'paella', 'lebanese', 'turkish', 'moroccan', 'israeli', 'pintxos', 'halloumi', 'feta', 'shakshuka']],
+    ['indian curry', ['curry', 'masala', 'tikka', 'indian', 'indonesian', 'dal', 'pulao']],
+    ['vegan', ['vegan', 'plant', 'vegetarian', 'chickpea', 'spinach', 'tofu', 'salad', 'high-fiber', 'healthy', 'dairy-free', 'lentil']],
+    ['cheesy comfort', ['cheddar', 'cheese', 'cheesy', 'bake', 'melt', 'burger', 'sandwich', 'pizza', 'lasagna', 'georgian', 'ricotta', 'mozzarella']],
     ['15-min dorm', ['15-min', '15 min', 'dorm', 'one-pan', 'one-pot', 'quick', 'air fryer', 'sheet pan', 'wrap', 'meal prep', 'budget', '5-ingredient', 'zero-waste']],
     ['chicken', ['chicken']],
     ['rice bowls', ['rice', 'bowl', 'bowls', 'donburi', 'poke']],
-    ['seafood', ['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'seafood', 'paella', 'poke', 'nordic', 'pescatarian']],
+    ['seafood', ['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'prawns', 'seafood', 'paella', 'poke', 'nordic', 'pescatarian']],
     ['soups & stews', ['soup', 'stew', 'broth', 'pho', 'ramen', 'slow cooker']],
-    ['breakfast', ['breakfast', 'brunch', 'egg', 'oat', 'pancake', 'smoothie']],
+    ['breakfast', ['breakfast', 'brunch', 'egg', 'eggs', 'oats', 'pancakes', 'sourdough', 'avocado']],
   ];
 
   for (const [tag, keywords] of rules) {
@@ -111,6 +112,38 @@ export function computeDiscountedRatio(recipe: Recipe): number {
   return Math.round((onSale / total) * 100);
 }
 
+function matchDealForIngredient(
+  ingName: string,
+  supermarket: string | null | undefined,
+  deals: Deal[]
+): Deal | undefined {
+  const ingClean = ingName.toLowerCase().split('(')[0].trim();
+  return (
+    deals.find((d) => {
+      const storeMatch =
+        !supermarket || d.supermarket.toLowerCase() === supermarket.toLowerCase();
+      if (!storeMatch) return false;
+      const dClean = d.item.toLowerCase().split('(')[0].trim();
+      return (
+        dClean.includes(ingClean) ||
+        ingClean.includes(dClean) ||
+        (ingClean.includes('chicken') && dClean.includes('chicken')) ||
+        (ingClean.includes('penne') && dClean.includes('penne')) ||
+        (ingClean.includes('tomato') && dClean.includes('tomato')) ||
+        (ingClean.includes('spinach') && dClean.includes('spinach')) ||
+        (ingClean.includes('chickpea') && dClean.includes('chickpea')) ||
+        (ingClean.includes('cheddar') && dClean.includes('cheddar')) ||
+        (ingClean.includes('rice') && dClean.includes('rice')) ||
+        (ingClean.includes('onion') && dClean.includes('onion'))
+      );
+    }) ??
+    deals.find((d) => {
+      const dClean = d.item.toLowerCase().split('(')[0].trim();
+      return dClean.includes(ingClean) || ingClean.includes(dClean);
+    })
+  );
+}
+
 export function computeRecipeMacros(recipe: Recipe, deals: Deal[]): RecipeMacros {
   if (recipe.macros) return recipe.macros;
 
@@ -122,23 +155,7 @@ export function computeRecipeMacros(recipe: Recipe, deals: Deal[]): RecipeMacros
   let matchedCount = 0;
 
   for (const ing of recipe.ingredients) {
-    const ingLower = ing.name.toLowerCase();
-    const matchedDeal = deals.find((d) => {
-      const dLower = d.item.toLowerCase();
-      return (
-        dLower.includes(ingLower.split('(')[0].trim()) ||
-        ingLower.includes(dLower.split('(')[0].trim()) ||
-        (ingLower.includes('chicken') && dLower.includes('chicken')) ||
-        (ingLower.includes('penne') && dLower.includes('penne')) ||
-        (ingLower.includes('tomato') && dLower.includes('tomato')) ||
-        (ingLower.includes('spinach') && dLower.includes('spinach')) ||
-        (ingLower.includes('chickpea') && dLower.includes('chickpea')) ||
-        (ingLower.includes('cheddar') && dLower.includes('cheddar')) ||
-        (ingLower.includes('rice') && dLower.includes('rice')) ||
-        (ingLower.includes('onion') && dLower.includes('onion'))
-      );
-    });
-
+    const matchedDeal = matchDealForIngredient(ing.name, ing.supermarket, deals);
     if (matchedDeal?.macros) {
       matchedCount += 1;
       const factor = matchedDeal.category === 'Produce' ? 1.0 : 1.8;
@@ -152,41 +169,56 @@ export function computeRecipeMacros(recipe: Recipe, deals: Deal[]): RecipeMacros
 
   if (matchedCount === 0) {
     return {
-      caloriesPerServing: 460,
-      proteinG: 26,
-      carbsG: 52,
-      fatG: 14,
+      caloriesPerServing: 480,
+      proteinG: 28,
+      carbsG: 49,
+      fatG: 16,
       fiberG: 6,
     };
   }
 
   const servings = Math.max(1, recipe.servings);
   return {
-    caloriesPerServing: Math.round(totalCalories / servings + 55),
-    proteinG: Math.round((totalProtein / servings) * 10) / 10,
-    carbsG: Math.round((totalCarbs / servings) * 10) / 10,
-    fatG: Math.round((totalFat / servings + 4) * 10) / 10,
-    fiberG: Math.round((totalFiber / servings) * 10) / 10,
+    caloriesPerServing: Math.round(totalCalories / servings + 130),
+    proteinG: Math.round((totalProtein / servings + 6) * 10) / 10,
+    carbsG: Math.round((totalCarbs / servings + 12) * 10) / 10,
+    fatG: Math.round((totalFat / servings + 5) * 10) / 10,
+    fiberG: Math.round((totalFiber / servings + 1.5) * 10) / 10,
   };
 }
 
 export function enrichRecipe(recipe: Recipe, deals: Deal[]): Recipe {
-  const supermarketsUsed = extractSupermarketsUsed(recipe);
-  const discountedRatio = computeDiscountedRatio(recipe);
-  return {
+  const enrichedIngredients = recipe.ingredients.map((ing) => {
+    if (!ing.onSale) {
+      return { ...ing, discountPercent: ing.discountPercent ?? null };
+    }
+    if (typeof ing.discountPercent === 'number' && ing.discountPercent > 0) {
+      return ing;
+    }
+    const matchedDeal = matchDealForIngredient(ing.name, ing.supermarket, deals);
+    return {
+      ...ing,
+      discountPercent: matchedDeal ? matchedDeal.discountPercent : null,
+    };
+  });
+
+  const updated: Recipe = {
     ...recipe,
-    macros: computeRecipeMacros(recipe, deals),
-    tags: inferRecipeTags(recipe),
+    ingredients: enrichedIngredients,
+  };
+  const supermarketsUsed = extractSupermarketsUsed(updated);
+  const discountedRatio = computeDiscountedRatio(updated);
+
+  return {
+    ...updated,
+    macros: computeRecipeMacros(updated, deals),
+    tags: inferRecipeTags(updated),
     supermarketsUsed,
     isSingleStore: supermarketsUsed.length <= 1,
     discountedRatio,
   };
 }
 
-/**
- * Seeds initial positive weights from onboarding/honeycomb foodLikes (+3.0 each)
- * unless already penalized below zero by explicit left swipes.
- */
 export function buildEffectiveWeightVector(
   foodLikes: string[],
   signals: SwipeSignals
@@ -205,6 +237,42 @@ export function buildEffectiveWeightVector(
   return weights;
 }
 
+export async function reconcileDeselectedFoodLikes(
+  previousLikes: string[],
+  nextLikes: string[]
+): Promise<SwipeSignals> {
+  const signals = await getSwipeSignals();
+  const nextSet = new Set(nextLikes.map(normalizeTag));
+  const nextWeights: Record<string, number> = { ...(signals.tagWeights ?? {}) };
+  let nextUnlocked = [...(signals.unlockedStyles ?? [])];
+
+  for (const prev of previousLikes) {
+    const key = normalizeTag(prev);
+    if (!nextSet.has(key)) {
+      if ((nextWeights[key] ?? 0) > 0) {
+        delete nextWeights[key];
+      }
+      nextUnlocked = nextUnlocked.filter((s) => normalizeTag(s) !== key);
+    }
+  }
+
+  for (const curr of nextLikes) {
+    const key = normalizeTag(curr);
+    if ((nextWeights[key] ?? 0) < 3.0) {
+      nextWeights[key] = 3.0;
+    }
+  }
+
+  const updated: SwipeSignals = {
+    ...signals,
+    tagWeights: nextWeights,
+    unlockedStyles: nextUnlocked,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+  await saveSwipeSignals(updated);
+  return updated;
+}
+
 export async function recordRecipeSwipe(
   recipe: Recipe,
   direction: 'right' | 'left'
@@ -213,7 +281,6 @@ export async function recordRecipeSwipe(
   const tags = inferRecipeTags(recipe);
   const nextWeights: Record<string, number> = {};
 
-  // Apply gentle time decay on every swipe so old dislikes gradually fade and recent choices lead
   for (const [tag, weight] of Object.entries(signals.tagWeights ?? {})) {
     const decayed = weight < 0 ? weight * 0.96 : weight * 0.99;
     if (Math.abs(decayed) >= 0.05) {
@@ -318,46 +385,6 @@ export async function undoRecipeSwipe(
   return nextSignals;
 }
 
-export async function reconcileDeselectedFoodLikes(
-  prevFoodLikes: string[],
-  nextFoodLikes: string[]
-): Promise<SwipeSignals> {
-  const signals = await getSwipeSignals();
-  const nextSet = new Set(nextFoodLikes.map(normalizeTag).filter(Boolean));
-  const candidatePrev = Array.from(
-    new Set([
-      ...prevFoodLikes.map(normalizeTag),
-      ...(signals.unlockedStyles ?? []).map(normalizeTag),
-    ].filter(Boolean))
-  );
-
-  const removedKeys = new Set(candidatePrev.filter((key) => !nextSet.has(key)));
-  if (removedKeys.size === 0) {
-    return signals;
-  }
-
-  const nextWeights: Record<string, number> = { ...(signals.tagWeights ?? {}) };
-  for (const key of removedKeys) {
-    if ((nextWeights[key] ?? 0) > 0) {
-      delete nextWeights[key];
-    }
-  }
-
-  const nextUnlocked = (signals.unlockedStyles ?? []).filter(
-    (style) => !removedKeys.has(normalizeTag(style))
-  );
-
-  const nextSignals: SwipeSignals = {
-    ...signals,
-    tagWeights: nextWeights,
-    unlockedStyles: nextUnlocked,
-    lastUpdatedAt: new Date().toISOString(),
-  };
-
-  await saveSwipeSignals(nextSignals);
-  return nextSignals;
-}
-
 export function getExplorationCandidates(
   foodLikes: string[],
   signals: SwipeSignals,
@@ -380,7 +407,6 @@ export function getExplorationCandidates(
     return fresh.slice(0, limit).map((o) => o.label);
   }
 
-  // Fall back to anything not currently in user's foodLikes or strongly disliked
   const secondary = FOOD_LIKE_OPTIONS.filter((opt) => {
     const key = normalizeTag(opt.label);
     const w = weights[key] ?? 0;
@@ -423,80 +449,6 @@ export function buildUserPreferencesPayload(
   };
 }
 
-function buildSingleStoreCandidates(
-  deals: Deal[],
-  topVibes: string[],
-  batchNumber: number
-): Recipe[] {
-  const byStore = new Map<string, Deal[]>();
-  for (const deal of deals) {
-    const list = byStore.get(deal.supermarket) ?? [];
-    list.push(deal);
-    byStore.set(deal.supermarket, list);
-  }
-
-  const candidates: Recipe[] = [];
-  let idx = 0;
-  for (const [store, storeDeals] of byStore.entries()) {
-    if (storeDeals.length < 2) continue;
-    const vibe = topVibes[(idx + batchNumber) % Math.max(1, topVibes.length)] || 'High-Protein';
-    const generated = generateCustomRecipe(vibe, storeDeals, idx + batchNumber);
-    candidates.push({
-      ...generated,
-      id: `auto-single-${store.toLowerCase()}-b${batchNumber}-${idx}`,
-      title: `${store} One-Stop ${generated.title}`,
-      studentTip: `Every discounted item here comes from ${store}—one trip, zero detours.`,
-    });
-    idx += 1;
-  }
-  return candidates;
-}
-
-function buildExploitCandidates(
-  deals: Deal[],
-  topVibes: string[],
-  batchNumber: number
-): Recipe[] {
-  const vibes = topVibes.length > 0 ? topVibes : ['High-Protein', 'Italian Pasta', 'Mexican', '15-Min Dorm'];
-  const results: Recipe[] = [];
-  const startOffset = batchNumber * 4;
-
-  for (let i = 0; i < 6; i += 1) {
-    const vibe = vibes[(startOffset + i) % vibes.length];
-    const generated = generateCustomRecipe(vibe, deals, startOffset + i);
-    results.push({
-      ...generated,
-      id: `exploit-b${batchNumber}-${vibe.toLowerCase().replace(/[^a-z0-9]/g, '')}-${i}`,
-    });
-  }
-  return results;
-}
-
-function buildWildcardCandidates(
-  deals: Deal[],
-  foodLikes: string[],
-  signals: SwipeSignals,
-  batchNumber: number,
-  count: number
-): Recipe[] {
-  const pool = getExplorationCandidates(foodLikes, signals, 12);
-  if (pool.length === 0) return [];
-
-  const cards: Recipe[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const style = pool[(batchNumber * count + i) % pool.length];
-    const generated = generateCustomRecipe(style, deals, batchNumber + i, {
-      isWildcard: true,
-      wildcardStyle: style,
-    });
-    cards.push({
-      ...generated,
-      id: `wildcard-b${batchNumber}-${style.toLowerCase().replace(/[^a-z0-9]/g, '')}-${i}`,
-    });
-  }
-  return cards;
-}
-
 function computeGoalScore(recipe: Recipe, goals: string[]): number {
   let bonus = 0;
   const macros = recipe.macros;
@@ -535,10 +487,48 @@ function computeGoalScore(recipe: Recipe, goals: string[]): number {
   return bonus;
 }
 
+function stableHash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % 1000;
+}
+
 /**
- * 80/20 Explore-vs-Exploit Meal Engine:
- * - 80% Exploitation (4 of every 5 cards): ranked by tag affinity weights + % discounted ingredients + goals.
- * - 20% Exploration (every 5th card): Wildcard discoveries from untried cooking styles in the 101-style pool.
+ * Picks diverse top items without repeating more than 2 dishes from the same primary tag per batch.
+ */
+function pickDiverseSlice(ranked: Recipe[], count: number): Recipe[] {
+  const chosen: Recipe[] = [];
+  const primaryTagCounts = new Map<string, number>();
+
+  for (const r of ranked) {
+    if (chosen.length >= count) break;
+    const primary = r.tags?.[0] ?? 'other';
+    const current = primaryTagCounts.get(primary) ?? 0;
+    if (current >= 2) continue;
+    chosen.push(r);
+    primaryTagCounts.set(primary, current + 1);
+  }
+
+  if (chosen.length < count) {
+    const usedIds = new Set(chosen.map((c) => c.id));
+    for (const r of ranked) {
+      if (chosen.length >= count) break;
+      if (!usedIds.has(r.id)) {
+        chosen.push(r);
+      }
+    }
+  }
+  return chosen;
+}
+
+/**
+ * 80/20 Explore-vs-Exploit Meal Engine powered by the 52-dish diverse catalog:
+ * - Zero repeats across batches while unseen dishes remain in the 52+ catalog.
+ * - Combines deal-anchored meals (prioritizing same-supermarket pairs) + 1-2 fresh non-discounted bonus meals.
+ * - Every 5th card is a Wildcard discovery from an untried cooking style.
  */
 export function buildPersonalizedMealDeck(
   deals: Deal[],
@@ -547,45 +537,55 @@ export function buildPersonalizedMealDeck(
   foodLikes: string[],
   goals: string[],
   signals: SwipeSignals,
-  batchNumber = 0
+  batchNumber = 0,
+  seenTitlesInput?: Set<string>
 ): Recipe[] {
   const effectiveWeights = buildEffectiveWeightVector(foodLikes, signals);
-  const topVibes = Object.entries(effectiveWeights)
-    .filter(([, w]) => w > 0)
-    .sort((a, b) => b[1] - a[1])
-    .map(([tag]) => tag);
+  const likeSet = new Set([
+    ...foodLikes.map(normalizeTag),
+    ...(signals.unlockedStyles ?? []).map(normalizeTag),
+  ]);
+  const seenWildcardSet = new Set((signals.seenWildcards ?? []).map(normalizeTag));
 
-  const singleStoreMeals = buildSingleStoreCandidates(deals, topVibes, batchNumber);
-  const exploitGenerated = buildExploitCandidates(deals, topVibes, batchNumber);
+  // Build unseen pool across starter recipes + all 52 distinct culinary dishes
+  const catalogInstantiated = RECIPE_CATALOG.map((dish) =>
+    instantiateCatalogDish(dish, deals, { idPrefix: `cat-b${batchNumber}` })
+  );
 
-  const rawExploitPool =
-    batchNumber === 0
-      ? [...baseRecipes.filter((r) => !r.isWildcard), ...singleStoreMeals, ...exploitGenerated]
-      : [...singleStoreMeals, ...exploitGenerated, ...baseRecipes.filter((r) => !r.isWildcard)];
+  const combinedRaw =
+    batchNumber === 0 ? [...baseRecipes, ...catalogInstantiated] : catalogInstantiated;
 
-  const seenTitles = new Set(
+  const dedupedByTitle: Recipe[] = [];
+  const localTitleSet = new Set<string>(
     batchNumber === 0 ? customRecipes.map((r) => r.title.toLowerCase()) : []
   );
 
-  const enrichedExploit: Recipe[] = [];
-  for (const recipe of rawExploitPool) {
-    const titleKey = recipe.title.toLowerCase();
-    if (seenTitles.has(titleKey)) continue;
-    seenTitles.add(titleKey);
-    enrichedExploit.push(enrichRecipe(recipe, deals));
+  for (const r of combinedRaw) {
+    const tKey = r.title.toLowerCase();
+    if (localTitleSet.has(tKey)) continue;
+    localTitleSet.add(tKey);
+    dedupedByTitle.push(enrichRecipe(r, deals));
+  }
+
+  let candidatePool =
+    seenTitlesInput && seenTitlesInput.size > 0
+      ? dedupedByTitle.filter((r) => !seenTitlesInput.has(r.title.toLowerCase()))
+      : dedupedByTitle;
+
+  // Only recycle once all 52+ distinct meals have been seen
+  if (candidatePool.length < 10) {
+    candidatePool = dedupedByTitle;
   }
 
   const scoreExploit = (recipe: Recipe): number => {
     let score = 0;
 
-    // 1. Dynamic preference weight vector affinity
     const tags = recipe.tags ?? [];
     for (const tag of tags) {
       const w = effectiveWeights[tag] ?? 0;
-      score += w * 14;
+      score += w * 13;
     }
 
-    // Also match foodLikes substring if exact tag key differed
     const textHaystack = `${recipe.title} ${tags.join(' ')}`.toLowerCase();
     for (const like of foodLikes) {
       const l = normalizeTag(like);
@@ -594,52 +594,82 @@ export function buildPersonalizedMealDeck(
       }
     }
 
-    // 2. Anchor deal bonus (reward having 1-2 compatible deal anchors without punishing real pantry ingredients)
     const dealCount = recipe.ingredients.filter((i) => i.onSale).length;
-    if (dealCount >= 3) score += 36;
-    else if (dealCount === 2) score += 32;
-    else if (dealCount === 1) score += 20;
+    if (dealCount >= 3) score += 34;
+    else if (dealCount === 2) score += 30;
+    else if (dealCount === 1) score += 18;
 
-    // 3. Same-supermarket pairing priority when putting ingredients together
     const storeCount = recipe.supermarketsUsed?.length ?? 0;
-    if (storeCount === 1) score += 34;
+    if (storeCount === 1 && dealCount > 0) score += 34;
     else if (storeCount === 2) score += 8;
     else if (storeCount >= 3) score -= 6;
 
-    // 4. Goals + ingredient swipe history + cost efficiency
     score += computeGoalScore(recipe, goals);
     for (const item of recipe.overlappingDealItems) {
       const k = normalizeTag(item);
       score += (signals.likedIngredients[k] ?? 0) * 4;
       score -= Math.abs(signals.dislikedIngredients[k] ?? 0) * 4;
     }
-    score += Math.max(0, 10 - recipe.estimatedCostPerServing * 3);
 
-    return score;
+    // Small deterministic diversity jitter per batch so cuisines mix richly
+    const jitter = (stableHash(`${recipe.title}-${batchNumber}`) % 18) - 6;
+    return score + jitter;
   };
 
-  const rankedExploit = enrichedExploit
+  // Separate Wildcard exploration candidates (untried styles) vs Deal-anchored Exploit vs Bonus Non-Sale meals
+  const dealExploitPool = candidatePool
+    .filter((r) => !r.isWildcard && r.ingredients.some((i) => i.onSale))
     .map((r) => ({ ...r, matchScore: Math.round(scoreExploit(r)) }))
     .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
 
-  // Take 8 Exploitation cards + 2 Exploration (Wildcard) cards -> 10 cards (exact 80/20 split)
-  const exploitSlice = rankedExploit.slice(0, 8);
-  const cloudWildcards = baseRecipes
-    .filter((r) => Boolean(r.isWildcard))
-    .map((r) => enrichRecipe(r, deals));
-  const generatedWildcards = buildWildcardCandidates(deals, foodLikes, signals, batchNumber, 2).map(
-    (r) => enrichRecipe(r, deals)
-  );
-  const wildcardPool =
-    batchNumber === 0 ? [...cloudWildcards, ...generatedWildcards] : generatedWildcards;
+  const bonusNoSalePool = candidatePool
+    .filter((r) => !r.isWildcard && r.ingredients.every((i) => !i.onSale))
+    .map((r) => ({ ...r, matchScore: Math.round(scoreExploit(r)) }))
+    .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
 
+  // Build 8 Exploitation cards (6 deal-anchored + 2 bonus non-discounted fresh meals) with cuisine diversity
+  const bonusPicked = pickDiverseSlice(bonusNoSalePool, Math.min(2, bonusNoSalePool.length));
+  const dealPicked = pickDiverseSlice(dealExploitPool, 8 - bonusPicked.length);
+  const exploitCombined = [...dealPicked.slice(0, 3), ...bonusPicked.slice(0, 1), ...dealPicked.slice(3), ...bonusPicked.slice(1)].slice(0, 8);
+
+  // Pick 2 Wildcard Exploration cards (20%) from untried styles not in user's foodLikes
+  const cloudWildcards = candidatePool.filter((r) => Boolean(r.isWildcard));
+  const usedIds = new Set(exploitCombined.map((r) => r.id));
+  const catalogWildcardDishes = RECIPE_CATALOG.filter((dish) => {
+    const styleKey = normalizeTag(dish.cuisineStyle);
+    const w = effectiveWeights[styleKey] ?? 0;
+    return (
+      !likeSet.has(styleKey) &&
+      !seenWildcardSet.has(styleKey) &&
+      w > -1.0 &&
+      !seenTitlesInput?.has(dish.title.toLowerCase()) &&
+      !usedIds.has(`cat-b${batchNumber}-${dish.id}`)
+    );
+  });
+
+  const wildcardPool: Recipe[] = [...cloudWildcards];
+  const wStart = (batchNumber * 2) % Math.max(1, catalogWildcardDishes.length);
+  for (let i = 0; i < 2 && wildcardPool.length < 2 && catalogWildcardDishes.length > 0; i += 1) {
+    const dish = catalogWildcardDishes[(wStart + i) % catalogWildcardDishes.length];
+    wildcardPool.push(
+      enrichRecipe(
+        instantiateCatalogDish(dish, deals, {
+          isWildcard: true,
+          wildcardStyle: dish.cuisineStyle,
+          idPrefix: `wildcard-b${batchNumber}`,
+        }),
+        deals
+      )
+    );
+  }
+
+  // Interleave strictly 4 Exploit -> 1 Wildcard -> 4 Exploit -> 1 Wildcard
   const deck: Recipe[] = [];
   let eIdx = 0;
   let wIdx = 0;
-
-  while (eIdx < exploitSlice.length || wIdx < wildcardPool.length) {
-    for (let k = 0; k < 4 && eIdx < exploitSlice.length; k += 1) {
-      deck.push(exploitSlice[eIdx]);
+  while (eIdx < exploitCombined.length || wIdx < wildcardPool.length) {
+    for (let k = 0; k < 4 && eIdx < exploitCombined.length; k += 1) {
+      deck.push(exploitCombined[eIdx]);
       eIdx += 1;
     }
     if (wIdx < wildcardPool.length) {

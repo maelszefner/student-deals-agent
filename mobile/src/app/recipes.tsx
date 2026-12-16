@@ -45,6 +45,7 @@ interface AggregatedGroceryItem {
   amounts: string[];
   supermarket: string | null;
   onSale: boolean;
+  discountPercent?: number | null;
 }
 
 export default function RecipesScreen() {
@@ -56,6 +57,7 @@ export default function RecipesScreen() {
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [signals, setSignals] = useState<SwipeSignals>(EMPTY_SWIPE_SIGNALS);
   const signalsRef = useRef<SwipeSignals>(EMPTY_SWIPE_SIGNALS);
+  const seenTitlesRef = useRef<Set<string>>(new Set());
 
   const [activeDeck, setActiveDeck] = useState<Recipe[]>(() =>
     buildPersonalizedMealDeck(
@@ -96,17 +98,17 @@ export default function RecipesScreen() {
       setSignals(swipeSig);
       signalsRef.current = swipeSig;
 
-      setActiveDeck(
-        buildPersonalizedMealDeck(
-          result.payload.deals,
-          result.payload.recipes,
-          savedCustom,
-          userProf.foodLikes,
-          userProf.goals,
-          swipeSig,
-          0
-        )
+      const initialDeck = buildPersonalizedMealDeck(
+        result.payload.deals,
+        result.payload.recipes,
+        savedCustom,
+        userProf.foodLikes,
+        userProf.goals,
+        swipeSig,
+        0
       );
+      seenTitlesRef.current = new Set(initialDeck.map((r) => r.title.toLowerCase()));
+      setActiveDeck(initialDeck);
       setBatchNumber(0);
     } finally {
       setRefreshing(false);
@@ -195,6 +197,11 @@ export default function RecipesScreen() {
     const nextBatch = batchNumber + 1;
     setBatchNumber(nextBatch);
     setStatusNote(null);
+
+    if (seenTitlesRef.current.size >= 48) {
+      seenTitlesRef.current.clear();
+    }
+
     const nextDeck = buildPersonalizedMealDeck(
       payload.deals,
       payload.recipes,
@@ -202,8 +209,12 @@ export default function RecipesScreen() {
       profile.foodLikes,
       profile.goals,
       signalsRef.current,
-      nextBatch
+      nextBatch,
+      seenTitlesRef.current
     );
+    for (const r of nextDeck) {
+      seenTitlesRef.current.add(r.title.toLowerCase());
+    }
     setActiveDeck(nextDeck);
   };
 
@@ -237,6 +248,7 @@ export default function RecipesScreen() {
             amounts: [ing.amount],
             supermarket: store,
             onSale: Boolean(ing.onSale),
+            discountPercent: ing.discountPercent ?? null,
           });
         }
       }
@@ -281,7 +293,9 @@ export default function RecipesScreen() {
             </View>
             <View style={[styles.dealsBadge, STICKER_SM]}>
               <Text style={styles.costBadgeText}>
-                {dealCount} {dealCount === 1 ? 'deal' : 'deals'}
+                {dealCount === 0
+                  ? 'Fresh bonus'
+                  : `${dealCount} ${dealCount === 1 ? 'deal' : 'deals'}`}
               </Text>
             </View>
             {recipe.isWildcard && recipe.wildcardStyle ? (
@@ -322,6 +336,9 @@ export default function RecipesScreen() {
               <Text key={`${recipe.id}-ing-${idx}`} style={styles.ingText}>
                 • {ing.name} ({ing.amount})
                 {ing.onSale && ing.supermarket ? ` · ${ing.supermarket}` : ''}
+                {ing.onSale && typeof ing.discountPercent === 'number' && ing.discountPercent > 0
+                  ? ` (-${ing.discountPercent}%)`
+                  : ''}
               </Text>
             ))}
             <View style={styles.stepsDivider} />
@@ -489,6 +506,9 @@ export default function RecipesScreen() {
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.groceryName, checked && styles.groceryChecked]}>
                               {item.name}
+                              {typeof item.discountPercent === 'number' && item.discountPercent > 0
+                                ? ` (-${item.discountPercent}%)`
+                                : ''}
                             </Text>
                             <Text style={styles.groceryAmt}>{item.amounts.join(' + ')}</Text>
                           </View>
@@ -522,6 +542,9 @@ export default function RecipesScreen() {
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.groceryName, checked && styles.groceryChecked]}>
                               {item.name}
+                              {typeof item.discountPercent === 'number' && item.discountPercent > 0
+                                ? ` (-${item.discountPercent}%)`
+                                : ''}
                             </Text>
                             <Text style={styles.groceryAmt}>{item.amounts.join(' + ')}</Text>
                           </View>
