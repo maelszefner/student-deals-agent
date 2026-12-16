@@ -32,13 +32,23 @@ import {
   type MapSupermarketPin,
 } from '@/services/places';
 import {
+  buildUserPreferencesPayload,
+  getSwipeSignals,
+  reconcileDeselectedFoodLikes,
+} from '@/services/mealEngine';
+import {
   computeAgeYears,
   DEFAULT_USER_PROFILE,
   FOOD_LIKE_OPTIONS,
   GOAL_OPTIONS,
   saveUserProfile,
 } from '@/services/profile';
-import { getSavedGitHubToken, saveConfig, setOnboardingCompleted } from '@/storage';
+import {
+  getSavedGitHubToken,
+  saveConfig,
+  saveUserPreferencesSnapshot,
+  setOnboardingCompleted,
+} from '@/storage';
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { NearbySupermarket, ScheduleFrequency, UserConfig, UserProfile } from '@/types';
 
@@ -526,8 +536,17 @@ export function AuthOnboardingFlow({
       };
 
       await saveUserProfile(nextProfile);
+      const updatedSignals = !isRadarOnly
+        ? await reconcileDeselectedFoodLikes(seedProfile.foodLikes, nextProfile.foodLikes)
+        : await getSwipeSignals();
       const pat = await getSavedGitHubToken();
       await saveConfig(nextConfig, pat);
+      const prefsPayload = buildUserPreferencesPayload(
+        nextProfile.foodLikes,
+        nextProfile.goals,
+        updatedSignals
+      );
+      await saveUserPreferencesSnapshot(prefsPayload, pat);
       await setOnboardingCompleted(true);
       onComplete(nextProfile, nextConfig);
     } catch (err) {

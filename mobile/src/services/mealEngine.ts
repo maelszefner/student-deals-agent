@@ -318,6 +318,46 @@ export async function undoRecipeSwipe(
   return nextSignals;
 }
 
+export async function reconcileDeselectedFoodLikes(
+  prevFoodLikes: string[],
+  nextFoodLikes: string[]
+): Promise<SwipeSignals> {
+  const signals = await getSwipeSignals();
+  const nextSet = new Set(nextFoodLikes.map(normalizeTag).filter(Boolean));
+  const candidatePrev = Array.from(
+    new Set([
+      ...prevFoodLikes.map(normalizeTag),
+      ...(signals.unlockedStyles ?? []).map(normalizeTag),
+    ].filter(Boolean))
+  );
+
+  const removedKeys = new Set(candidatePrev.filter((key) => !nextSet.has(key)));
+  if (removedKeys.size === 0) {
+    return signals;
+  }
+
+  const nextWeights: Record<string, number> = { ...(signals.tagWeights ?? {}) };
+  for (const key of removedKeys) {
+    if ((nextWeights[key] ?? 0) > 0) {
+      delete nextWeights[key];
+    }
+  }
+
+  const nextUnlocked = (signals.unlockedStyles ?? []).filter(
+    (style) => !removedKeys.has(normalizeTag(style))
+  );
+
+  const nextSignals: SwipeSignals = {
+    ...signals,
+    tagWeights: nextWeights,
+    unlockedStyles: nextUnlocked,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+
+  await saveSwipeSignals(nextSignals);
+  return nextSignals;
+}
+
 export function getExplorationCandidates(
   foodLikes: string[],
   signals: SwipeSignals,
