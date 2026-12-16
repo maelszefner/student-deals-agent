@@ -99,7 +99,9 @@ export default function SetupScreen() {
       const next = exists
         ? prev.supermarkets.filter((m) => m !== market)
         : [...prev.supermarkets, market];
-      return { ...prev, supermarkets: next };
+      const nextConfig = { ...prev, supermarkets: next, updatedAt: new Date().toISOString() };
+      void saveConfig(nextConfig);
+      return nextConfig;
     });
   };
 
@@ -107,7 +109,13 @@ export default function SetupScreen() {
     const cleaned = customMarket.trim();
     if (!cleaned) return;
     if (!config.supermarkets.includes(cleaned)) {
-      setConfig((prev) => ({ ...prev, supermarkets: [...prev.supermarkets, cleaned] }));
+      const nextConfig = {
+        ...config,
+        supermarkets: [...config.supermarkets, cleaned],
+        updatedAt: new Date().toISOString(),
+      };
+      setConfig(nextConfig);
+      void saveConfig(nextConfig);
     }
     setCustomMarket('');
   };

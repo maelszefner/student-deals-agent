@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -22,6 +22,16 @@ import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
 import { fetchConfig, fetchLatestDeals } from '@/storage';
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { Deal, DealsPayload, UserConfig, UserProfile } from '@/types';
+
+function storeMatchesSelected(dealStore: string, selectedStores: string[]): boolean {
+  const a = dealStore.trim().toLowerCase();
+  if (!a || selectedStores.length === 0) return false;
+  return selectedStores.some((s) => {
+    const b = s.trim().toLowerCase();
+    if (!b) return false;
+    return a === b || a.includes(b) || b.includes(a);
+  });
+}
 
 export default function DealsScreen() {
   const insets = useSafeAreaInsets();
@@ -63,15 +73,31 @@ export default function DealsScreen() {
     }, [loadData])
   );
 
+  const activeCurrency = userConfig.currency || payload.currency;
+
+  const selectedStoreDeals = useMemo(
+    () => payload.deals.filter((d) => storeMatchesSelected(d.supermarket, userConfig.supermarkets)),
+    [payload.deals, userConfig.supermarkets]
+  );
+
   const supermarkets = useMemo(() => {
-    const unique = Array.from(new Set(payload.deals.map((d) => d.supermarket)));
+    const unique = Array.from(
+      new Set(userConfig.supermarkets.map((s) => s.trim()).filter(Boolean))
+    );
     return ['All', ...unique];
-  }, [payload.deals]);
+  }, [userConfig.supermarkets]);
+
+  useEffect(() => {
+    if (selectedStore !== 'All' && !supermarkets.includes(selectedStore)) {
+      setSelectedStore('All');
+    }
+  }, [supermarkets, selectedStore]);
 
   const filteredDeals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return payload.deals.filter((deal) => {
-      const matchesStore = selectedStore === 'All' || deal.supermarket === selectedStore;
+    return selectedStoreDeals.filter((deal) => {
+      const matchesStore =
+        selectedStore === 'All' || storeMatchesSelected(deal.supermarket, [selectedStore]);
       const matchesQuery =
         !q ||
         deal.item.toLowerCase().includes(q) ||
@@ -79,13 +105,13 @@ export default function DealsScreen() {
         deal.category.toLowerCase().includes(q);
       return matchesStore && matchesQuery;
     });
-  }, [payload.deals, selectedStore, searchQuery]);
+  }, [selectedStoreDeals, selectedStore, searchQuery]);
 
   const averageDiscount = useMemo(() => {
-    if (payload.deals.length === 0) return 0;
-    const total = payload.deals.reduce((sum, d) => sum + d.discountPercent, 0);
-    return Math.round(total / payload.deals.length);
-  }, [payload.deals]);
+    if (selectedStoreDeals.length === 0) return 0;
+    const total = selectedStoreDeals.reduce((sum, d) => sum + d.discountPercent, 0);
+    return Math.round(total / selectedStoreDeals.length);
+  }, [selectedStoreDeals]);
 
   const formattedDate = useMemo(() => {
     const parsed = new Date(payload.generatedAt);
@@ -135,9 +161,9 @@ export default function DealsScreen() {
 
         <View style={styles.priceRow}>
           <View style={styles.priceGroup}>
-            <Text style={styles.salePrice}>{formatMoney(item.salePrice, payload.currency)}</Text>
+            <Text style={styles.salePrice}>{formatMoney(item.salePrice, activeCurrency)}</Text>
             <Text style={styles.originalPrice}>
-              {formatMoney(item.originalPrice, payload.currency)}
+              {formatMoney(item.originalPrice, activeCurrency)}
             </Text>
           </View>
 
@@ -213,13 +239,13 @@ export default function DealsScreen() {
                 <Text style={styles.heroHighlight}>the drop</Text>
               </Text>
               <Text style={styles.heroSummary}>
-                We snatched {payload.deals.length}{' '}
-                {payload.deals.length === 1 ? 'deal' : 'deals'} for you today.
+                We snatched {selectedStoreDeals.length}{' '}
+                {selectedStoreDeals.length === 1 ? 'deal' : 'deals'} for you today.
               </Text>
 
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{payload.deals.length}</Text>
+                  <Text style={styles.statValue}>{selectedStoreDeals.length}</Text>
                   <Text style={styles.statLabel}>DEALS</Text>
                 </View>
                 <View style={styles.statDivider} />
@@ -281,15 +307,30 @@ export default function DealsScreen() {
         ListEmptyComponent={
           <View style={[styles.emptyBox, STICKER_CARD]}>
             <Ionicons name="basket-outline" size={38} color={SnitchTheme.muted} />
-            <Text style={styles.emptyTitle}>No matching deals</Text>
-            <Text style={styles.emptySub}>Clear your search or switch to All stores.</Text>
+            <Text style={styles.emptyTitle}>
+              {selectedStoreDeals.length === 0
+                ? 'No deals for your picked supermarkets'
+                : 'No matching deals'}
+            </Text>
+            <Text style={styles.emptySub}>
+              {selectedStoreDeals.length === 0
+                ? 'Add Lidl, Aldi, Mercadona, or Carrefour — or adjust your stores.'
+                : 'Clear your search or switch to All stores.'}
+            </Text>
+            {selectedStoreDeals.length === 0 ? (
+              <Pressable
+                onPress={() => setShowRadarModal(true)}
+                style={[styles.emptyPickBtn, STICKER_SM]}>
+                <Text style={styles.emptyPickBtnText}>Pick supermarkets</Text>
+              </Pressable>
+            ) : null}
           </View>
         }
       />
 
       <DealDetailModal
         deal={selectedDeal}
-        currency={payload.currency}
+        currency={activeCurrency}
         onClose={() => setSelectedDeal(null)}
       />
 
@@ -302,6 +343,7 @@ export default function DealsScreen() {
         onComplete={(prof, cfg) => {
           setUserProfile(prof);
           setUserConfig(cfg);
+          setSelectedStore('All');
           setShowRadarModal(false);
         }}
         onDismiss={() => setShowRadarModal(false)}
@@ -568,5 +610,19 @@ const styles = StyleSheet.create({
   emptySub: {
     fontSize: 13,
     color: SnitchTheme.muted,
+    textAlign: 'center',
+    paddingHorizontal: 18,
+  },
+  emptyPickBtn: {
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    marginTop: 8,
+  },
+  emptyPickBtnText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
 });

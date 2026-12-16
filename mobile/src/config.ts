@@ -64,6 +64,23 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   CZK: 'Kč',
   HUF: 'Ft ',
   RON: 'lei ',
+  BGN: 'лв ',
+  RSD: 'din ',
+  BAM: 'KM ',
+  ALL: 'L ',
+  MKD: 'den ',
+  MDL: 'L ',
+  RUB: '₽',
+  BYN: 'Br ',
+  UAH: '₴',
+  KZT: '₸',
+  GEL: '₾',
+  AMD: '֏',
+  AZN: '₼',
+  UZS: 'soʻm ',
+  KGS: 'с ',
+  TJS: 'SM ',
+  TMT: 'm ',
   ZAR: 'R',
   TRY: '₺',
   SGD: 'S$',
@@ -74,19 +91,247 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   IDR: 'Rp ',
   PHP: '₱',
   MYR: 'RM ',
+  BND: 'B$',
+  KHR: '៛',
+  LAK: '₭',
+  MMK: 'K ',
+  MNT: '₮',
+  PKR: 'Rs ',
+  BDT: '৳',
+  LKR: 'Rs ',
+  NPR: 'Rs ',
+  AFN: '؋',
+  MVR: 'Rf ',
+  BTN: 'Nu ',
   AED: 'AED ',
+  SAR: 'SAR ',
+  QAR: 'QAR ',
+  KWD: 'KD ',
+  BHD: 'BD ',
+  OMR: 'OMR ',
+  JOD: 'JD ',
+  LBP: 'L£',
+  IQD: 'IQD ',
+  IRR: 'IRR ',
+  YER: 'YER ',
+  SYP: '£S',
   ILS: '₪',
   EGP: 'E£',
   MAD: 'MAD ',
+  DZD: 'DA ',
+  TND: 'DT ',
+  LYD: 'LD ',
+  SDG: 'SDG ',
   NGN: '₦',
-  UAH: '₴',
+  KES: 'KSh ',
+  GHS: '₵',
+  ETB: 'Br ',
+  TZS: 'TSh ',
+  UGX: 'USh ',
+  RWF: 'FRw ',
+  MUR: 'Rs ',
+  MGA: 'Ar ',
+  AOA: 'Kz ',
+  MZN: 'MT ',
+  ZMW: 'ZK ',
+  BWP: 'P ',
+  NAD: 'N$',
+  XOF: 'CFA ',
+  XAF: 'CFA ',
   ARS: '$',
   CLP: '$',
   COP: '$',
+  PEN: 'S/',
+  UYU: '$U',
+  PYG: '₲',
+  BOB: 'Bs ',
+  VES: 'Bs ',
+  GYD: 'G$',
+  SRD: 'Sr$',
+  PAB: 'B/.',
+  CRC: '₡',
+  NIO: 'C$',
+  HNL: 'L ',
+  GTQ: 'Q',
+  BZD: 'BZ$',
+  CUP: '$',
+  DOP: 'RD$',
+  HTG: 'G ',
+  JMD: 'J$',
+  TTD: 'TT$',
+  BSD: 'B$',
+  BBD: 'Bds$',
+  FJD: 'FJ$',
+  PGK: 'K ',
+  WST: 'WS$',
+  TOP: 'T$',
+  VUV: 'VT ',
+  SBD: 'SI$',
 };
 
+const FX_PER_EUR: Record<string, number> = {
+  EUR: 1,
+  USD: 1.1,
+  GBP: 0.85,
+  CHF: 0.96,
+  AUD: 1.65,
+  CAD: 1.5,
+  NZD: 1.8,
+  SGD: 1.45,
+  HKD: 8.5,
+  BND: 1.45,
+  AED: 4,
+  SAR: 4,
+  QAR: 4,
+  ILS: 4,
+  OMR: 0.42,
+  BHD: 0.41,
+  KWD: 0.34,
+  JOD: 0.78,
+  MYR: 4.7,
+  RON: 5,
+  BGN: 1.95,
+  PLN: 4.3,
+  GEL: 3,
+  TND: 3.4,
+  PEN: 4,
+  BYN: 3.5,
+  AZN: 1.85,
+  BBD: 2.2,
+  BSD: 1.1,
+  BZD: 2.2,
+  PAB: 1.1,
+  GTQ: 8.5,
+  TTD: 7.4,
+  FJD: 2.45,
+  PGK: 4.3,
+  WST: 3,
+  TOP: 2.6,
+  CNY: 7.8,
+  TWD: 35,
+  THB: 37,
+  TRY: 37,
+  ZAR: 20,
+  MAD: 10.8,
+  BRL: 5.8,
+  MXN: 21,
+  BOB: 7.5,
+  SEK: 11.4,
+  NOK: 11.6,
+  DKK: 7.45,
+  BAM: 1.95,
+  MDL: 19.5,
+  GHS: 17,
+  BWP: 14.8,
+  NAD: 20,
+  SRD: 39,
+  NIO: 40,
+  HNL: 27,
+  CZK: 25,
+  UAH: 45,
+  UYU: 45,
+  EGP: 53,
+  PHP: 62,
+  INR: 90,
+  RUB: 100,
+  ALL: 100,
+  MKD: 61,
+  MUR: 50,
+  ETB: 130,
+  KES: 140,
+  BDT: 130,
+  DZD: 145,
+  ISK: 150,
+  JPY: 165,
+  JMD: 170,
+  RSD: 117,
+  DOP: 66,
+  HTG: 144,
+  MVR: 17,
+  LKR: 320,
+  NPR: 145,
+  PKR: 300,
+  AFN: 77,
+  TJS: 11.8,
+  TMT: 3.85,
+  KGS: 95,
+  AMD: 425,
+  HUF: 400,
+  KZT: 530,
+  CRC: 560,
+  AOA: 1000,
+  CLP: 1020,
+  ARS: 1100,
+  KRW: 1500,
+  NGN: 1700,
+  RWF: 1480,
+  TZS: 2800,
+  MNT: 3750,
+  MMK: 2300,
+  IQD: 1440,
+  KHR: 4400,
+  COP: 4600,
+  MGA: 5000,
+  PYG: 8500,
+  UGX: 4050,
+  UZS: 14000,
+  IDR: 17000,
+  LAK: 24000,
+  VND: 27000,
+  XOF: 655,
+  XAF: 655,
+};
+
+const BASE_EUR_SPEND = [15, 20, 25, 35, 45, 55, 65, 75, 90, 110, 130, 150, 175, 200];
+
+function roundNiceAmount(raw: number): number {
+  if (raw < 50) return Math.max(5, Math.round(raw / 5) * 5);
+  if (raw < 200) return Math.round(raw / 10) * 10;
+  if (raw < 1000) return Math.round(raw / 50) * 50;
+  if (raw < 5000) return Math.round(raw / 250) * 250;
+  if (raw < 25000) return Math.round(raw / 1000) * 1000;
+  if (raw < 100000) return Math.round(raw / 5000) * 5000;
+  if (raw < 500000) return Math.round(raw / 25000) * 25000;
+  return Math.round(raw / 100000) * 100000;
+}
+
 export function getCurrencySymbol(currency: string): string {
-  return CURRENCY_SYMBOLS[(currency || '').toUpperCase()] ?? '€';
+  const code = (currency || '').trim().toUpperCase();
+  return CURRENCY_SYMBOLS[code] ?? (code ? `${code} ` : '€');
+}
+
+export function getWeeklySpendProfile(currency: string): {
+  values: number[];
+  defaultValue: number;
+  flightCost: number;
+} {
+  const code = (currency || 'EUR').trim().toUpperCase();
+  const rate = FX_PER_EUR[code] ?? 1;
+
+  const seen = new Set<number>();
+  const values: number[] = [];
+  for (const base of BASE_EUR_SPEND) {
+    const scaled = roundNiceAmount(base * rate);
+    if (!seen.has(scaled)) {
+      seen.add(scaled);
+      values.push(scaled);
+    }
+  }
+  values.sort((a, b) => a - b);
+
+  const targetDefault = roundNiceAmount(65 * rate);
+  let defaultValue = values[0] ?? 65;
+  let bestDiff = Infinity;
+  for (const v of values) {
+    const diff = Math.abs(v - targetDefault);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      defaultValue = v;
+    }
+  }
+
+  const flightCost = Math.max(10, roundNiceAmount(95 * rate));
+  return { values, defaultValue, flightCost };
 }
 
 export function formatMoney(amount: number, currency: string): string {

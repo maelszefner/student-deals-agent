@@ -25,7 +25,7 @@ import { RadiusSlider } from '@/components/RadiusSlider';
 import { ThermalReceipt } from '@/components/ThermalReceipt';
 import { WatchHoneycombPicker } from '@/components/WatchHoneycombPicker';
 import { WheelPicker, type WheelItem } from '@/components/WheelPicker';
-import { getCurrencySymbol, DEFAULT_CONFIG } from '@/config';
+import { getCurrencySymbol, getWeeklySpendProfile, DEFAULT_CONFIG } from '@/config';
 import {
   findExactCountry,
   POPULAR_COUNTRY_CODES,
@@ -181,8 +181,6 @@ export function AuthOnboardingFlow({
     seedProfile.isSignedIn ? seedConfig.country || '' : ''
   );
   const [countryFocused, setCountryFocused] = useState(false);
-  const [flagFlashCountry, setFlagFlashCountry] = useState<CountryOption | null>(null);
-  const [flagFlashing, setFlagFlashing] = useState(false);
   const [birthDay, setBirthDay] = useState(seedProfile.birthDay ?? 15);
   const [birthMonth, setBirthMonth] = useState(seedProfile.birthMonth ?? 6);
   const [birthYear, setBirthYear] = useState(seedProfile.birthYear ?? 2004);
@@ -204,6 +202,7 @@ export function AuthOnboardingFlow({
   const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const suggestReqIdRef = useRef(0);
+  const pickingSuggestionRef = useRef(false);
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
   const [currency, setCurrency] = useState<UserConfig['currency']>(seedConfig.currency || 'EUR');
   const [frequency, setFrequency] = useState<ScheduleFrequency>(seedConfig.frequency || 'weekly');
@@ -244,8 +243,6 @@ export function AuthOnboardingFlow({
   const receiptHeaderScale = useRef(new Animated.Value(1)).current;
   const receiptBodyReveal = useRef(new Animated.Value(0)).current;
 
-  const flagFlashOpacity = useRef(new Animated.Value(0)).current;
-  const flagBadgeScale = useRef(new Animated.Value(0.6)).current;
   const handoffPulse = useRef(new Animated.Value(1)).current;
   const pendingAuthRef = useRef<{ authProvider: UserProfile['authProvider']; email: string } | null>(
     null
@@ -259,10 +256,6 @@ export function AuthOnboardingFlow({
       setReceiptRevealed(false);
       setReceiptDeployed(false);
       hasAutoScannedMapRef.current = false;
-      setFlagFlashCountry(null);
-      setFlagFlashing(false);
-      flagFlashOpacity.setValue(0);
-      flagBadgeScale.setValue(0.6);
       setHandoffStage(0);
       pendingAuthRef.current = null;
 
@@ -277,7 +270,12 @@ export function AuthOnboardingFlow({
       setBirthDay(seedProfile.birthDay ?? 15);
       setBirthMonth(seedProfile.birthMonth ?? 6);
       setBirthYear(seedProfile.birthYear ?? 2004);
-      setWeeklySpend(seedProfile.weeklySpend || 65);
+      const initCurrency = seedConfig.currency || 'EUR';
+      const initSpendProfile = getWeeklySpendProfile(initCurrency);
+      const seedSpend = seedProfile.weeklySpend || initSpendProfile.defaultValue;
+      setWeeklySpend(
+        initSpendProfile.values.includes(seedSpend) ? seedSpend : initSpendProfile.defaultValue
+      );
       const matchedReward = SAVINGS_REWARD_OPTIONS.find((opt) =>
         seedProfile.goals.includes(opt.label)
       );
@@ -413,13 +411,15 @@ export function AuthOnboardingFlow({
     [selectedRewardId]
   );
 
+  const spendProfile = useMemo(() => getWeeklySpendProfile(currency), [currency]);
+
   const spendItems = useMemo<Array<WheelItem<number>>>(
     () =>
-      SPEND_VALUES.map((val) => ({
-        label: `${currencySymbol}${val} / week`,
+      spendProfile.values.map((val) => ({
+        label: `${currencySymbol}${val.toLocaleString()} / week`,
         value: val,
       })),
-    [currencySymbol]
+    [currencySymbol, spendProfile]
   );
 
   const progressIndex = ONBOARDING_STEPS.indexOf(step);
@@ -440,7 +440,7 @@ export function AuthOnboardingFlow({
       }
       return;
     }
-    if (step === 'handoff' || flagFlashing) return;
+    if (step === 'handoff') return;
     if (step === 'login') {
       if (loginIntent === 'signin') {
         navigateStep('splash', -1);
@@ -591,13 +591,13 @@ export function AuthOnboardingFlow({
       setErrorMsg('Pick a valid country from the suggestions.');
       return;
     }
-    if (flagFlashing) return;
 
     Keyboard.dismiss();
     setCountryFocused(false);
     setErrorMsg(null);
     setCountryInput(valid.name);
     setCurrency(valid.currency);
+    setWeeklySpend(getWeeklySpendProfile(valid.currency).defaultValue);
     setResolvedLocation({
       city: valid.defaultCity,
       postalCode: '',
@@ -607,37 +607,7 @@ export function AuthOnboardingFlow({
     setLocationQuery(valid.defaultCity);
     setAllAreaPins([]);
     hasAutoScannedMapRef.current = false;
-
-    setFlagFlashing(true);
-    setFlagFlashCountry(valid);
-    flagFlashOpacity.setValue(0);
-    flagBadgeScale.setValue(0.6);
-
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(flagFlashOpacity, {
-          toValue: 0.94,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-        Animated.spring(flagBadgeScale, {
-          toValue: 1.04,
-          friction: 5,
-          tension: 160,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.delay(260),
-      Animated.timing(flagFlashOpacity, {
-        toValue: 0,
-        duration: 210,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setFlagFlashing(false);
-      setFlagFlashCountry(null);
-      navigateStep('dob', 1);
-    });
+    navigateStep('dob', 1);
   };
 
   const load15kmAtCoords = async (lat: number, lon: number, autoSelect = true) => {
@@ -1222,7 +1192,11 @@ export function AuthOnboardingFlow({
             {step === 'name' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <View style={[styles.formTopBody, { flex: 1 }]}>
+                <ScrollView
+                  keyboardShouldPersistTaps="always"
+                  scrollEnabled={false}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.formTopBody}>
                   <Text style={styles.kicker}>Let’s begin</Text>
                   <Text style={styles.headline}>What shall we</Text>
                   <View style={styles.lavenderPillTitle}>
@@ -1255,158 +1229,169 @@ export function AuthOnboardingFlow({
                     }}
                     style={[styles.lavenderInput, STICKER_CARD, { marginTop: 22 }]}
                   />
-                </View>
 
-                <Pressable
-                  onPress={() => {
-                    if (!isNameValid) {
-                      setErrorMsg('Please enter a valid name (at least 2 characters).');
-                      return;
-                    }
-                    Keyboard.dismiss();
-                    navigateStep('country', 1);
-                  }}
-                  style={[
-                    styles.btnLimeFull,
-                    STICKER_CARD,
-                    !isNameValid && styles.btnDisabled,
-                  ]}>
-                  <Text style={styles.btnPillText}>Yep, that’s my name</Text>
-                </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      if (!isNameValid) {
+                        setErrorMsg('Please enter a valid name (at least 2 characters).');
+                        return;
+                      }
+                      Keyboard.dismiss();
+                      navigateStep('country', 1);
+                    }}
+                    style={[
+                      styles.btnLimeFull,
+                      STICKER_CARD,
+                      { marginTop: 18 },
+                      !isNameValid && styles.btnDisabled,
+                    ]}>
+                    <Text style={styles.btnPillText}>Yep, that’s my name</Text>
+                  </Pressable>
+                </ScrollView>
               </View>
             ) : null}
 
-            {/* STEP 2B: COUNTRY + AUTO CURRENCY + FLAG FLASH */}
+            {/* STEP 2B: COUNTRY + AUTO CURRENCY (NO OVERLAP, ALL COUNTRIES) */}
             {step === 'country' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <View style={[styles.formTopBody, { flex: 1 }]}>
-                  <Text style={styles.kicker}>Quick local setup</Text>
-                  <Text style={styles.headline}>Where are you</Text>
-                  <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>from?</Text>
-                  </View>
-                  <Text style={styles.subExplain}>
-                    Auto-sets your currency & local student deals.
-                  </Text>
-
-                  {errorMsg ? (
-                    <View style={[styles.errorPill, STICKER_SM, { marginTop: 10 }]}>
-                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.formTopBody}>
+                    <Text style={styles.kicker}>Quick local setup</Text>
+                    <Text style={styles.headline}>Where are you</Text>
+                    <View style={styles.lavenderPillTitle}>
+                      <Text style={styles.headlineHighlight}>from?</Text>
                     </View>
-                  ) : null}
-
-                  <View style={[styles.countryInputWrap, STICKER_CARD]}>
-                    <Text style={styles.countryInputFlag}>
-                      {matchedCountry ? matchedCountry.flag : '🌍'}
+                    <Text style={styles.subExplain}>
+                      Auto-sets your currency & weekly budget scale.
                     </Text>
-                    <TextInput
-                      value={countryInput}
-                      onChangeText={(txt) => {
-                        setErrorMsg(null);
-                        setCountryInput(txt);
-                        setCountryFocused(true);
-                      }}
-                      onFocus={() => setCountryFocused(true)}
-                      placeholder="Type your country (e.g. Spain, Australia)..."
-                      placeholderTextColor={SnitchTheme.muted}
-                      autoCorrect={false}
-                      returnKeyType="done"
-                      onSubmitEditing={() => handleConfirmCountry()}
-                      style={styles.countryInputField}
-                    />
-                    {matchedCountry ? (
-                      <View style={styles.countryCurrPill}>
-                        <Text style={styles.countryCurrPillText}>{matchedCountry.currency}</Text>
+
+                    {errorMsg ? (
+                      <View style={[styles.errorPill, STICKER_SM, { marginTop: 10 }]}>
+                        <Text style={styles.errorPillText}>{errorMsg}</Text>
                       </View>
                     ) : null}
-                    {countryInput.length > 0 ? (
-                      <Pressable
-                        onPress={() => {
-                          setCountryInput('');
-                          setCountryFocused(true);
-                          setErrorMsg(null);
-                        }}
-                        hitSlop={8}
-                        style={styles.mapClearBtn}>
-                        <Ionicons name="close-circle" size={18} color={SnitchTheme.muted} />
-                      </Pressable>
-                    ) : null}
-                  </View>
 
-                  {countryInput.trim().length > 0 && (!matchedCountry || countryFocused) ? (
-                    <View style={[styles.countrySuggestionsCard, STICKER_CARD]}>
-                      {countrySuggestions.length === 0 ? (
-                        <View style={styles.suggestionLoadingRow}>
-                          <Text style={styles.suggestionSecondary}>
-                            No matching country — try another spelling.
-                          </Text>
+                    <View style={[styles.countryInputWrap, STICKER_CARD]}>
+                      <Text style={styles.countryInputFlag}>
+                        {matchedCountry ? matchedCountry.flag : '🌍'}
+                      </Text>
+                      <TextInput
+                        value={countryInput}
+                        onChangeText={(txt) => {
+                          setErrorMsg(null);
+                          setCountryInput(txt);
+                          setCountryFocused(true);
+                        }}
+                        onFocus={() => setCountryFocused(true)}
+                        placeholder="Type your country (e.g. Russia, Spain)..."
+                        placeholderTextColor={SnitchTheme.muted}
+                        autoCorrect={false}
+                        returnKeyType="done"
+                        onSubmitEditing={() => handleConfirmCountry()}
+                        style={styles.countryInputField}
+                      />
+                      {matchedCountry ? (
+                        <View style={styles.countryCurrPill}>
+                          <Text style={styles.countryCurrPillText}>{matchedCountry.currency}</Text>
                         </View>
-                      ) : (
-                        countrySuggestions.map((item, idx) => (
+                      ) : null}
+                      {countryInput.length > 0 ? (
+                        <Pressable
+                          onPress={() => {
+                            setCountryInput('');
+                            setCountryFocused(true);
+                            setErrorMsg(null);
+                          }}
+                          hitSlop={8}
+                          style={styles.mapClearBtn}>
+                          <Ionicons name="close-circle" size={18} color={SnitchTheme.muted} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+
+                    {countryInput.trim().length > 0 && (!matchedCountry || countryFocused) ? (
+                      <View style={[styles.countrySuggestionsCard, STICKER_CARD]}>
+                        {countrySuggestions.length === 0 ? (
+                          <View style={styles.suggestionLoadingRow}>
+                            <Text style={styles.suggestionSecondary}>
+                              No matching country — try another spelling.
+                            </Text>
+                          </View>
+                        ) : (
+                          <ScrollView
+                            keyboardShouldPersistTaps="always"
+                            nestedScrollEnabled
+                            showsVerticalScrollIndicator={false}
+                            style={{ maxHeight: 185 }}>
+                            {countrySuggestions.map((item, idx) => (
+                              <Pressable
+                                key={item.code}
+                                onPressIn={() => {
+                                  setErrorMsg(null);
+                                  setCountryInput(item.name);
+                                  setCurrency(item.currency);
+                                  setWeeklySpend(getWeeklySpendProfile(item.currency).defaultValue);
+                                  setCountryFocused(false);
+                                  Keyboard.dismiss();
+                                }}
+                                style={[
+                                  styles.suggestionRow,
+                                  idx === countrySuggestions.length - 1 && { borderBottomWidth: 0 },
+                                ]}>
+                                <Text style={styles.countrySuggestFlag}>{item.flag}</Text>
+                                <View style={{ flex: 1 }}>
+                                  <Text numberOfLines={1} style={styles.suggestionPrimary}>
+                                    {item.name}
+                                  </Text>
+                                  <Text numberOfLines={1} style={styles.suggestionSecondary}>
+                                    {item.defaultCity}
+                                  </Text>
+                                </View>
+                                <View style={[styles.countryCurrTag, STICKER_SM]}>
+                                  <Text style={styles.countryCurrTagText}>
+                                    {item.currency} ({getCurrencySymbol(item.currency).trim()})
+                                  </Text>
+                                </View>
+                              </Pressable>
+                            ))}
+                          </ScrollView>
+                        )}
+                      </View>
+                    ) : null}
+
+                    {countryInput.trim().length === 0 ? (
+                      <View style={styles.countryQuickGrid}>
+                        {popularCountries.map((c) => (
                           <Pressable
-                            key={item.code}
+                            key={c.code}
                             onPress={() => {
                               setErrorMsg(null);
-                              setCountryInput(item.name);
-                              setCurrency(item.currency);
+                              setCountryInput(c.name);
+                              setCurrency(c.currency);
+                              setWeeklySpend(getWeeklySpendProfile(c.currency).defaultValue);
                               setCountryFocused(false);
                               Keyboard.dismiss();
                             }}
-                            style={[
-                              styles.suggestionRow,
-                              idx === countrySuggestions.length - 1 && { borderBottomWidth: 0 },
-                            ]}>
-                            <Text style={styles.countrySuggestFlag}>{item.flag}</Text>
-                            <View style={{ flex: 1 }}>
-                              <Text numberOfLines={1} style={styles.suggestionPrimary}>
-                                {item.name}
-                              </Text>
-                              <Text numberOfLines={1} style={styles.suggestionSecondary}>
-                                {item.defaultCity}
-                              </Text>
-                            </View>
-                            <View style={[styles.countryCurrTag, STICKER_SM]}>
-                              <Text style={styles.countryCurrTagText}>
-                                {item.currency} ({getCurrencySymbol(item.currency).trim()})
-                              </Text>
-                            </View>
+                            style={[styles.countryQuickChip, STICKER_SM]}>
+                            <Text style={styles.countryQuickFlag}>{c.flag}</Text>
+                            <Text style={styles.countryQuickName}>
+                              {c.code === 'GB' ? 'UK' : c.code === 'US' ? 'USA' : c.name}
+                            </Text>
                           </Pressable>
-                        ))
-                      )}
-                    </View>
-                  ) : null}
-
-                  {countryInput.trim().length === 0 ? (
-                    <View style={styles.countryQuickGrid}>
-                      {popularCountries.map((c) => (
-                        <Pressable
-                          key={c.code}
-                          onPress={() => {
-                            setErrorMsg(null);
-                            setCountryInput(c.name);
-                            setCurrency(c.currency);
-                            setCountryFocused(false);
-                            Keyboard.dismiss();
-                          }}
-                          style={[styles.countryQuickChip, STICKER_SM]}>
-                          <Text style={styles.countryQuickFlag}>{c.flag}</Text>
-                          <Text style={styles.countryQuickName}>
-                            {c.code === 'GB' ? 'UK' : c.code === 'US' ? 'USA' : c.name}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : null}
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
 
                 <Pressable
                   onPress={() => handleConfirmCountry()}
-                  disabled={flagFlashing}
                   style={[
                     styles.btnLimeFull,
                     STICKER_CARD,
-                    (!matchedCountry || flagFlashing) && styles.btnDisabled,
+                    { marginTop: 10 },
+                    !matchedCountry && styles.btnDisabled,
                   ]}>
                   <Text style={styles.btnPillText}>
                     {matchedCountry
@@ -1493,8 +1478,9 @@ export function AuthOnboardingFlow({
                     Scroll your weekly supermarket + takeaway spend. How bad are we talking?
                   </Text>
 
-                  <View style={{ width: '82%', marginTop: 18 }}>
+                  <View style={{ width: '86%', marginTop: 18 }}>
                     <WheelPicker
+                      key={currency}
                       items={spendItems}
                       selectedValue={weeklySpend}
                       onValueChange={setWeeklySpend}
@@ -1557,6 +1543,7 @@ export function AuthOnboardingFlow({
                       city={resolvedLocation.city}
                       currencySymbol={currencySymbol}
                       weeklySpend={weeklySpend}
+                      flightCost={spendProfile.flightCost}
                       revealedSavings={receiptRevealed}
                       active={receiptDeployed}
                     />
@@ -1760,14 +1747,16 @@ export function AuthOnboardingFlow({
                             setLocationFocused(true);
                           }}
                           onBlur={() => {
+                            if (pickingSuggestionRef.current) return;
                             setTimeout(() => {
+                              if (pickingSuggestionRef.current) return;
                               setLocationFocused(false);
                               setLocationSuggestions([]);
                               setLoadingSuggestions(false);
                               setLocationQuery((cur) =>
                                 cur.trim() ? cur : locationGhostRef.current
                               );
-                            }, 160);
+                            }, 200);
                           }}
                           style={styles.mapInputField}
                         />
@@ -1805,7 +1794,13 @@ export function AuthOnboardingFlow({
                           locationSuggestions.map((item, idx) => (
                             <Pressable
                               key={item.id}
-                              onPress={() => void handleSelectSuggestion(item)}
+                              onPressIn={() => {
+                                pickingSuggestionRef.current = true;
+                                void handleSelectSuggestion(item);
+                                setTimeout(() => {
+                                  pickingSuggestionRef.current = false;
+                                }, 320);
+                              }}
                               style={[
                                 styles.suggestionRow,
                                 idx === locationSuggestions.length - 1 && {
@@ -1832,14 +1827,24 @@ export function AuthOnboardingFlow({
                     ) : null}
                   </View>
 
-                  <InteractiveMapPicker
-                    center={center}
-                    radiusKm={radiusKm}
-                    pins={mapPins}
-                    selectedNames={selectedStores}
+                  <View
                     style={{ flex: 1 }}
-                    onToggleStore={toggleStore}
-                  />
+                    pointerEvents={
+                      locationFocused &&
+                      (locationSuggestions.length > 0 ||
+                        (loadingSuggestions && locationQuery.trim().length >= 2))
+                        ? 'none'
+                        : 'auto'
+                    }>
+                    <InteractiveMapPicker
+                      center={center}
+                      radiusKm={radiusKm}
+                      pins={mapPins}
+                      selectedNames={selectedStores}
+                      style={{ flex: 1 }}
+                      onToggleStore={toggleStore}
+                    />
+                  </View>
 
                   <RadiusSlider
                     value={radiusKm}
@@ -2122,43 +2127,6 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
           </Animated.View>
-
-          {flagFlashCountry ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                styles.flagFlashOverlay,
-                { opacity: flagFlashOpacity },
-              ]}>
-              <View
-                style={[
-                  StyleSheet.absoluteFill,
-                  {
-                    flexDirection:
-                      flagFlashCountry.flagDirection === 'vertical' ? 'row' : 'column',
-                  },
-                ]}>
-                <View style={{ flex: 1, backgroundColor: flagFlashCountry.flagColors[0] }} />
-                <View style={{ flex: 1, backgroundColor: flagFlashCountry.flagColors[1] }} />
-                <View style={{ flex: 1, backgroundColor: flagFlashCountry.flagColors[2] }} />
-              </View>
-              <Animated.View
-                style={[
-                  styles.flagFlashBadge,
-                  STICKER_CARD,
-                  { transform: [{ scale: flagBadgeScale }] },
-                ]}>
-                <Text style={styles.flagFlashEmoji}>{flagFlashCountry.flag}</Text>
-                <Text style={styles.flagFlashName}>{flagFlashCountry.name}</Text>
-                <View style={styles.flagFlashCurrPill}>
-                  <Text style={styles.flagFlashCurrText}>
-                    {flagFlashCountry.currency} · {getCurrencySymbol(flagFlashCountry.currency).trim()}
-                  </Text>
-                </View>
-              </Animated.View>
-            </Animated.View>
-          ) : null}
         </View>
       </KeyboardAvoidingView>
       </GestureHandlerRootView>
@@ -3211,41 +3179,6 @@ const styles = StyleSheet.create({
   handoffRowText: {
     fontSize: 14,
     fontWeight: '800',
-    color: SnitchTheme.ink,
-  },
-  flagFlashOverlay: {
-    zIndex: 999,
-    elevation: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flagFlashBadge: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    paddingHorizontal: 28,
-    paddingVertical: 20,
-    alignItems: 'center',
-    gap: 6,
-  },
-  flagFlashEmoji: {
-    fontSize: 54,
-  },
-  flagFlashName: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-  },
-  flagFlashCurrPill: {
-    backgroundColor: SnitchTheme.lime,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderWidth: 2,
-    borderColor: SnitchTheme.ink,
-  },
-  flagFlashCurrText: {
-    fontSize: 13,
-    fontWeight: '900',
     color: SnitchTheme.ink,
   },
 });

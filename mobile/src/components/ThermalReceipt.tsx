@@ -19,6 +19,7 @@ interface ThermalReceiptProps {
   city: string;
   currencySymbol: string;
   weeklySpend: number;
+  flightCost?: number;
   revealedSavings: boolean;
   active?: boolean;
 }
@@ -56,30 +57,86 @@ function SerratedEdge({ position }: { position: 'top' | 'bottom' }) {
   );
 }
 
-function useTypewriter(target: string, active: boolean, speedMs = 18) {
-  const [text, setText] = useState('');
+interface ReceiptRowSpec {
+  left: string;
+  right: string;
+}
+
+interface TypedRowState {
+  visible: boolean;
+  leftText: string;
+  rightText: string;
+  cursorSide: 'left' | 'right' | null;
+  done: boolean;
+}
+
+function formatReceiptMoney(amount: number, symbol: string, compact: boolean): string {
+  const rounded = Math.round(amount);
+  return compact ? `${symbol}${rounded.toLocaleString()}` : `${symbol}${rounded.toLocaleString()}.00`;
+}
+
+function useRowTypewriter(
+  rows: ReceiptRowSpec[],
+  active: boolean,
+  speedMs = 15
+): { typedRows: TypedRowState[]; count: number; done: boolean } {
+  const totalChars = useMemo(
+    () => rows.reduce((sum, r) => sum + r.left.length + r.right.length, 0),
+    [rows]
+  );
+  const [count, setCount] = useState(0);
 
   useEffect(() => {
     if (!active) {
-      setText('');
+      setCount(0);
       return;
     }
     let idx = 0;
-    setText('');
+    setCount(0);
     const timer = setInterval(() => {
       idx += 2;
-      if (idx >= target.length) {
-        setText(target);
+      if (idx >= totalChars) {
+        setCount(totalChars);
         clearInterval(timer);
       } else {
-        setText(target.slice(0, idx));
+        setCount(idx);
       }
     }, speedMs);
 
     return () => clearInterval(timer);
-  }, [target, active, speedMs]);
+  }, [totalChars, active, speedMs]);
 
-  return { text, done: text.length >= target.length };
+  const typedRows = useMemo<TypedRowState[]>(() => {
+    let offset = 0;
+    return rows.map((row, idx) => {
+      const rowLen = row.left.length + row.right.length;
+      const start = offset;
+      offset += rowLen;
+
+      const localChars = Math.max(0, Math.min(rowLen, count - start));
+      const rowStarted = active && (idx === 0 || count >= start);
+      const rowDone = localChars >= rowLen;
+      const isCurrentlyTyping = rowStarted && !rowDone;
+      const cursorSide: 'left' | 'right' | null = isCurrentlyTyping
+        ? localChars < row.left.length
+          ? 'left'
+          : 'right'
+        : null;
+
+      return {
+        visible: rowStarted,
+        leftText: row.left.slice(0, Math.min(row.left.length, localChars)),
+        rightText:
+          localChars > row.left.length
+            ? row.right.slice(0, localChars - row.left.length)
+            : '',
+        cursorSide,
+        done: rowDone,
+      };
+    });
+  }, [rows, count, active]);
+
+  return { typedRows, count, done: count >= totalChars };
 }
 
 export function ThermalReceipt({
@@ -87,6 +144,7 @@ export function ThermalReceipt({
   city,
   currencySymbol,
   weeklySpend,
+  flightCost = 95,
   revealedSavings,
   active = true,
 }: ThermalReceiptProps) {
@@ -126,7 +184,8 @@ export function ThermalReceipt({
   const withSnitchTotal = Math.round(threeYearTotal * 0.7);
   const totalSaved = threeYearTotal - withSnitchTotal;
   const freeWeeks = Math.max(8, Math.round(totalSaved / Math.max(1, weeklySpend)));
-  const flights = Math.max(5, Math.round(totalSaved / 95));
+  const flights = Math.max(4, Math.round(totalSaved / Math.max(1, flightCost)));
+  const isCompactMoney = weeklySpend >= 500 || threeYearTotal >= 10000;
 
   const { dateStr, timeStr } = useMemo(() => {
     const now = new Date();
@@ -143,23 +202,45 @@ export function ThermalReceipt({
     };
   }, []);
 
-  const block1Target = [
-    `WEEKLY GROCERIES        ${currencySymbol}${weeklySpend}.00`,
-    `x WEEKS IN A YEAR          x 52`,
-    `x YEARS OF UNI              x 3`,
-  ].join('\n');
+  const block1Rows = useMemo<ReceiptRowSpec[]>(
+    () => [
+      {
+        left: 'WEEKLY GROCERIES',
+        right: formatReceiptMoney(weeklySpend, currencySymbol, isCompactMoney),
+      },
+      { left: 'x WEEKS IN A YEAR', right: 'x 52' },
+      { left: 'x YEARS OF UNI', right: 'x 3' },
+    ],
+    [weeklySpend, currencySymbol, isCompactMoney]
+  );
 
-  const totalLineTarget = `TOTAL SPENT          ${currencySymbol}${threeYearTotal.toLocaleString()}.00`;
+  const totalRows = useMemo<ReceiptRowSpec[]>(
+    () => [
+      {
+        left: 'TOTAL SPENT',
+        right: formatReceiptMoney(threeYearTotal, currencySymbol, isCompactMoney),
+      },
+    ],
+    [threeYearTotal, currencySymbol, isCompactMoney]
+  );
 
-  const savingsBlockTarget = [
-    `SNATCH BUDGET (-30%) -${currencySymbol}${withSnitchTotal.toLocaleString()}.00`,
-    `--------------------------------`,
-    `YOU SAVED             ${currencySymbol}${totalSaved.toLocaleString()}.00`,
-  ].join('\n');
+  const savingsRows = useMemo<ReceiptRowSpec[]>(
+    () => [
+      {
+        left: 'SNATCH (-30%)',
+        right: `-${formatReceiptMoney(withSnitchTotal, currencySymbol, isCompactMoney)}`,
+      },
+      {
+        left: 'YOU SAVED',
+        right: formatReceiptMoney(totalSaved, currencySymbol, isCompactMoney),
+      },
+    ],
+    [withSnitchTotal, totalSaved, currencySymbol, isCompactMoney]
+  );
 
-  const line1 = useTypewriter(block1Target, active, 14);
-  const line2 = useTypewriter(totalLineTarget, active && line1.done, 16);
-  const line3 = useTypewriter(savingsBlockTarget, active && savingsTypeActive, 13);
+  const line1 = useRowTypewriter(block1Rows, active, 14);
+  const line2 = useRowTypewriter(totalRows, active && line1.done, 16);
+  const line3 = useRowTypewriter(savingsRows, active && savingsTypeActive, 13);
 
   // Initial thermal printer paper feed + blinking cursor + logo bounce (gated by `active`)
   useEffect(() => {
@@ -328,7 +409,7 @@ export function ThermalReceipt({
       cancelAnimationFrame(rafId);
       clearTimeout(t);
     };
-  }, [active, revealedSavings, savingsTypeActive, line3.text, line3.done]);
+  }, [active, revealedSavings, savingsTypeActive, line3.count, line3.done]);
 
   // High-energy savings slam + odometer count-up + receipt recoil + 10-particle burst + shine sweep
   useEffect(() => {
@@ -555,23 +636,63 @@ export function ThermalReceipt({
 
           <View style={styles.dashedLine} />
 
-          <Text style={styles.monoBody}>
-            {line1.text}
-            {active && !line1.done ? (
-              <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
-            ) : null}
-          </Text>
+          <View style={styles.rowsBlock}>
+            {line1.typedRows.map((row, idx) =>
+              row.visible ? (
+                <View key={`b1-${idx}`} style={styles.receiptRow}>
+                  <Text
+                    style={styles.receiptRowLeft}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.72}>
+                    {row.leftText}
+                    {row.cursorSide === 'left' ? (
+                      <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                    ) : null}
+                  </Text>
+                  <Text
+                    style={styles.receiptRowRight}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.62}>
+                    {row.rightText}
+                    {row.cursorSide === 'right' ? (
+                      <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                    ) : null}
+                  </Text>
+                </View>
+              ) : null
+            )}
+          </View>
 
           {active && line1.done ? (
             <>
               <View style={styles.solidLine} />
               <View style={styles.totalRow}>
-                <Text style={styles.monoTotal}>
-                  {line2.text}
-                  {!line2.done ? (
-                    <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
-                  ) : null}
-                </Text>
+                {line2.typedRows[0]?.visible ? (
+                  <View style={styles.receiptRow}>
+                    <Text
+                      style={styles.totalRowLeft}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}>
+                      {line2.typedRows[0].leftText}
+                      {line2.typedRows[0].cursorSide === 'left' ? (
+                        <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                      ) : null}
+                    </Text>
+                    <Text
+                      style={styles.totalRowRight}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}>
+                      {line2.typedRows[0].rightText}
+                      {line2.typedRows[0].cursorSide === 'right' ? (
+                        <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                      ) : null}
+                    </Text>
+                  </View>
+                ) : null}
 
                 {line2.done ? (
                   <Animated.View
@@ -593,12 +714,58 @@ export function ThermalReceipt({
           {active && revealedSavings ? (
             <View style={styles.savingsSection}>
               <View style={styles.dashedLine} />
-              <Text style={styles.monoSavings}>
-                {line3.text}
-                {savingsTypeActive && !line3.done ? (
-                  <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
-                ) : null}
-              </Text>
+              {line3.typedRows[0]?.visible ? (
+                <View style={styles.receiptRow}>
+                  <Text
+                    style={styles.savingsRowLeft}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.72}>
+                    {line3.typedRows[0].leftText}
+                    {line3.typedRows[0].cursorSide === 'left' ? (
+                      <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                    ) : null}
+                  </Text>
+                  <Text
+                    style={styles.savingsRowRight}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.6}>
+                    {line3.typedRows[0].rightText}
+                    {line3.typedRows[0].cursorSide === 'right' ? (
+                      <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                    ) : null}
+                  </Text>
+                </View>
+              ) : null}
+
+              {line3.typedRows[1]?.visible ? (
+                <>
+                  <View style={styles.dashedLine} />
+                  <View style={styles.receiptRow}>
+                    <Text
+                      style={styles.savingsRowLeft}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}>
+                      {line3.typedRows[1].leftText}
+                      {line3.typedRows[1].cursorSide === 'left' ? (
+                        <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                      ) : null}
+                    </Text>
+                    <Text
+                      style={styles.savingsRowRight}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}>
+                      {line3.typedRows[1].rightText}
+                      {line3.typedRows[1].cursorSide === 'right' ? (
+                        <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
+                      ) : null}
+                    </Text>
+                  </View>
+                </>
+              ) : null}
 
               <View style={styles.savingsStage}>
                 {savingsTypeActive && line3.done ? (
@@ -660,7 +827,11 @@ export function ThermalReceipt({
                               },
                             ]}
                           />
-                          <Text style={styles.savedStampAmount}>
+                          <Text
+                            style={styles.savedStampAmount}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.52}>
                             +{currencySymbol}
                             {displaySaved.toLocaleString()}
                           </Text>
@@ -680,12 +851,12 @@ export function ThermalReceipt({
                         },
                       ]}>
                       <View style={styles.guideBox}>
-                        <Text style={styles.dashedText}>--------------------------------</Text>
+                        <View style={styles.dashedLineFull} />
                         <Text style={styles.guideTitle}>SAVINGS GUIDE:</Text>
                         <Text style={styles.guideBody}>
                           {flights} weekend flights  ·  {freeWeeks} free grocery weeks
                         </Text>
-                        <Text style={styles.dashedText}>--------------------------------</Text>
+                        <View style={styles.dashedLineFull} />
                       </View>
 
                       <Text style={styles.signatureLine}>
@@ -815,18 +986,51 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: SnitchTheme.ink,
   },
-  monoBody: {
+  rowsBlock: {
+    gap: 2,
+  },
+  receiptRow: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 10,
+  },
+  receiptRowLeft: {
+    flexShrink: 1,
     fontFamily: MONO,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 22,
     color: SnitchTheme.ink,
     fontWeight: '700',
   },
-  totalRow: {
-    gap: 8,
-    alignItems: 'flex-start',
+  receiptRowRight: {
+    flexShrink: 0,
+    maxWidth: '52%',
+    textAlign: 'right',
+    fontFamily: MONO,
+    fontSize: 13,
+    lineHeight: 22,
+    color: SnitchTheme.ink,
+    fontWeight: '800',
   },
-  monoTotal: {
+  totalRow: {
+    width: '100%',
+    gap: 8,
+    alignItems: 'stretch',
+  },
+  totalRowLeft: {
+    flexShrink: 1,
+    fontFamily: MONO,
+    fontSize: 14.5,
+    lineHeight: 22,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  totalRowRight: {
+    flexShrink: 0,
+    maxWidth: '58%',
+    textAlign: 'right',
     fontFamily: MONO,
     fontSize: 15,
     lineHeight: 22,
@@ -850,7 +1054,18 @@ const styles = StyleSheet.create({
   savingsSection: {
     marginTop: 4,
   },
-  monoSavings: {
+  savingsRowLeft: {
+    flexShrink: 1,
+    fontFamily: MONO,
+    fontSize: 13,
+    lineHeight: 22,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  savingsRowRight: {
+    flexShrink: 0,
+    maxWidth: '58%',
+    textAlign: 'right',
     fontFamily: MONO,
     fontSize: 13.5,
     lineHeight: 22,
@@ -926,10 +1141,12 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
-  dashedText: {
-    fontFamily: MONO,
-    fontSize: 12,
-    color: SnitchTheme.muted,
+  dashedLineFull: {
+    width: '100%',
+    borderTopWidth: 1.5,
+    borderStyle: 'dashed',
+    borderTopColor: '#9CA3AF',
+    marginVertical: 4,
   },
   guideTitle: {
     fontFamily: MONO,
