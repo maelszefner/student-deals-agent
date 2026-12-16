@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Dimensions,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -162,6 +163,7 @@ export function AuthOnboardingFlow({
   const [birthYear, setBirthYear] = useState(seedProfile.birthYear ?? 2004);
   const [weeklySpend, setWeeklySpend] = useState(seedProfile.weeklySpend || 65);
   const [receiptRevealed, setReceiptRevealed] = useState(false);
+  const [receiptDeployed, setReceiptDeployed] = useState(false);
   const [goals, setGoals] = useState<string[]>(seedProfile.goals);
   const [customGoalInput, setCustomGoalInput] = useState('');
   const [showCustomGoal, setShowCustomGoal] = useState(false);
@@ -207,12 +209,17 @@ export function AuthOnboardingFlow({
   const slideDirRef = useRef<1 | -1>(1);
   const hasAutoScannedMapRef = useRef(false);
 
+  const receiptHeaderY = useRef(new Animated.Value(0)).current;
+  const receiptHeaderScale = useRef(new Animated.Value(1)).current;
+  const receiptBodyReveal = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
     if (visible) {
       setStep(startStep);
       setErrorMsg(null);
       setShowGoogleChooser(false);
       setReceiptRevealed(false);
+      setReceiptDeployed(false);
       hasAutoScannedMapRef.current = false;
 
       setAuthProvider(seedProfile.authProvider || 'google');
@@ -249,10 +256,61 @@ export function AuthOnboardingFlow({
 
   const navigateStep = (next: FlowStep, dir: 1 | -1 = 1) => {
     setErrorMsg(null);
-    if (next === 'receipt') setReceiptRevealed(false);
+    if (next === 'receipt') {
+      setReceiptRevealed(false);
+      setReceiptDeployed(false);
+    }
     slideDirRef.current = dir;
     setStep(next);
   };
+
+  useEffect(() => {
+    if (step !== 'receipt') {
+      setReceiptDeployed(false);
+      return;
+    }
+
+    const centerOffset = Math.round(
+      Math.min(220, Math.max(130, Dimensions.get('window').height * 0.23))
+    );
+    setReceiptDeployed(false);
+    receiptHeaderY.setValue(centerOffset);
+    receiptHeaderScale.setValue(1.1);
+    receiptBodyReveal.setValue(0);
+
+    let deployTimer: ReturnType<typeof setTimeout> | null = null;
+    const holdTimer = setTimeout(() => {
+      Animated.parallel([
+        Animated.spring(receiptHeaderY, {
+          toValue: 0,
+          friction: 8,
+          tension: 55,
+          useNativeDriver: true,
+        }),
+        Animated.spring(receiptHeaderScale, {
+          toValue: 1,
+          friction: 8,
+          tension: 60,
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      deployTimer = setTimeout(() => {
+        setReceiptDeployed(true);
+        Animated.spring(receiptBodyReveal, {
+          toValue: 1,
+          friction: 7,
+          tension: 65,
+          useNativeDriver: true,
+        }).start();
+      }, 100);
+    }, 650);
+
+    return () => {
+      clearTimeout(holdTimer);
+      if (deployTimer) clearTimeout(deployTimer);
+    };
+  }, [step, receiptHeaderY, receiptHeaderScale, receiptBodyReveal]);
 
   useEffect(() => {
     slideAnim.setValue(slideDirRef.current * 44);
@@ -980,38 +1038,81 @@ export function AuthOnboardingFlow({
               <View style={styles.stepWrap}>
                 {topHeader(true)}
                 <View style={styles.receiptStepBody}>
-                  <Text style={styles.kicker}>Here’s your 3-year grocery bill...</Text>
-                  <Text style={styles.headline}>
-                    {receiptRevealed ? 'Look what Snatch' : 'Your uni'}
-                  </Text>
-                  <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>
-                      {receiptRevealed ? 'puts back!' : 'receipt check'}
+                  <Animated.View
+                    style={{
+                      alignItems: 'center',
+                      zIndex: 5,
+                      transform: [{ translateY: receiptHeaderY }, { scale: receiptHeaderScale }],
+                    }}>
+                    <Text style={styles.kicker}>Here’s your 3-year grocery bill...</Text>
+                    <Text style={styles.headline}>
+                      {receiptRevealed ? 'Look what Snatch' : 'Your uni'}
                     </Text>
-                  </View>
+                    <View style={styles.lavenderPillTitle}>
+                      <Text style={styles.headlineHighlight}>
+                        {receiptRevealed ? 'puts back!' : 'receipt check'}
+                      </Text>
+                    </View>
+                  </Animated.View>
 
-                  <ThermalReceipt
-                    name={name}
-                    city={resolvedLocation.city}
-                    currencySymbol={currencySymbol}
-                    weeklySpend={weeklySpend}
-                    revealedSavings={receiptRevealed}
-                  />
+                  <Animated.View
+                    style={{
+                      flex: 1,
+                      width: '100%',
+                      opacity: receiptBodyReveal,
+                      transform: [
+                        {
+                          translateY: receiptBodyReveal.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [34, 0],
+                          }),
+                        },
+                        {
+                          scaleY: receiptBodyReveal.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0.88, 1],
+                          }),
+                        },
+                      ],
+                    }}>
+                    <ThermalReceipt
+                      name={name}
+                      city={resolvedLocation.city}
+                      currencySymbol={currencySymbol}
+                      weeklySpend={weeklySpend}
+                      revealedSavings={receiptRevealed}
+                      active={receiptDeployed}
+                    />
+                  </Animated.View>
                 </View>
 
-                <Pressable
-                  onPress={() => {
-                    if (!receiptRevealed) {
-                      setReceiptRevealed(true);
-                    } else {
-                      navigateStep('goals', 1);
-                    }
-                  }}
-                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
-                  <Text style={styles.btnPillText}>
-                    {receiptRevealed ? 'Let’s get it back →' : 'What can I do?'}
-                  </Text>
-                </Pressable>
+                <Animated.View
+                  pointerEvents={receiptDeployed ? 'auto' : 'none'}
+                  style={{
+                    opacity: receiptBodyReveal,
+                    transform: [
+                      {
+                        translateY: receiptBodyReveal.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [18, 0],
+                        }),
+                      },
+                    ],
+                  }}>
+                  <Pressable
+                    onPress={() => {
+                      if (!receiptRevealed) {
+                        setReceiptRevealed(true);
+                      } else {
+                        navigateStep('goals', 1);
+                      }
+                    }}
+                    style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
+                    <Text style={styles.btnPillText}>
+                      {receiptRevealed ? 'Let’s get it back →' : 'What can I do?'}
+                    </Text>
+                  </Pressable>
+                </Animated.View>
               </View>
             ) : null}
 

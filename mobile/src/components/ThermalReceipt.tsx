@@ -20,15 +20,20 @@ interface ThermalReceiptProps {
   currencySymbol: string;
   weeklySpend: number;
   revealedSavings: boolean;
+  active?: boolean;
 }
 
 const BURST_PARTICLES = [
-  { emoji: '💸', dx: -95, dy: -46, rot: '-18deg' },
-  { emoji: '✨', dx: 92, dy: -44, rot: '16deg' },
-  { emoji: '🔥', dx: -110, dy: 8, rot: '-10deg' },
-  { emoji: '🎉', dx: 108, dy: 10, rot: '14deg' },
-  { emoji: '⚡', dx: -68, dy: 48, rot: '-22deg' },
-  { emoji: '🛒', dx: 70, dy: 48, rot: '20deg' },
+  { emoji: '💸', dx: -112, dy: -56, rot: '-24deg' },
+  { emoji: '✨', dx: 108, dy: -54, rot: '20deg' },
+  { emoji: '🔥', dx: -128, dy: 4, rot: '-14deg' },
+  { emoji: '🎉', dx: 126, dy: 6, rot: '18deg' },
+  { emoji: '⚡', dx: -86, dy: 58, rot: '-26deg' },
+  { emoji: '🛒', dx: 88, dy: 58, rot: '22deg' },
+  { emoji: '💰', dx: -44, dy: -74, rot: '-12deg' },
+  { emoji: '🚀', dx: 46, dy: -72, rot: '14deg' },
+  { emoji: '💥', dx: -16, dy: 68, rot: '-8deg' },
+  { emoji: '✨', dx: 22, dy: 66, rot: '12deg' },
 ];
 
 const SERRATED_COUNT = 22;
@@ -83,10 +88,12 @@ export function ThermalReceipt({
   currencySymbol,
   weeklySpend,
   revealedSavings,
+  active = true,
 }: ThermalReceiptProps) {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const paperFeedY = useRef(new Animated.Value(-42)).current;
+  const paperFeedY = useRef(new Animated.Value(-48)).current;
+  const paperRecoilY = useRef(new Animated.Value(0)).current;
   const paperOpacity = useRef(new Animated.Value(0)).current;
   const paperShakeX = useRef(new Animated.Value(0)).current;
 
@@ -99,11 +106,18 @@ export function ThermalReceipt({
   const ouchOpacity = useRef(new Animated.Value(0)).current;
 
   const savedStampScale = useRef(new Animated.Value(0)).current;
+  const savedStampOpacity = useRef(new Animated.Value(0)).current;
   const savedStampRotate = useRef(new Animated.Value(-1)).current;
   const savedPulse = useRef(new Animated.Value(1)).current;
+  const shineX = useRef(new Animated.Value(-220)).current;
+  const guideOpacity = useRef(new Animated.Value(0)).current;
+  const guideTranslateY = useRef(new Animated.Value(16)).current;
 
   const burstProgress = useRef(new Animated.Value(0)).current;
   const burstOpacity = useRef(new Animated.Value(0)).current;
+
+  const [savingsTypeActive, setSavingsTypeActive] = useState(false);
+  const [displaySaved, setDisplaySaved] = useState(0);
 
   const hasShakenRef = useRef(false);
   const hasSlammedRef = useRef(false);
@@ -143,12 +157,28 @@ export function ThermalReceipt({
     `YOU SAVED             ${currencySymbol}${totalSaved.toLocaleString()}.00`,
   ].join('\n');
 
-  const line1 = useTypewriter(block1Target, true, 14);
-  const line2 = useTypewriter(totalLineTarget, line1.done, 16);
-  const line3 = useTypewriter(savingsBlockTarget, revealedSavings, 15);
+  const line1 = useTypewriter(block1Target, active, 14);
+  const line2 = useTypewriter(totalLineTarget, active && line1.done, 16);
+  const line3 = useTypewriter(savingsBlockTarget, active && savingsTypeActive, 13);
 
-  // Initial thermal printer paper feed + blinking cursor + logo bounce
+  // Initial thermal printer paper feed + blinking cursor + logo bounce (gated by `active`)
   useEffect(() => {
+    if (!active) {
+      paperFeedY.setValue(-48);
+      paperRecoilY.setValue(0);
+      paperOpacity.setValue(0);
+      paperShakeX.setValue(0);
+      logoScale.setValue(0.4);
+      logoRotate.setValue(-1);
+      ouchOpacity.setValue(0);
+      ouchScale.setValue(0);
+      hasShakenRef.current = false;
+      hasSlammedRef.current = false;
+      setSavingsTypeActive(false);
+      setDisplaySaved(0);
+      return;
+    }
+
     Animated.parallel([
       Animated.spring(paperFeedY, {
         toValue: 0,
@@ -196,11 +226,22 @@ export function ThermalReceipt({
     return () => {
       cursorLoop.stop();
     };
-  }, [cursorOpacity, logoRotate, logoScale, paperFeedY, paperOpacity]);
+  }, [
+    active,
+    cursorOpacity,
+    logoRotate,
+    logoScale,
+    ouchOpacity,
+    ouchScale,
+    paperFeedY,
+    paperOpacity,
+    paperRecoilY,
+    paperShakeX,
+  ]);
 
   // Shock impact shake + FULL PRICE rubber stamp slam when TOTAL SPENT finishes printing
   useEffect(() => {
-    if (!line2.done || hasShakenRef.current) return;
+    if (!active || !line2.done || hasShakenRef.current) return;
     hasShakenRef.current = true;
 
     scrollRef.current?.scrollToEnd({ animated: true });
@@ -229,105 +270,228 @@ export function ThermalReceipt({
     }, 120);
 
     return () => clearTimeout(delayTimer);
-  }, [line2.done, ouchOpacity, ouchScale, paperShakeX]);
+  }, [active, line2.done, ouchOpacity, ouchScale, paperShakeX]);
 
-  // Keep scrolling cleanly right away as savings reveal begins and types out
+  // Scroll down immediately on "What can I do?" BEFORE typing the -30% subtraction
   useEffect(() => {
-    if (!revealedSavings) return;
+    if (!revealedSavings || !active) {
+      setSavingsTypeActive(false);
+      setDisplaySaved(0);
+      hasSlammedRef.current = false;
+      savedStampScale.setValue(0);
+      savedStampOpacity.setValue(0);
+      savedPulse.setValue(1);
+      shineX.setValue(-220);
+      guideOpacity.setValue(0);
+      guideTranslateY.setValue(16);
+      paperRecoilY.setValue(0);
+      return;
+    }
+
+    const rafId = requestAnimationFrame(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
+    const immediateScrollTimer = setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 40);
+    const typeDelayTimer = setTimeout(() => {
+      setSavingsTypeActive(true);
+    }, 260);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(immediateScrollTimer);
+      clearTimeout(typeDelayTimer);
+    };
+  }, [
+    active,
+    guideOpacity,
+    guideTranslateY,
+    paperRecoilY,
+    revealedSavings,
+    savedPulse,
+    savedStampOpacity,
+    savedStampScale,
+    shineX,
+  ]);
+
+  // Keep scrolling cleanly as savings subtraction types out and reveals
+  useEffect(() => {
+    if (!revealedSavings || !active) return;
     const rafId = requestAnimationFrame(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
     });
     const t = setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
-    }, 60);
+    }, 50);
     return () => {
       cancelAnimationFrame(rafId);
       clearTimeout(t);
     };
-  }, [revealedSavings, line3.text, line3.done]);
+  }, [active, revealedSavings, savingsTypeActive, line3.text, line3.done]);
 
-  // High-energy savings slam + 6-particle burst + living pulse (after scrolling down)
+  // High-energy savings slam + odometer count-up + receipt recoil + 10-particle burst + shine sweep
   useEffect(() => {
-    if (!revealedSavings || !line3.done || hasSlammedRef.current) return;
+    if (!active || !revealedSavings || !savingsTypeActive || !line3.done || hasSlammedRef.current) {
+      return;
+    }
     hasSlammedRef.current = true;
 
     let pulseLoop: Animated.CompositeAnimation | null = null;
+    let shineLoop: Animated.CompositeAnimation | null = null;
+    let countRafId: number | null = null;
+
     scrollRef.current?.scrollToEnd({ animated: true });
 
     const slamTimer = setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
-      savedStampScale.setValue(2.3);
+
+      const countStart = Date.now();
+      const countDuration = 420;
+      const tickCount = () => {
+        const elapsed = Date.now() - countStart;
+        const progress = Math.min(1, elapsed / countDuration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        setDisplaySaved(Math.round(totalSaved * eased));
+        if (progress < 1) {
+          countRafId = requestAnimationFrame(tickCount);
+        } else {
+          setDisplaySaved(totalSaved);
+        }
+      };
+      countRafId = requestAnimationFrame(tickCount);
+
+      savedStampOpacity.setValue(1);
+      savedStampScale.setValue(1.75);
       savedStampRotate.setValue(-1);
       burstProgress.setValue(0);
       burstOpacity.setValue(1);
+      shineX.setValue(-220);
 
       Animated.parallel([
         Animated.spring(savedStampScale, {
-          toValue: 0.94,
-          friction: 5,
-          tension: 160,
+          toValue: 0.9,
+          friction: 4,
+          tension: 200,
           useNativeDriver: true,
         }),
         Animated.timing(savedStampRotate, {
           toValue: 0,
-          duration: 240,
-          easing: Easing.out(Easing.back(1.6)),
+          duration: 220,
+          easing: Easing.out(Easing.back(2.0)),
           useNativeDriver: true,
         }),
+        Animated.sequence([
+          Animated.timing(paperRecoilY, { toValue: 9, duration: 45, useNativeDriver: true }),
+          Animated.timing(paperRecoilY, { toValue: -4, duration: 55, useNativeDriver: true }),
+          Animated.timing(paperRecoilY, { toValue: 2, duration: 50, useNativeDriver: true }),
+          Animated.timing(paperRecoilY, { toValue: 0, duration: 60, useNativeDriver: true }),
+        ]),
         Animated.timing(burstProgress, {
           toValue: 1,
-          duration: 650,
+          duration: 720,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.sequence([
-          Animated.delay(280),
+          Animated.delay(320),
           Animated.timing(burstOpacity, {
             toValue: 0,
-            duration: 380,
+            duration: 400,
             useNativeDriver: true,
           }),
         ]),
+        Animated.sequence([
+          Animated.delay(180),
+          Animated.parallel([
+            Animated.timing(guideOpacity, {
+              toValue: 1,
+              duration: 240,
+              useNativeDriver: true,
+            }),
+            Animated.spring(guideTranslateY, {
+              toValue: 0,
+              friction: 7,
+              tension: 110,
+              useNativeDriver: true,
+            }),
+          ]),
+        ]),
       ]).start(() => {
         Animated.spring(savedStampScale, {
-          toValue: 1,
-          friction: 6,
-          tension: 120,
+          toValue: 1.04,
+          friction: 5,
+          tension: 160,
           useNativeDriver: true,
         }).start(() => {
-          pulseLoop = Animated.loop(
-            Animated.sequence([
-              Animated.timing(savedPulse, {
-                toValue: 1.028,
-                duration: 700,
-                easing: Easing.inOut(Easing.ease),
-                useNativeDriver: true,
-              }),
-              Animated.timing(savedPulse, {
-                toValue: 1,
-                duration: 700,
-                easing: Easing.inOut(Easing.ease),
-                useNativeDriver: true,
-              }),
-            ])
-          );
-          pulseLoop.start();
+          Animated.spring(savedStampScale, {
+            toValue: 1,
+            friction: 6,
+            tension: 130,
+            useNativeDriver: true,
+          }).start(() => {
+            pulseLoop = Animated.loop(
+              Animated.sequence([
+                Animated.timing(savedPulse, {
+                  toValue: 1.038,
+                  duration: 600,
+                  easing: Easing.inOut(Easing.ease),
+                  useNativeDriver: true,
+                }),
+                Animated.timing(savedPulse, {
+                  toValue: 1,
+                  duration: 600,
+                  easing: Easing.inOut(Easing.ease),
+                  useNativeDriver: true,
+                }),
+              ])
+            );
+            pulseLoop.start();
+
+            shineLoop = Animated.loop(
+              Animated.sequence([
+                Animated.timing(shineX, {
+                  toValue: 340,
+                  duration: 720,
+                  easing: Easing.inOut(Easing.ease),
+                  useNativeDriver: true,
+                }),
+                Animated.delay(1500),
+                Animated.timing(shineX, {
+                  toValue: -220,
+                  duration: 0,
+                  useNativeDriver: true,
+                }),
+              ])
+            );
+            shineLoop.start();
+          });
         });
       });
-    }, 240);
+    }, 60);
 
     return () => {
       clearTimeout(slamTimer);
+      if (countRafId !== null) cancelAnimationFrame(countRafId);
       pulseLoop?.stop();
+      shineLoop?.stop();
     };
   }, [
+    active,
     burstOpacity,
     burstProgress,
+    guideOpacity,
+    guideTranslateY,
     line3.done,
+    paperRecoilY,
     revealedSavings,
     savedPulse,
+    savedStampOpacity,
     savedStampRotate,
     savedStampScale,
+    savingsTypeActive,
+    shineX,
+    totalSaved,
   ]);
 
   const logoSpinDeg = logoRotate.interpolate({
@@ -337,7 +501,7 @@ export function ThermalReceipt({
 
   const savedStampTiltDeg = savedStampRotate.interpolate({
     inputRange: [-1, 0],
-    outputRange: ['-5deg', '-1.5deg'],
+    outputRange: ['-8deg', '-2deg'],
   });
 
   return (
@@ -352,7 +516,10 @@ export function ThermalReceipt({
           STICKER_CARD,
           {
             opacity: paperOpacity,
-            transform: [{ translateY: paperFeedY }, { translateX: paperShakeX }],
+            transform: [
+              { translateY: Animated.add(paperFeedY, paperRecoilY) },
+              { translateX: paperShakeX },
+            ],
           },
         ]}>
         <SerratedEdge position="top" />
@@ -390,12 +557,12 @@ export function ThermalReceipt({
 
           <Text style={styles.monoBody}>
             {line1.text}
-            {!line1.done ? (
+            {active && !line1.done ? (
               <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
             ) : null}
           </Text>
 
-          {line1.done ? (
+          {active && line1.done ? (
             <>
               <View style={styles.solidLine} />
               <View style={styles.totalRow}>
@@ -423,86 +590,111 @@ export function ThermalReceipt({
             </>
           ) : null}
 
-          {revealedSavings ? (
+          {active && revealedSavings ? (
             <View style={styles.savingsSection}>
               <View style={styles.dashedLine} />
               <Text style={styles.monoSavings}>
                 {line3.text}
-                {!line3.done ? (
+                {savingsTypeActive && !line3.done ? (
                   <Animated.Text style={{ opacity: cursorOpacity }}>▌</Animated.Text>
                 ) : null}
               </Text>
 
-              {line3.done ? (
-                <View style={styles.afterTyping}>
-                  <View style={styles.stampBurstContainer}>
-                    {BURST_PARTICLES.map((p, idx) => {
-                      const tx = burstProgress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, p.dx],
-                      });
-                      const ty = burstProgress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, p.dy],
-                      });
-                      const pScale = burstProgress.interpolate({
-                        inputRange: [0, 0.35, 1],
-                        outputRange: [0.3, 1.3, 0.9],
-                      });
-                      return (
-                        <Animated.Text
-                          key={idx}
-                          pointerEvents="none"
-                          style={[
-                            styles.burstParticle,
-                            {
-                              opacity: burstOpacity,
-                              transform: [
-                                { translateX: tx },
-                                { translateY: ty },
-                                { scale: pScale },
-                                { rotate: p.rot },
-                              ],
-                            },
-                          ]}>
-                          {p.emoji}
-                        </Animated.Text>
-                      );
-                    })}
+              <View style={styles.savingsStage}>
+                {savingsTypeActive && line3.done ? (
+                  <View style={styles.afterTyping}>
+                    <View style={styles.stampBurstContainer}>
+                      {BURST_PARTICLES.map((p, idx) => {
+                        const tx = burstProgress.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, p.dx],
+                        });
+                        const ty = burstProgress.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, p.dy],
+                        });
+                        const pScale = burstProgress.interpolate({
+                          inputRange: [0, 0.35, 1],
+                          outputRange: [0.3, 1.35, 0.9],
+                        });
+                        return (
+                          <Animated.Text
+                            key={idx}
+                            pointerEvents="none"
+                            style={[
+                              styles.burstParticle,
+                              {
+                                opacity: burstOpacity,
+                                transform: [
+                                  { translateX: tx },
+                                  { translateY: ty },
+                                  { scale: pScale },
+                                  { rotate: p.rot },
+                                ],
+                              },
+                            ]}>
+                            {p.emoji}
+                          </Animated.Text>
+                        );
+                      })}
+
+                      <Animated.View
+                        style={[
+                          styles.savedStamp,
+                          STICKER_SM,
+                          {
+                            opacity: savedStampOpacity,
+                            transform: [
+                              { scale: Animated.multiply(savedStampScale, savedPulse) },
+                              { rotate: savedStampTiltDeg },
+                            ],
+                          },
+                        ]}>
+                        <View style={styles.savedStampClip}>
+                          <Animated.View
+                            pointerEvents="none"
+                            style={[
+                              styles.shineBar,
+                              {
+                                transform: [{ translateX: shineX }, { rotate: '22deg' }],
+                              },
+                            ]}
+                          />
+                          <Text style={styles.savedStampAmount}>
+                            +{currencySymbol}
+                            {displaySaved.toLocaleString()}
+                          </Text>
+                          <View style={styles.savedStampBadge}>
+                            <Text style={styles.savedStampBadgeText}>SAVED WITH SNATCH</Text>
+                          </View>
+                        </View>
+                      </Animated.View>
+                    </View>
 
                     <Animated.View
                       style={[
-                        styles.savedStamp,
-                        STICKER_SM,
+                        styles.guideWrap,
                         {
-                          transform: [
-                            { scale: Animated.multiply(savedStampScale, savedPulse) },
-                            { rotate: savedStampTiltDeg },
-                          ],
+                          opacity: guideOpacity,
+                          transform: [{ translateY: guideTranslateY }],
                         },
                       ]}>
-                      <Text style={styles.savedStampAmount}>
-                        {currencySymbol}
-                        {totalSaved.toLocaleString()} SAVED
+                      <View style={styles.guideBox}>
+                        <Text style={styles.dashedText}>--------------------------------</Text>
+                        <Text style={styles.guideTitle}>SAVINGS GUIDE:</Text>
+                        <Text style={styles.guideBody}>
+                          {flights} weekend flights  ·  {freeWeeks} free grocery weeks
+                        </Text>
+                        <Text style={styles.dashedText}>--------------------------------</Text>
+                      </View>
+
+                      <Text style={styles.signatureLine}>
+                        SIGNATURE: _______________________
                       </Text>
-                      <Text style={styles.savedStampSub}>WITH SNATCH</Text>
                     </Animated.View>
                   </View>
-
-                  <View style={styles.guideBox}>
-                    <Text style={styles.dashedText}>--------------------------------</Text>
-                    <Text style={styles.guideTitle}>SAVINGS GUIDE:</Text>
-                    <Text style={styles.guideBody}>
-                      {flights} weekend flights  ·  {freeWeeks} free grocery weeks
-                    </Text>
-                    <Text style={styles.dashedText}>--------------------------------</Text>
-                  </View>
-
-                  <Text style={styles.signatureLine}>
-                    SIGNATURE: _______________________
-                  </Text>
-                </View>
-              ) : null}
+                ) : null}
+              </View>
             </View>
           ) : null}
         </ScrollView>
@@ -665,6 +857,10 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: SnitchTheme.ink,
   },
+  savingsStage: {
+    minHeight: 265,
+    width: '100%',
+  },
   afterTyping: {
     marginTop: 12,
     gap: 10,
@@ -684,21 +880,47 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: SnitchTheme.lime,
     borderRadius: 18,
-    paddingVertical: 12,
+  },
+  savedStampClip: {
+    width: '100%',
+    overflow: 'hidden',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
     alignItems: 'center',
+  },
+  shineBar: {
+    position: 'absolute',
+    top: -30,
+    bottom: -30,
+    left: 0,
+    width: 54,
+    backgroundColor: 'rgba(255,255,255,0.52)',
   },
   savedStampAmount: {
     fontFamily: MONO,
-    fontSize: 24,
+    fontSize: 36,
     fontWeight: '900',
+    letterSpacing: -0.5,
     color: SnitchTheme.ink,
   },
-  savedStampSub: {
+  savedStampBadge: {
+    backgroundColor: SnitchTheme.ink,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  savedStampBadgeText: {
     fontFamily: MONO,
     fontSize: 12,
     fontWeight: '900',
-    color: SnitchTheme.ink,
-    marginTop: 2,
+    color: SnitchTheme.lime,
+    letterSpacing: 1.4,
+  },
+  guideWrap: {
+    width: '100%',
+    alignItems: 'center',
   },
   guideBox: {
     width: '100%',
