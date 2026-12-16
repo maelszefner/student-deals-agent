@@ -1,0 +1,54 @@
+{
+  "generatedAt": "2026-12-16T18:29:38Z",
+  "totalChains": 61,
+  "totalFlyers": 131,
+  "totalDeals": 581,
+  "liveScrapedDeals": 149,
+  "regions": {
+    "ch": {
+      "country": "Switzerland",
+      "currency": "CHF",
+      "chains": 9,
+      "flyers": 23,
+      "deals": 165,
+      "liveScrapedDeals": 149,
+      "file": "ch.json"
+    },
+    "fr": {
+      "country": "France",
+      "currency": "EUR",
+      "chains": 15,
+      "flyers": 37,
+      "deals": 120,
+      "liveScrapedDeals": 0,
+      "file": "fr.json"
+    },
+    "es": {
+      "country": "Spain",
+      "currency": "EUR",
+      "chains": 17,
+      "flyers": 39,
+      "deals": 136,
+      "liveScrapedDeals": 0,
+      "file": "es.json"
+    },
+    "de": {
+      "country": "Germany",
+      "currency": "EUR",
+      "chains": 8,
+      "flyers": 20,
+      "deals": 64,
+      "liveScrapedDeals": 0,
+      "file": "de.json"
+    },
+    "global": {
+      "country": "Global",
+      "currency": "EUR",
+      "chains": 12,
+      "flyers": 12,
+      "deals": 96,
+      "liveScrapedDeals": 0,
+      "file": "global.json"
+    }
+  }
+}

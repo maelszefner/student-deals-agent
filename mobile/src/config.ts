@@ -10,21 +10,29 @@ export const RAW_CONFIG_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}
 export const STORE_TILES_CDN_BASE = `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/data/stores`;
 export const STORE_TILES_RAW_BASE = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/data/stores`;
 
+export const FLYERS_CDN_BASE = `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/data/flyers`;
+export const FLYERS_RAW_BASE = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/data/flyers`;
+
 export const GITHUB_CONTENTS_CONFIG_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/data/config.json`;
 export const GITHUB_CONTENTS_PREFS_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/data/user_preferences.json`;
 export const GITHUB_WORKFLOW_DISPATCH_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/proactive.yml/dispatches`;
 
 export const PRESET_SUPERMARKETS = [
+  'Migros',
+  'Coop',
+  'Denner',
   'Lidl',
   'Aldi',
   'Mercadona',
   'Carrefour',
+  'E.Leclerc',
+  'Intermarché',
+  'Auchan',
   'Dia',
   'Alcampo',
+  'Rewe',
   'Tesco',
-  "Sainsbury's",
   'Walmart',
-  "Trader Joe's",
 ];
 
 export const RADIUS_OPTIONS: Array<{ km: number; label: string; hint: string }> = [
@@ -332,6 +340,16 @@ export function getWeeklySpendProfile(currency: string): {
 
   const flightCost = Math.max(10, roundNiceAmount(95 * rate));
   return { values, defaultValue, flightCost };
+}
+
+export function convertAmount(amount: number, fromCurrency: string, toCurrency: string): number {
+  const from = (fromCurrency || 'EUR').trim().toUpperCase();
+  const to = (toCurrency || 'EUR').trim().toUpperCase();
+  if (from === to) return Math.round(amount * 100) / 100;
+  const fromRate = FX_PER_EUR[from] ?? 1;
+  const toRate = FX_PER_EUR[to] ?? 1;
+  const converted = (amount / fromRate) * toRate;
+  return Math.round(converted * 100) / 100;
 }
 
 export function formatMoney(amount: number, currency: string): string {

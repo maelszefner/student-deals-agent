@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -16,27 +18,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
 import { DealDetailModal } from '@/components/DealDetailModal';
+import { FlyerViewerModal } from '@/components/FlyerViewerModal';
 import { DEFAULT_CONFIG, DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
 import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
+import { fetchFlyersAndDeals, storesMatch } from '@/services/flyers';
 import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
-import { fetchConfig, fetchLatestDeals } from '@/storage';
+import { fetchConfig } from '@/storage';
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
-import type { Deal, DealsPayload, UserConfig, UserProfile } from '@/types';
-
-function storeMatchesSelected(dealStore: string, selectedStores: string[]): boolean {
-  const a = dealStore.trim().toLowerCase();
-  if (!a || selectedStores.length === 0) return false;
-  return selectedStores.some((s) => {
-    const b = s.trim().toLowerCase();
-    if (!b) return false;
-    return a === b || a.includes(b) || b.includes(a);
-  });
-}
+import type { Deal, DealsPayload, Flyer, UserConfig, UserProfile } from '@/types';
 
 export default function DealsScreen() {
   const insets = useSafeAreaInsets();
   const { handleScroll } = useTabBarVisibility();
   const [payload, setPayload] = useState<DealsPayload>(DEFAULT_DEALS_PAYLOAD);
+  const [flyers, setFlyers] = useState<Flyer[]>([]);
   const [userConfig, setUserConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [sourceLabel, setSourceLabel] = useState<'remote' | 'cache' | 'bundled'>('bundled');
@@ -45,6 +40,7 @@ export default function DealsScreen() {
   const [selectedStore, setSelectedStore] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
+  const [selectedFlyer, setSelectedFlyer] = useState<Flyer | null>(null);
   const [showRadarModal, setShowRadarModal] = useState(false);
 
   const loadData = useCallback(async (isRefresh = false) => {
@@ -52,15 +48,25 @@ export default function DealsScreen() {
       setRefreshing(true);
     }
     try {
-      const [dealsRes, cfg, prof] = await Promise.all([
-        fetchLatestDeals(),
-        fetchConfig(),
-        getUserProfile(),
-      ]);
-      setPayload(dealsRes.payload);
-      setSourceLabel(dealsRes.source);
+      const [cfg, prof] = await Promise.all([fetchConfig(), getUserProfile()]);
       setUserConfig(cfg);
       setUserProfile(prof);
+
+      const flyersRes = await fetchFlyersAndDeals(cfg, {
+        forceRefresh: isRefresh,
+        includeAlcohol: prof.alcoholOffersUnlocked,
+      });
+
+      setPayload({
+        generatedAt: flyersRes.generatedAt,
+        location: { city: cfg.city, postalCode: cfg.postalCode },
+        currency: flyersRes.currency,
+        summary: `We snatched ${flyersRes.deals.length} deals across ${flyersRes.flyers.length} flyers.`,
+        deals: flyersRes.deals,
+        recipes: flyersRes.recipes,
+      });
+      setFlyers(flyersRes.flyers);
+      setSourceLabel(flyersRes.source);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -75,10 +81,12 @@ export default function DealsScreen() {
 
   const activeCurrency = userConfig.currency || payload.currency;
 
-  const selectedStoreDeals = useMemo(
-    () => payload.deals.filter((d) => storeMatchesSelected(d.supermarket, userConfig.supermarkets)),
-    [payload.deals, userConfig.supermarkets]
-  );
+  const selectedStoreDeals = useMemo(() => {
+    if (userConfig.supermarkets.length === 0) return payload.deals;
+    return payload.deals.filter((d) =>
+      userConfig.supermarkets.some((s) => storesMatch(d.supermarket, s))
+    );
+  }, [payload.deals, userConfig.supermarkets]);
 
   const supermarkets = useMemo(() => {
     const unique = Array.from(
@@ -93,11 +101,16 @@ export default function DealsScreen() {
     }
   }, [supermarkets, selectedStore]);
 
+  const filteredFlyers = useMemo(() => {
+    if (selectedStore === 'All') return flyers;
+    return flyers.filter((f) => storesMatch(f.supermarket, selectedStore));
+  }, [flyers, selectedStore]);
+
   const filteredDeals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return selectedStoreDeals.filter((deal) => {
       const matchesStore =
-        selectedStore === 'All' || storeMatchesSelected(deal.supermarket, [selectedStore]);
+        selectedStore === 'All' || storesMatch(deal.supermarket, selectedStore);
       const matchesQuery =
         !q ||
         deal.item.toLowerCase().includes(q) ||
@@ -106,6 +119,22 @@ export default function DealsScreen() {
       return matchesStore && matchesQuery;
     });
   }, [selectedStoreDeals, selectedStore, searchQuery]);
+
+  const matchingFlyerForSelectedDeal = useMemo(() => {
+    if (!selectedDeal) return null;
+    return flyers.find((f) => storesMatch(f.supermarket, selectedDeal.supermarket)) ?? null;
+  }, [selectedDeal, flyers]);
+
+  const handleOpenFlyerCard = useCallback(async (flyer: Flyer) => {
+    if (flyer.pageImages && flyer.pageImages.length > 0) {
+      setSelectedFlyer(flyer);
+      return;
+    }
+    const target = flyer.flyerUrl || flyer.officialUrl;
+    if (target) {
+      await WebBrowser.openBrowserAsync(target);
+    }
+  }, []);
 
   const averageDiscount = useMemo(() => {
     if (selectedStoreDeals.length === 0) return 0;
@@ -132,10 +161,17 @@ export default function DealsScreen() {
           pressed && styles.dealCardPressed,
         ]}>
         <View style={styles.cardTopRow}>
-          <View style={[styles.storeSticker, STICKER_SM, { backgroundColor: storeSticker.bg }]}>
-            <Text style={[styles.storeStickerText, { color: storeSticker.text }]}>
-              {item.supermarket.toUpperCase()}
-            </Text>
+          <View style={styles.cardBadgesLeft}>
+            <View style={[styles.storeSticker, STICKER_SM, { backgroundColor: storeSticker.bg }]}>
+              <Text style={[styles.storeStickerText, { color: storeSticker.text }]}>
+                {item.supermarket.toUpperCase()}
+              </Text>
+            </View>
+            {item.isLiveScraped ? (
+              <View style={[styles.liveDotPill, STICKER_SM]}>
+                <Text style={styles.liveDotText}>LIVE</Text>
+              </View>
+            ) : null}
           </View>
 
           <View
@@ -154,10 +190,21 @@ export default function DealsScreen() {
           </View>
         </View>
 
-        <Text style={styles.itemTitle}>{item.item}</Text>
-        <Text style={styles.itemMeta}>
-          {item.unit} · {item.category}
-        </Text>
+        <View style={styles.dealBodyRow}>
+          <View style={styles.dealTextCol}>
+            <Text style={styles.itemTitle} numberOfLines={2}>
+              {item.item}
+            </Text>
+            <Text style={styles.itemMeta}>
+              {item.unit} · {item.category}
+            </Text>
+          </View>
+          {item.imageUrl ? (
+            <View style={[styles.dealThumbBox, STICKER_SM]}>
+              <Image source={{ uri: item.imageUrl }} style={styles.dealThumb} resizeMode="contain" />
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.priceRow}>
           <View style={styles.priceGroup}>
@@ -296,6 +343,76 @@ export default function DealsScreen() {
               })}
             </ScrollView>
 
+            {filteredFlyers.length > 0 ? (
+              <View style={styles.flyersSection}>
+                <View style={styles.flyersHeaderRow}>
+                  <Text style={styles.flyersSectionTitle}>WEEKLY FLYERS</Text>
+                  <Text style={styles.flyersSectionHint}>
+                    Tap to flip pages ({filteredFlyers.length})
+                  </Text>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.flyersRow}>
+                  {filteredFlyers.map((flyer) => {
+                    const sticker = getStoreStickerStyle(flyer.supermarket);
+                    const hasPages = flyer.pageImages && flyer.pageImages.length > 0;
+                    return (
+                      <Pressable
+                        key={flyer.id}
+                        onPress={() => void handleOpenFlyerCard(flyer)}
+                        style={({ pressed }) => [
+                          styles.flyerCard,
+                          STICKER_CARD,
+                          pressed && styles.dealCardPressed,
+                        ]}>
+                        <View
+                          style={[
+                            styles.flyerCoverBox,
+                            !flyer.coverImage && { backgroundColor: sticker.bg },
+                          ]}>
+                          {flyer.coverImage ? (
+                            <Image
+                              source={{ uri: flyer.coverImage }}
+                              style={styles.flyerCoverImg}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <Ionicons name="newspaper-outline" size={28} color={sticker.text} />
+                          )}
+                          <View style={[styles.flyerPageBadge, STICKER_SM]}>
+                            <Text style={styles.flyerPageBadgeText}>
+                              {hasPages ? `${flyer.pageCount}P` : 'WEB'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.flyerStorePill,
+                            { backgroundColor: sticker.bg },
+                          ]}>
+                          <Text
+                            style={[styles.flyerStoreText, { color: sticker.text }]}
+                            numberOfLines={1}>
+                            {flyer.supermarket.toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text style={styles.flyerTitle} numberOfLines={1}>
+                          {flyer.title}
+                        </Text>
+                        <Text style={styles.flyerDate} numberOfLines={1}>
+                          {flyer.dateLabel}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
+
             {loading ? (
               <View style={styles.loadingBanner}>
                 <ActivityIndicator size="small" color={SnitchTheme.ink} />
@@ -331,7 +448,14 @@ export default function DealsScreen() {
       <DealDetailModal
         deal={selectedDeal}
         currency={activeCurrency}
+        matchingFlyer={matchingFlyerForSelectedDeal}
+        onOpenInAppFlyer={(flyer) => setSelectedFlyer(flyer)}
         onClose={() => setSelectedDeal(null)}
+      />
+
+      <FlyerViewerModal
+        flyer={selectedFlyer}
+        onClose={() => setSelectedFlyer(null)}
       />
 
       <AuthOnboardingFlow
@@ -345,6 +469,7 @@ export default function DealsScreen() {
           setUserConfig(cfg);
           setSelectedStore('All');
           setShowRadarModal(false);
+          void loadData(false);
         }}
         onDismiss={() => setShowRadarModal(false)}
       />
@@ -467,6 +592,89 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingBottom: 4,
   },
+  flyersSection: {
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  flyersHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  flyersSectionTitle: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+    color: SnitchTheme.ink,
+  },
+  flyersSectionHint: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+  },
+  flyersRow: {
+    gap: 10,
+    paddingBottom: 4,
+  },
+  flyerCard: {
+    width: 146,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 20,
+    padding: 8,
+  },
+  flyerCoverBox: {
+    width: '100%',
+    height: 110,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: SnitchTheme.ink,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 7,
+  },
+  flyerCoverImg: {
+    width: '100%',
+    height: '100%',
+  },
+  flyerPageBadge: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  flyerPageBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  flyerStorePill: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginBottom: 4,
+  },
+  flyerStoreText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  flyerTitle: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  flyerDate: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+    marginTop: 1,
+  },
   filterPill: {
     paddingHorizontal: 16,
     paddingVertical: 9,
@@ -507,6 +715,45 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
+  },
+  cardBadgesLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  liveDotPill: {
+    backgroundColor: SnitchTheme.bg,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  liveDotText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    letterSpacing: 0.5,
+  },
+  dealBodyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
+  dealTextCol: {
+    flex: 1,
+  },
+  dealThumbBox: {
+    width: 58,
+    height: 58,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dealThumb: {
+    width: '100%',
+    height: '100%',
   },
   storeSticker: {
     paddingHorizontal: 12,

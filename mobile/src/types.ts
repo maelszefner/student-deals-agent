@@ -46,6 +46,9 @@ export interface DealMacros {
 export interface Deal {
   id: string;
   supermarket: string;
+  chainKey?: string;
+  country?: string;
+  currency?: string;
   item: string;
   originalPrice: number;
   salePrice: number;
@@ -54,8 +57,38 @@ export interface Deal {
   validUntil: string;
   category: string;
   sourceUrl?: string | null;
+  flyerUrl?: string | null;
+  imageUrl?: string | null;
+  isLiveScraped?: boolean;
+  isAlcohol?: boolean;
   specs?: DealSpecs;
   macros?: DealMacros;
+}
+
+export interface Flyer {
+  id: string;
+  supermarket: string;
+  chainKey: string;
+  country: string;
+  title: string;
+  validFrom?: string | null;
+  validUntil: string;
+  dateLabel: string;
+  coverImage?: string | null;
+  pageImages: string[];
+  pageCount: number;
+  flyerUrl: string;
+  officialUrl?: string;
+  source?: string;
+}
+
+export interface RegionFlyersPayload {
+  region: string;
+  country?: string;
+  currency: string;
+  generatedAt: string;
+  flyers: Flyer[];
+  deals: Deal[];
 }
 
 export interface RecipeIngredient {

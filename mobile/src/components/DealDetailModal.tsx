@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import React from 'react';
 import {
   Alert,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -14,11 +15,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatMoney } from '@/config';
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
-import type { Deal } from '@/types';
+import type { Deal, Flyer } from '@/types';
 
 interface DealDetailModalProps {
   deal: Deal | null;
   currency: string;
+  matchingFlyer?: Flyer | null;
+  onOpenInAppFlyer?: (flyer: Flyer) => void;
   onClose: () => void;
 }
 
@@ -47,20 +50,38 @@ function MacroBar({
   );
 }
 
-export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProps) {
+export function DealDetailModal({
+  deal,
+  currency,
+  matchingFlyer,
+  onOpenInAppFlyer,
+  onClose,
+}: DealDetailModalProps) {
   const insets = useSafeAreaInsets();
 
   if (!deal) return null;
 
   const storeSticker = getStoreStickerStyle(deal.supermarket);
   const savedAmount = Math.max(0, deal.originalPrice - deal.salePrice);
+  const flyerLink = deal.flyerUrl || deal.sourceUrl || matchingFlyer?.flyerUrl || '';
+  const hasInAppPages = Boolean(matchingFlyer && matchingFlyer.pageImages.length > 0 && onOpenInAppFlyer);
 
-  const handleOpenFlyer = async () => {
-    if (!deal.sourceUrl) {
+  const handleOpenExternalFlyer = async () => {
+    const targetUrl = deal.sourceUrl || flyerLink;
+    if (!targetUrl) {
       Alert.alert('No Flyer Link', 'No direct flyer URL was provided for this item.');
       return;
     }
-    await WebBrowser.openBrowserAsync(deal.sourceUrl);
+    await WebBrowser.openBrowserAsync(targetUrl);
+  };
+
+  const handlePrimaryFlyerPress = async () => {
+    if (hasInAppPages && matchingFlyer && onOpenInAppFlyer) {
+      onClose();
+      onOpenInAppFlyer(matchingFlyer);
+      return;
+    }
+    await handleOpenExternalFlyer();
   };
 
   return (
@@ -111,6 +132,25 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
+            {deal.imageUrl ? (
+              <View style={[styles.productImageCard, STICKER_CARD]}>
+                <Image
+                  source={{ uri: deal.imageUrl }}
+                  style={styles.productImage}
+                  resizeMode="contain"
+                />
+                {deal.isLiveScraped ? (
+                  <View style={[styles.liveChip, STICKER_SM]}>
+                    <Text style={styles.liveChipText}>LIVE OFFER</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : deal.isLiveScraped ? (
+              <View style={[styles.liveInlineBadge, STICKER_SM]}>
+                <Text style={styles.liveChipText}>LIVE FLYER OFFER</Text>
+              </View>
+            ) : null}
+
             <Text style={styles.itemTitle}>{deal.item}</Text>
             <Text style={styles.brandSub}>
               {deal.specs?.brand ? `${deal.specs.brand} · ` : ''}
@@ -212,19 +252,38 @@ export function DealDetailModal({ deal, currency, onClose }: DealDetailModalProp
           </ScrollView>
 
           <View style={styles.footer}>
-            <Pressable
-              onPress={handleOpenFlyer}
-              style={[
-                styles.flyerBtn,
-                STICKER_CARD,
-                !deal.sourceUrl && styles.flyerBtnDisabled,
-              ]}>
-              <Ionicons name="newspaper-outline" size={20} color={SnitchTheme.ink} />
-              <Text style={styles.flyerBtnText}>
-                {deal.sourceUrl ? `View ${deal.supermarket} flyer` : 'No flyer link'}
-              </Text>
-              <Ionicons name="open-outline" size={18} color={SnitchTheme.ink} />
-            </Pressable>
+            <View style={styles.footerRow}>
+              <Pressable
+                onPress={handlePrimaryFlyerPress}
+                style={[
+                  styles.flyerBtn,
+                  STICKER_CARD,
+                  !hasInAppPages && !flyerLink && styles.flyerBtnDisabled,
+                ]}>
+                <Ionicons name="newspaper-outline" size={20} color={SnitchTheme.ink} />
+                <Text style={styles.flyerBtnText} numberOfLines={1}>
+                  {hasInAppPages && matchingFlyer
+                    ? `Browse ${deal.supermarket} flyer (${matchingFlyer.pageCount}p)`
+                    : flyerLink
+                      ? `View ${deal.supermarket} flyer`
+                      : 'No flyer link'}
+                </Text>
+                <Ionicons
+                  name={hasInAppPages ? 'layers-outline' : 'open-outline'}
+                  size={18}
+                  color={SnitchTheme.ink}
+                />
+              </Pressable>
+
+              {hasInAppPages && (deal.sourceUrl || flyerLink) ? (
+                <Pressable
+                  onPress={handleOpenExternalFlyer}
+                  style={[styles.extBtn, STICKER_CARD]}
+                  hitSlop={6}>
+                  <Ionicons name="open-outline" size={20} color={SnitchTheme.ink} />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
         </View>
       </View>
@@ -274,6 +333,42 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     paddingBottom: 20,
+  },
+  productImageCard: {
+    height: 168,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 12,
+    marginBottom: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  productImage: {
+    width: '100%',
+    height: '100%',
+  },
+  liveChip: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  liveInlineBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 8,
+  },
+  liveChipText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    color: SnitchTheme.ink,
   },
   itemTitle: {
     fontSize: 24,
@@ -433,14 +528,29 @@ const styles = StyleSheet.create({
   footer: {
     paddingTop: 10,
   },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   flyerBtn: {
+    flex: 1,
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
     height: 54,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
+  },
+  extBtn: {
+    width: 54,
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   flyerBtnDisabled: {
     opacity: 0.5,

@@ -37,6 +37,7 @@ from google.genai import types  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
+FLYERS_DIR = DATA_DIR / "flyers"
 CONFIG_PATH = DATA_DIR / "config.json"
 PREFS_PATH = DATA_DIR / "user_preferences.json"
 OUTPUT_PATH = DATA_DIR / "latest.json"
@@ -148,6 +149,45 @@ def should_run_today(frequency: str) -> bool:
     if freq == "twice_weekly":
         return weekday in (0, 3)  # Monday & Thursday
     return weekday == 0  # Weekly on Monday
+
+
+def load_flyer_context_for_stores(supermarkets: list[str]) -> str:
+    """Summarize pre-scraped live weekly flyers and deals for the user's stores."""
+    if not FLYERS_DIR.exists() or not supermarkets:
+        return ""
+    wanted = [s.strip().lower() for s in supermarkets if s.strip()]
+    flyer_lines: list[str] = []
+    deal_lines: list[str] = []
+
+    for json_file in sorted(FLYERS_DIR.glob("*.json")):
+        if json_file.name == "manifest.json":
+            continue
+        try:
+            data = json.loads(json_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for f in data.get("flyers", []):
+            store = str(f.get("supermarket", "")).lower()
+            if any(w in store or store in w for w in wanted):
+                flyer_lines.append(
+                    f"- {f.get('supermarket')}: {f.get('title')} ({f.get('dateLabel')}) -> {f.get('flyerUrl')}"
+                )
+        for d in data.get("deals", []):
+            if not d.get("isLiveScraped"):
+                continue
+            store = str(d.get("supermarket", "")).lower()
+            if any(w in store or store in w for w in wanted):
+                deal_lines.append(
+                    f"- [{d.get('supermarket')}] {d.get('item')}: {d.get('currency', '')} {d.get('salePrice')} "
+                    f"(was {d.get('originalPrice')}, -{d.get('discountPercent')}%) valid {d.get('validUntil')}"
+                )
+
+    sections: list[str] = []
+    if flyer_lines:
+        sections.append("Verified active weekly flyers:\n" + "\n".join(flyer_lines[:15]))
+    if deal_lines:
+        sections.append("Pre-scraped live discounts:\n" + "\n".join(deal_lines[:24]))
+    return "\n\n".join(sections)
 
 
 def extract_json_object(raw_text: str) -> dict:
@@ -290,6 +330,8 @@ async def run_agent(config: dict, prefs: dict) -> DealsPayload:
     ) or "None"
     explore_candidates = ", ".join(prefs.get("explorationCandidates", [])[:6]) or "Japanese, Korean BBQ, Moroccan"
     goals_str = ", ".join(prefs.get("goals", [])) or "Cut grocery bill & minimize waste"
+    flyer_context = load_flyer_context_for_stores(config.get("supermarkets", []))
+    flyer_block = f"\n{flyer_context}\n" if flyer_context else ""
 
     prompt = (
         f"Today's date (UTC) is {today_str}.\n"
@@ -300,7 +342,8 @@ async def run_agent(config: dict, prefs: dict) -> DealsPayload:
         f"User goals: {goals_str}.\n"
         f"Top-weighted liked tags: {top_tags}.\n"
         f"Avoided / disliked tags: {avoid_tags}.\n"
-        f"Exploration Wildcard candidates (novel cuisines to introduce): {explore_candidates}.\n\n"
+        f"Exploration Wildcard candidates (novel cuisines to introduce): {explore_candidates}.\n"
+        f"{flyer_block}\n"
         "Find current weekly supermarket deals in this area using google_search and inspect "
         "relevant offer URLs with url_context. Populate specs and macros per 100g for every deal, "
         "then generate an 80/20 Explore-vs-Exploit batch of 5 genuinely varied, real recipes "

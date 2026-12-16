@@ -30,9 +30,10 @@ import {
   recordRecipeSwipe,
   undoRecipeSwipe,
 } from '@/services/mealEngine';
+import { fetchFlyersAndDeals } from '@/services/flyers';
 import { DEFAULT_USER_PROFILE, getUserProfile, saveUserProfile } from '@/services/profile';
 import {
-  fetchLatestDeals,
+  fetchConfig,
   getSavedGitHubToken,
   saveUserPreferencesSnapshot,
 } from '@/storage';
@@ -84,14 +85,27 @@ export default function RecipesScreen() {
       setRefreshing(true);
     }
     try {
-      const [result, savedCustom, savedLoved, userProf, swipeSig] = await Promise.all([
-        fetchLatestDeals(),
+      const [cfg, savedCustom, savedLoved, userProf, swipeSig] = await Promise.all([
+        fetchConfig(),
         getSavedCustomRecipes(),
         getLovedRecipes(),
         getUserProfile(),
         getSwipeSignals(),
       ]);
-      setPayload(result.payload);
+      const flyersRes = await fetchFlyersAndDeals(cfg, {
+        forceRefresh: isRefresh,
+        includeAlcohol: userProf.alcoholOffersUnlocked,
+      });
+
+      const resolvedPayload: DealsPayload = {
+        generatedAt: flyersRes.generatedAt,
+        location: { city: cfg.city, postalCode: cfg.postalCode },
+        currency: cfg.currency || flyersRes.currency,
+        summary: `Using ${flyersRes.deals.length} deals across ${flyersRes.flyers.length} flyers.`,
+        deals: flyersRes.deals,
+        recipes: flyersRes.recipes,
+      };
+      setPayload(resolvedPayload);
       setCustomRecipes(savedCustom);
       setLovedRecipes(savedLoved);
       setProfile(userProf);
@@ -99,8 +113,8 @@ export default function RecipesScreen() {
       signalsRef.current = swipeSig;
 
       const initialDeck = buildPersonalizedMealDeck(
-        result.payload.deals,
-        result.payload.recipes,
+        resolvedPayload.deals,
+        resolvedPayload.recipes,
         savedCustom,
         userProf.foodLikes,
         userProf.goals,

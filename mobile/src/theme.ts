@@ -41,17 +41,48 @@ export const STICKER_SM: ViewStyle = {
 };
 
 export const STORE_STICKER_STYLES: Record<string, { bg: string; text: string }> = {
+  Migros: { bg: '#FF7A00', text: '#FFFFFF' },
+  Coop: { bg: '#FF5A1F', text: '#FFFFFF' },
+  Denner: { bg: '#E11D48', text: '#FFFFFF' },
+  Volg: { bg: '#FACC15', text: '#070924' },
+  Spar: { bg: '#16A34A', text: '#FFFFFF' },
+  Manor: { bg: '#1E293B', text: '#FFFFFF' },
+  "Otto's": { bg: '#F97316', text: '#FFFFFF' },
   Lidl: { bg: '#FFE500', text: '#070924' },
   Aldi: { bg: '#38BDF8', text: '#070924' },
   Mercadona: { bg: '#D2FF00', text: '#070924' },
   Carrefour: { bg: '#D5CEFF', text: '#070924' },
   Dia: { bg: '#FF4D8D', text: '#FFFFFF' },
   Alcampo: { bg: '#FDBA74', text: '#070924' },
+  Eroski: { bg: '#EF4444', text: '#FFFFFF' },
+  Consum: { bg: '#FB923C', text: '#070924' },
+  Bonpreu: { bg: '#EA580C', text: '#FFFFFF' },
+  Caprabo: { bg: '#F87171', text: '#FFFFFF' },
+  Condis: { bg: '#60A5FA', text: '#070924' },
+  Covirán: { bg: '#84CC16', text: '#070924' },
+  Ahorramás: { bg: '#DC2626', text: '#FFFFFF' },
+  'E.Leclerc': { bg: '#38BDF8', text: '#070924' },
+  Intermarché: { bg: '#F43F5E', text: '#FFFFFF' },
+  Auchan: { bg: '#FB7185', text: '#FFFFFF' },
+  'Super U': { bg: '#3B82F6', text: '#FFFFFF' },
+  Monoprix: { bg: '#EC4899', text: '#FFFFFF' },
+  Netto: { bg: '#FDE047', text: '#070924' },
+  Picard: { bg: '#93C5FD', text: '#070924' },
+  Rewe: { bg: '#EF4444', text: '#FFFFFF' },
+  Edeka: { bg: '#FACC15', text: '#070924' },
+  Penny: { bg: '#DC2626', text: '#FFFFFF' },
+  Kaufland: { bg: '#F43F5E', text: '#FFFFFF' },
+  Tesco: { bg: '#2563EB', text: '#FFFFFF' },
+  "Sainsbury's": { bg: '#F97316', text: '#FFFFFF' },
+  Walmart: { bg: '#38BDF8', text: '#070924' },
 };
 
 export function getStoreStickerStyle(store: string): { bg: string; text: string } {
-  const key = Object.keys(STORE_STICKER_STYLES).find(
-    (k) => k.toLowerCase() === store.trim().toLowerCase()
+  const norm = store.trim().toLowerCase();
+  const exact = Object.keys(STORE_STICKER_STYLES).find((k) => k.toLowerCase() === norm);
+  if (exact) return STORE_STICKER_STYLES[exact];
+  const prefixMatch = Object.keys(STORE_STICKER_STYLES).find(
+    (k) => norm.includes(k.toLowerCase()) || k.toLowerCase().includes(norm)
   );
-  return key ? STORE_STICKER_STYLES[key] : { bg: '#D5CEFF', text: '#070924' };
+  return prefixMatch ? STORE_STICKER_STYLES[prefixMatch] : { bg: '#D5CEFF', text: '#070924' };
 }
