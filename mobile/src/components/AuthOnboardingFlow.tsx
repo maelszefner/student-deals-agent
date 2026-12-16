@@ -62,6 +62,7 @@ import {
 } from '@/services/profile';
 import {
   getSavedGitHubToken,
+  registerForPushNotificationsAsync,
   saveConfig,
   saveUserPreferencesSnapshot,
   setOnboardingCompleted,
@@ -82,6 +83,7 @@ export type FlowStep =
   | 'radarMap'
   | 'radarStores'
   | 'frequency'
+  | 'notifications'
   | 'handoff';
 
 const ONBOARDING_STEPS: FlowStep[] = [
@@ -95,6 +97,7 @@ const ONBOARDING_STEPS: FlowStep[] = [
   'radarMap',
   'radarStores',
   'frequency',
+  'notifications',
   'login',
 ];
 
@@ -150,7 +153,7 @@ interface AuthOnboardingFlowProps {
   initialProfile?: UserProfile;
   initialConfig?: UserConfig;
   startStep?: FlowStep;
-  mode?: 'onboarding' | 'radarOnly' | 'foodLikesOnly';
+  mode?: 'onboarding' | 'radarOnly' | 'foodLikesOnly' | 'countryOnly' | 'frequencyOnly';
   onComplete: (profile: UserProfile, config: UserConfig) => void;
   onDismiss?: () => void;
 }
@@ -169,6 +172,9 @@ export function AuthOnboardingFlow({
   const seedConfig = initialConfig ?? DEFAULT_CONFIG;
   const isRadarOnly = mode === 'radarOnly' || (startStep === 'radarMap' && Boolean(onDismiss));
   const isFoodLikesOnly = mode === 'foodLikesOnly';
+  const isCountryOnly = mode === 'countryOnly';
+  const isFrequencyOnly = mode === 'frequencyOnly';
+  const isSettingsSubflow = isRadarOnly || isFoodLikesOnly || isCountryOnly || isFrequencyOnly;
 
   const [step, setStep] = useState<FlowStep>(startStep);
   const [loginIntent, setLoginIntent] = useState<'signin' | 'signup'>('signup');
@@ -215,6 +221,8 @@ export function AuthOnboardingFlow({
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
   const [currency, setCurrency] = useState<UserConfig['currency']>(seedConfig.currency || 'EUR');
   const [frequency, setFrequency] = useState<ScheduleFrequency>(seedConfig.frequency || 'weekly');
+  const [expoPushToken, setExpoPushToken] = useState<string>(seedConfig.expoPushToken || '');
+  const [notifBusy, setNotifBusy] = useState(false);
   const [center, setCenter] = useState<{ lat: number; lon: number }>({
     lat: seedConfig.latitude ?? 40.4289,
     lon: seedConfig.longitude ?? -3.7089,
@@ -304,6 +312,8 @@ export function AuthOnboardingFlow({
       setRadiusKm(seedConfig.radiusKm || 5);
       setCurrency(seedConfig.currency || 'EUR');
       setFrequency(seedConfig.frequency || 'weekly');
+      setExpoPushToken(seedConfig.expoPushToken || '');
+      setNotifBusy(false);
       setCenter({
         lat: seedConfig.latitude ?? 40.4289,
         lon: seedConfig.longitude ?? -3.7089,
@@ -446,7 +456,7 @@ export function AuthOnboardingFlow({
 
   const goBack = () => {
     setErrorMsg(null);
-    if (isFoodLikesOnly) {
+    if (isFoodLikesOnly || isCountryOnly || isFrequencyOnly) {
       onDismiss?.();
       return;
     }
@@ -463,7 +473,7 @@ export function AuthOnboardingFlow({
       if (loginIntent === 'signin') {
         navigateStep('splash', -1);
       } else {
-        navigateStep('frequency', -1);
+        navigateStep('notifications', -1);
       }
       return;
     }
@@ -479,6 +489,7 @@ export function AuthOnboardingFlow({
       'radarMap',
       'radarStores',
       'frequency',
+      'notifications',
       'login',
     ];
     const idx = order.indexOf(step);
@@ -697,7 +708,7 @@ export function AuthOnboardingFlow({
     };
   }, [step]);
 
-  const handleConfirmCountry = (chosen?: CountryOption) => {
+  const handleConfirmCountry = async (chosen?: CountryOption) => {
     const valid = chosen ?? findExactCountry(countryInput);
     if (!valid) {
       setErrorMsg('Pick a valid country from the suggestions.');
@@ -709,7 +720,35 @@ export function AuthOnboardingFlow({
     setErrorMsg(null);
     setCountryInput(valid.name);
     setCurrency(valid.currency);
-    setWeeklySpend(getWeeklySpendProfile(valid.currency).defaultValue);
+    const scaledSpend = getWeeklySpendProfile(valid.currency).defaultValue;
+    setWeeklySpend(scaledSpend);
+
+    if (isCountryOnly) {
+      setSaving(true);
+      try {
+        const nextProfile: UserProfile = {
+          ...seedProfile,
+          isSignedIn: true,
+          weeklySpend: scaledSpend,
+        };
+        const nextConfig: UserConfig = {
+          ...seedConfig,
+          country: valid.name,
+          currency: valid.currency,
+          updatedAt: new Date().toISOString(),
+        };
+        await saveUserProfile(nextProfile);
+        const pat = await getSavedGitHubToken();
+        await saveConfig(nextConfig, pat);
+        onComplete(nextProfile, nextConfig);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Could not update country & currency.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     setResolvedLocation({
       city: valid.defaultCity,
       postalCode: '',
@@ -897,6 +936,23 @@ export function AuthOnboardingFlow({
     setCustomStore('');
   };
 
+  const handleEnableNotificationsStep = async () => {
+    setNotifBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await registerForPushNotificationsAsync();
+      if (res.token) {
+        setExpoPushToken(res.token);
+      }
+    } catch {
+      // Proceed even if device/emulator doesn't support push tokens
+    } finally {
+      setNotifBusy(false);
+      setLoginIntent('signup');
+      navigateStep('login', 1);
+    }
+  };
+
   const handleFinishAll = async (authOverride?: {
     authProvider: UserProfile['authProvider'];
     email: string;
@@ -905,57 +961,68 @@ export function AuthOnboardingFlow({
     setErrorMsg(null);
     try {
       const resolvedGoals = goals.length > 0 ? goals : [activeReward.label];
-      const nextProfile: UserProfile = isFoodLikesOnly
-        ? {
-            ...seedProfile,
-            isSignedIn: true,
-            foodLikes,
-          }
-        : isRadarOnly
+      const nextProfile: UserProfile =
+        isFoodLikesOnly
           ? {
               ...seedProfile,
               isSignedIn: true,
-            }
-          : {
-              isSignedIn: true,
-              authProvider: authOverride?.authProvider ?? authProvider,
-              email: authOverride?.email ?? emailInput.trim(),
-              name: name.trim() || 'Student Chef',
-              birthDay,
-              birthMonth,
-              birthYear,
-              alcoholOffersUnlocked: isAdult,
-              weeklySpend,
-              goals: resolvedGoals,
               foodLikes,
-            };
+            }
+          : isRadarOnly || isFrequencyOnly
+            ? {
+                ...seedProfile,
+                isSignedIn: true,
+              }
+            : {
+                isSignedIn: true,
+                authProvider: authOverride?.authProvider ?? authProvider,
+                email: authOverride?.email ?? emailInput.trim(),
+                name: name.trim() || 'Student Chef',
+                birthDay,
+                birthMonth,
+                birthYear,
+                alcoholOffersUnlocked: isAdult,
+                weeklySpend,
+                goals: resolvedGoals,
+                foodLikes,
+              };
 
-      const nextConfig: UserConfig = {
-        ...seedConfig,
-        city: resolvedLocation.city || locationQuery.trim() || seedConfig.city,
-        postalCode: resolvedLocation.postalCode || seedConfig.postalCode,
-        country: resolvedLocation.country || seedConfig.country,
-        currency,
-        frequency,
-        radiusKm,
-        latitude: center.lat,
-        longitude: center.lon,
-        supermarkets: selectedStores,
-        updatedAt: new Date().toISOString(),
-      };
+      const nextConfig: UserConfig = isFrequencyOnly
+        ? {
+            ...seedConfig,
+            frequency,
+            updatedAt: new Date().toISOString(),
+          }
+        : {
+            ...seedConfig,
+            city: resolvedLocation.city || locationQuery.trim() || seedConfig.city,
+            postalCode: resolvedLocation.postalCode || seedConfig.postalCode,
+            country: resolvedLocation.country || seedConfig.country,
+            currency,
+            frequency,
+            expoPushToken: expoPushToken || seedConfig.expoPushToken,
+            radiusKm,
+            latitude: center.lat,
+            longitude: center.lon,
+            supermarkets: selectedStores,
+            updatedAt: new Date().toISOString(),
+          };
 
       await saveUserProfile(nextProfile, true);
-      const updatedSignals = !isRadarOnly
-        ? await reconcileDeselectedFoodLikes(seedProfile.foodLikes, nextProfile.foodLikes)
-        : await getSwipeSignals();
+      const updatedSignals =
+        !isRadarOnly && !isFrequencyOnly
+          ? await reconcileDeselectedFoodLikes(seedProfile.foodLikes, nextProfile.foodLikes)
+          : await getSwipeSignals();
       const pat = await getSavedGitHubToken();
       await saveConfig(nextConfig, pat);
-      const prefsPayload = buildUserPreferencesPayload(
-        nextProfile.foodLikes,
-        nextProfile.goals,
-        updatedSignals
-      );
-      await saveUserPreferencesSnapshot(prefsPayload, pat);
+      if (!isRadarOnly && !isFrequencyOnly) {
+        const prefsPayload = buildUserPreferencesPayload(
+          nextProfile.foodLikes,
+          nextProfile.goals,
+          updatedSignals
+        );
+        await saveUserPreferencesSnapshot(prefsPayload, pat);
+      }
       await setOnboardingCompleted(true);
       onComplete(nextProfile, nextConfig);
     } catch (err) {
@@ -966,7 +1033,12 @@ export function AuthOnboardingFlow({
   };
 
   const topHeader = (showProgress: boolean) => {
-    if (isFoodLikesOnly) {
+    if (isFoodLikesOnly || isCountryOnly || isFrequencyOnly) {
+      const pillLabel = isFoodLikesOnly
+        ? 'Meal Preferences'
+        : isCountryOnly
+          ? 'Country & Currency'
+          : 'Drop Schedule';
       return (
         <View style={styles.topNavRow}>
           <Pressable
@@ -977,7 +1049,7 @@ export function AuthOnboardingFlow({
           </Pressable>
 
           <View style={[styles.radarHeaderPill, STICKER_SM]}>
-            <Text style={styles.radarHeaderPillText}>Meal Preferences</Text>
+            <Text style={styles.radarHeaderPillText}>{pillLabel}</Text>
           </View>
 
           <View style={{ width: 40 }} />
@@ -1457,7 +1529,7 @@ export function AuthOnboardingFlow({
                       autoFocus
                       autoCorrect={false}
                       returnKeyType="done"
-                      onSubmitEditing={() => handleConfirmCountry()}
+                      onSubmitEditing={() => void handleConfirmCountry()}
                       style={styles.countryInputField}
                     />
                     {matchedCountry ? (
@@ -1535,18 +1607,25 @@ export function AuthOnboardingFlow({
                 </View>
 
                 <Pressable
-                  onPress={() => handleConfirmCountry()}
+                  onPress={() => void handleConfirmCountry()}
+                  disabled={saving}
                   style={[
                     styles.btnLimeFull,
                     STICKER_CARD,
                     { flexShrink: 0, marginTop: 2 },
                     !matchedCountry && styles.btnDisabled,
                   ]}>
-                  <Text style={styles.btnPillText}>
-                    {matchedCountry
-                      ? `Continue · ${matchedCountry.flag} ${matchedCountry.currency}`
-                      : 'Select a valid country'}
-                  </Text>
+                  {saving ? (
+                    <ActivityIndicator color={SnitchTheme.ink} />
+                  ) : (
+                    <Text style={styles.btnPillText}>
+                      {matchedCountry
+                        ? isCountryOnly
+                          ? `Save · ${matchedCountry.flag} ${matchedCountry.currency}`
+                          : `Continue · ${matchedCountry.flag} ${matchedCountry.currency}`
+                        : 'Select a valid country'}
+                    </Text>
+                  )}
                 </Pressable>
               </View>
             ) : null}
@@ -2228,11 +2307,83 @@ export function AuthOnboardingFlow({
 
                 <Pressable
                   onPress={() => {
+                    if (isFrequencyOnly) {
+                      void handleFinishAll();
+                    } else {
+                      navigateStep('notifications', 1);
+                    }
+                  }}
+                  disabled={saving}
+                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 8 }]}>
+                  {saving ? (
+                    <ActivityIndicator color={SnitchTheme.ink} />
+                  ) : (
+                    <Text style={styles.btnPillText}>
+                      {isFrequencyOnly ? 'Save drop schedule' : 'Next: Deal alerts →'}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* STEP 8D: PUSH NOTIFICATIONS PERMISSION SCREEN */}
+            {step === 'notifications' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <View style={styles.centeredStepBody}>
+                  <View style={[styles.notifHeroBadge, STICKER_CARD]}>
+                    <Ionicons name="notifications" size={38} color={SnitchTheme.ink} />
+                  </View>
+
+                  <Text style={styles.kicker}>Never miss a drop</Text>
+                  <Text style={styles.headline}>We need a way to</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>reach you</Text>
+                  </View>
+                  <Text style={[styles.subExplain, { textAlign: 'center', marginTop: 10 }]}>
+                    When we find a banger discount at your supermarkets, we’ll ping you right away.
+                  </Text>
+
+                  <View style={[styles.notifPerksCard, STICKER_CARD]}>
+                    <View style={styles.notifPerkRow}>
+                      <Ionicons name="flash" size={18} color={SnitchTheme.ink} />
+                      <Text style={styles.notifPerkText}>
+                        Instant alerts when -40%+ deals drop
+                      </Text>
+                    </View>
+                    <View style={styles.notifPerkRow}>
+                      <Ionicons name="calendar-outline" size={18} color={SnitchTheme.ink} />
+                      <Text style={styles.notifPerkText}>
+                        Matches your chosen drop schedule
+                      </Text>
+                    </View>
+                    <View style={styles.notifPerkRow}>
+                      <Ionicons name="shield-checkmark-outline" size={18} color={SnitchTheme.ink} />
+                      <Text style={styles.notifPerkText}>
+                        Zero spam — grocery savings only
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => void handleEnableNotificationsStep()}
+                  disabled={notifBusy}
+                  style={[styles.btnLimeFull, STICKER_CARD]}>
+                  {notifBusy ? (
+                    <ActivityIndicator color={SnitchTheme.ink} />
+                  ) : (
+                    <Text style={styles.btnPillText}>Enable notifications</Text>
+                  )}
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
                     setLoginIntent('signup');
                     navigateStep('login', 1);
                   }}
-                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 8 }]}>
-                  <Text style={styles.btnPillText}>Next: Save my setup →</Text>
+                  style={[styles.skipLink, { marginTop: 8 }]}>
+                  <Text style={styles.skipLinkText}>Not now</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -2870,6 +3021,34 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: SnitchTheme.muted,
     textDecorationLine: 'underline',
+  },
+  notifHeroBadge: {
+    width: 82,
+    height: 82,
+    borderRadius: 28,
+    backgroundColor: SnitchTheme.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  notifPerksCard: {
+    width: '100%',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 24,
+    padding: 16,
+    gap: 12,
+    marginTop: 18,
+  },
+  notifPerkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  notifPerkText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
   },
   receiptOuter: {
     flex: 1,

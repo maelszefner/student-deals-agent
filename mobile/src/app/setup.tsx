@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Updates from 'expo-updates';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,16 +14,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
-import {
-  CURRENCY_OPTIONS,
-  DEFAULT_CONFIG,
-  GITHUB_OWNER,
-  GITHUB_REPO,
-  PRESET_SUPERMARKETS,
-  RADIUS_OPTIONS,
-} from '@/config';
+import { AuthOnboardingFlow, type FlowStep } from '@/components/AuthOnboardingFlow';
+import { DEFAULT_CONFIG, GITHUB_OWNER, GITHUB_REPO } from '@/config';
 import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
+import { supabase } from '@/lib/supabase';
+import { sendPasswordReset } from '@/services/auth';
+import { hydrateAllFromCloud } from '@/services/cloudSync';
 import {
   DEFAULT_USER_PROFILE,
   FOOD_LIKE_OPTIONS,
@@ -29,8 +27,6 @@ import {
   getUserProfile,
   signOutUser,
 } from '@/services/profile';
-import { supabase } from '@/lib/supabase';
-import { hydrateAllFromCloud } from '@/services/cloudSync';
 import {
   checkOtaUpdateAsync,
   fetchConfig,
@@ -43,30 +39,45 @@ import {
 import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { ScheduleFrequency, UserConfig, UserProfile } from '@/types';
 
-const FREQUENCY_OPTIONS: Array<{ value: ScheduleFrequency; label: string; hint: string }> = [
-  { value: 'daily', label: 'Daily', hint: 'Every day' },
-  { value: 'twice_weekly', label: '2x / wk', hint: 'Mon & Thu' },
-  { value: 'weekly', label: 'Weekly', hint: 'Mondays' },
-];
+const ADMIN_EMAIL = 'maelszefner@gmail.com';
+
+const FREQUENCY_LABEL: Record<ScheduleFrequency, string> = {
+  daily: 'Every day (Daily drops)',
+  twice_weekly: 'Twice a week (Mon & Thu)',
+  weekly: 'Once a week (Mondays)',
+};
 
 export default function SetupScreen() {
   const insets = useSafeAreaInsets();
   const { handleScroll } = useTabBarVisibility();
   const [config, setConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
-  const [customMarket, setCustomMarket] = useState('');
   const [githubToken, setGithubToken] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [syncingCloud, setSyncingCloud] = useState(false);
-  const [cloudSessionEmail, setCloudSessionEmail] = useState<string | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
   const [triggering, setTriggering] = useState(false);
   const [checkingOta, setCheckingOta] = useState(false);
+  const [cloudSessionEmail, setCloudSessionEmail] = useState<string | null>(null);
+
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+
   const [flowModal, setFlowModal] = useState<{
     visible: boolean;
-    startStep: 'splash' | 'name' | 'radarMap' | 'foodLikes';
+    startStep: FlowStep;
+    mode: 'onboarding' | 'radarOnly' | 'foodLikesOnly' | 'countryOnly' | 'frequencyOnly';
     locked: boolean;
-  }>({ visible: false, startStep: 'radarMap', locked: false });
+  }>({
+    visible: false,
+    startStep: 'radarMap',
+    mode: 'radarOnly',
+    locked: false,
+  });
+
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -97,41 +108,21 @@ export default function SetupScreen() {
     };
   }, []);
 
-  const allMarkets = Array.from(new Set([...PRESET_SUPERMARKETS, ...config.supermarkets]));
-
-  const toggleMarket = (market: string) => {
-    setConfig((prev) => {
-      const exists = prev.supermarkets.includes(market);
-      const next = exists
-        ? prev.supermarkets.filter((m) => m !== market)
-        : [...prev.supermarkets, market];
-      const nextConfig = { ...prev, supermarkets: next, updatedAt: new Date().toISOString() };
-      void saveConfig(nextConfig);
-      return nextConfig;
-    });
-  };
-
-  const addCustomMarket = () => {
-    const cleaned = customMarket.trim();
-    if (!cleaned) return;
-    if (!config.supermarkets.includes(cleaned)) {
-      const nextConfig = {
-        ...config,
-        supermarkets: [...config.supermarkets, cleaned],
-        updatedAt: new Date().toISOString(),
-      };
-      setConfig(nextConfig);
-      void saveConfig(nextConfig);
-    }
-    setCustomMarket('');
-  };
+  const activeEmail = (cloudSessionEmail || profile.email || '').trim().toLowerCase();
+  const isAdmin = activeEmail === ADMIN_EMAIL;
 
   const handleEnablePush = async () => {
     try {
       const result = await registerForPushNotificationsAsync();
       if (result.token) {
-        setConfig((prev) => ({ ...prev, expoPushToken: result.token! }));
-        setStatusBanner({ type: 'success', text: result.message });
+        const nextConfig: UserConfig = {
+          ...config,
+          expoPushToken: result.token,
+          updatedAt: new Date().toISOString(),
+        };
+        setConfig(nextConfig);
+        await saveConfig(nextConfig, githubToken);
+        setStatusBanner({ type: 'success', text: 'Push alerts enabled and synced!' });
       } else {
         setStatusBanner({ type: 'info', text: result.message });
       }
@@ -143,80 +134,67 @@ export default function SetupScreen() {
     }
   };
 
-  const handleSave = async () => {
-    if (!config.city.trim() || !config.postalCode.trim()) {
-      setStatusBanner({ type: 'error', text: 'Enter both your city and postal code.' });
+  const handleUpdatePassword = async () => {
+    if (newPassword.length < 6) {
+      setStatusBanner({ type: 'error', text: 'Password must be at least 6 characters.' });
       return;
     }
-    if (config.supermarkets.length === 0) {
-      setStatusBanner({ type: 'error', text: 'Select at least one nearby supermarket.' });
+    if (newPassword !== confirmPassword) {
+      setStatusBanner({ type: 'error', text: 'Passwords do not match.' });
       return;
     }
 
-    setSaving(true);
+    setUpdatingPassword(true);
     setStatusBanner(null);
     try {
-      await saveGitHubToken(githubToken);
-      const result = await saveConfig(
-        {
-          ...config,
-          city: config.city.trim(),
-          postalCode: config.postalCode.trim(),
-          country: config.country.trim() || 'Spain',
-        },
-        githubToken
-      );
-      setStatusBanner({
-        type: result.syncedToGitHub ? 'success' : 'info',
-        text: result.message,
-      });
-    } catch (error) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        setStatusBanner({
+          type: 'error',
+          text: 'Sign in with a Supabase cloud account first to update your password.',
+        });
+        return;
+      }
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        throw new Error(error.message);
+      }
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPasswordForm(false);
+      setStatusBanner({ type: 'success', text: 'Password updated successfully!' });
+    } catch (err) {
       setStatusBanner({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Could not save settings.',
+        text: err instanceof Error ? err.message : 'Could not update password.',
       });
     } finally {
-      setSaving(false);
+      setUpdatingPassword(false);
     }
   };
 
-  const handleTriggerCloudAgent = async () => {
-    setTriggering(true);
+  const handleSendPasswordReset = async () => {
+    const targetEmail = cloudSessionEmail || profile.email;
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setStatusBanner({ type: 'error', text: 'No account email found to send a reset link.' });
+      return;
+    }
+    setUpdatingPassword(true);
     setStatusBanner(null);
     try {
-      await saveGitHubToken(githubToken);
-      await triggerWorkflowRun(githubToken);
+      await sendPasswordReset(targetEmail);
       setStatusBanner({
         type: 'success',
-        text: 'Cloud agent triggered on GitHub Actions! Refresh Deals in ~1-2 minutes.',
+        text: `Password reset link sent to ${targetEmail}.`,
       });
-    } catch (error) {
+    } catch (err) {
       setStatusBanner({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to trigger workflow.',
+        text: err instanceof Error ? err.message : 'Failed to send reset link.',
       });
     } finally {
-      setTriggering(false);
+      setUpdatingPassword(false);
     }
-  };
-
-  const handleCheckOta = async () => {
-    setCheckingOta(true);
-    try {
-      const msg = await checkOtaUpdateAsync();
-      setStatusBanner({ type: 'info', text: msg });
-    } catch (error) {
-      setStatusBanner({
-        type: 'error',
-        text: error instanceof Error ? error.message : 'OTA update check failed.',
-      });
-    } finally {
-      setCheckingOta(false);
-    }
-  };
-
-  const handleReplayOnboarding = () => {
-    setFlowModal({ visible: true, startStep: 'name', locked: false });
   };
 
   const handleCloudSync = async () => {
@@ -264,7 +242,12 @@ export default function SetupScreen() {
               setCloudSessionEmail(null);
               setProfile((prev) => ({ ...prev, isSignedIn: false }));
               setStatusBanner(null);
-              setFlowModal({ visible: true, startStep: 'splash', locked: true });
+              setFlowModal({
+                visible: true,
+                startStep: 'splash',
+                mode: 'onboarding',
+                locked: true,
+              });
             })();
           },
         },
@@ -290,7 +273,12 @@ export default function SetupScreen() {
                 setConfig(DEFAULT_CONFIG);
                 setGithubToken('');
                 setStatusBanner(null);
-                setFlowModal({ visible: true, startStep: 'splash', locked: true });
+                setFlowModal({
+                  visible: true,
+                  startStep: 'splash',
+                  mode: 'onboarding',
+                  locked: true,
+                });
               } catch (err) {
                 setStatusBanner({
                   type: 'error',
@@ -302,6 +290,91 @@ export default function SetupScreen() {
         },
       ]
     );
+  };
+
+  // Admin-only actions
+  const handleSaveGitHub = async () => {
+    setSaving(true);
+    setStatusBanner(null);
+    try {
+      await saveGitHubToken(githubToken);
+      const result = await saveConfig(config, githubToken);
+      setStatusBanner({
+        type: result.syncedToGitHub ? 'success' : 'info',
+        text: result.message,
+      });
+    } catch (error) {
+      setStatusBanner({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Could not sync GitHub settings.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTriggerCloudAgent = async () => {
+    setTriggering(true);
+    setStatusBanner(null);
+    try {
+      await saveGitHubToken(githubToken);
+      await triggerWorkflowRun(githubToken);
+      setStatusBanner({
+        type: 'success',
+        text: 'Cloud agent triggered on GitHub Actions! Refresh Deals in ~1-2 minutes.',
+      });
+    } catch (error) {
+      setStatusBanner({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to trigger workflow.',
+      });
+    } finally {
+      setTriggering(false);
+    }
+  };
+
+  const handleCheckOta = async () => {
+    setCheckingOta(true);
+    setStatusBanner(null);
+    try {
+      const msg = await checkOtaUpdateAsync();
+      setStatusBanner({ type: 'info', text: msg });
+    } catch (error) {
+      setStatusBanner({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'OTA update check failed.',
+      });
+    } finally {
+      setCheckingOta(false);
+    }
+  };
+
+  const handleClearFlyerCache = async () => {
+    setClearingCache(true);
+    setStatusBanner(null);
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      const cacheKeys = allKeys.filter(
+        (k) =>
+          k.startsWith('snatch_flyers_region_') ||
+          k === 'student_deals_latest_v1' ||
+          k.startsWith('supermarkets_15km_')
+      );
+      if (cacheKeys.length > 0) {
+        await AsyncStorage.multiRemove(cacheKeys);
+      }
+      setStatusBanner({
+        type: 'success',
+        text: `Cleared ${cacheKeys.length} cached flyer/store entries. Pull to refresh on Deals!`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Could not clear cache.',
+      });
+    } finally {
+      setClearingCache(false);
+    }
   };
 
   if (loading) {
@@ -345,6 +418,7 @@ export default function SetupScreen() {
         </View>
       ) : null}
 
+      {/* PROFILE HEADER */}
       <View style={[styles.profileCard, STICKER_CARD]}>
         <View style={styles.profileRow}>
           <View style={[styles.avatarCircle, STICKER_SM]}>
@@ -355,7 +429,8 @@ export default function SetupScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.profileName}>{profile.name || 'Student Chef'}</Text>
             <Text style={styles.profileMeta}>
-              {cloudSessionEmail || profile.email || 'Signed in'} · {profile.authProvider.toUpperCase()}
+              {cloudSessionEmail || profile.email || 'Signed in'} ·{' '}
+              {profile.authProvider.toUpperCase()}
               {profile.alcoholOffersUnlocked ? ' · 18+' : ''}
             </Text>
             <View style={styles.cloudPill}>
@@ -369,246 +444,190 @@ export default function SetupScreen() {
               </Text>
             </View>
           </View>
-          <Pressable
-            onPress={handleLogOut}
-            style={[styles.replayBtn, STICKER_SM]}>
+          <Pressable onPress={handleLogOut} style={[styles.replayBtn, STICKER_SM]}>
             <Ionicons name="log-out-outline" size={13} color={SnitchTheme.ink} />
             <Text style={styles.replayBtnText}>Log out</Text>
           </Pressable>
         </View>
       </View>
 
+      {/* PREFERENCES SHORTCUTS */}
+      <Text style={styles.sectionKicker}>YOUR PREFERENCES</Text>
+
       <Pressable
-        onPress={() => setFlowModal({ visible: true, startStep: 'radarMap', locked: false })}
+        onPress={() =>
+          setFlowModal({
+            visible: true,
+            startStep: 'radarMap',
+            mode: 'radarOnly',
+            locked: false,
+          })
+        }
         style={[styles.radarCtaCard, STICKER_CARD]}>
         <View style={styles.radarCtaLeft}>
-          <Text style={styles.radarCtaTitle}>Open interactive store map</Text>
+          <Text style={styles.radarCtaTitle}>Location & supermarkets</Text>
           <Text style={styles.radarCtaSub}>
-            GPS + {config.radiusKm || 5} km radius around {config.city}
+            {config.city} · {config.radiusKm || 5} km · {config.supermarkets.length}{' '}
+            {config.supermarkets.length === 1 ? 'store' : 'stores'}
           </Text>
         </View>
         <View style={[styles.radarIconBox, STICKER_SM]}>
-          <Ionicons name="radio" size={22} color={SnitchTheme.ink} />
+          <Ionicons name="map-outline" size={20} color={SnitchTheme.ink} />
         </View>
       </Pressable>
 
       <Pressable
-        onPress={() => setFlowModal({ visible: true, startStep: 'foodLikes', locked: false })}
+        onPress={() =>
+          setFlowModal({
+            visible: true,
+            startStep: 'country',
+            mode: 'countryOnly',
+            locked: false,
+          })
+        }
+        style={[styles.radarCtaCard, STICKER_CARD, { backgroundColor: SnitchTheme.surface }]}>
+        <View style={styles.radarCtaLeft}>
+          <Text style={styles.radarCtaTitle}>Country & currency</Text>
+          <Text style={styles.radarCtaSub}>
+            {config.country || 'Spain'} · {config.currency || 'EUR'}
+          </Text>
+        </View>
+        <View style={[styles.radarIconBox, STICKER_SM]}>
+          <Ionicons name="cash-outline" size={20} color={SnitchTheme.ink} />
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={() =>
+          setFlowModal({
+            visible: true,
+            startStep: 'foodLikes',
+            mode: 'foodLikesOnly',
+            locked: false,
+          })
+        }
         style={[styles.radarCtaCard, STICKER_CARD, { backgroundColor: SnitchTheme.lavender }]}>
         <View style={styles.radarCtaLeft}>
           <Text style={styles.radarCtaTitle}>Meal preferences</Text>
           <Text style={styles.radarCtaSub}>
             {profile.foodLikes.length > 0
-              ? `${profile.foodLikes.length} cooking styles picked · Tap to explore ${FOOD_LIKE_OPTIONS.length} styles`
-              : `Explore ${FOOD_LIKE_OPTIONS.length} cooking styles in the honeycomb picker`}
+              ? `${profile.foodLikes.length} cooking styles picked · ${FOOD_LIKE_OPTIONS.length} total`
+              : `Explore ${FOOD_LIKE_OPTIONS.length} styles in the honeycomb wheel`}
           </Text>
         </View>
         <View style={[styles.radarIconBox, STICKER_SM]}>
-          <Ionicons name="grid" size={20} color={SnitchTheme.ink} />
+          <Ionicons name="grid-outline" size={20} color={SnitchTheme.ink} />
         </View>
       </Pressable>
 
-      <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>Location, radius & currency</Text>
-        <Text style={styles.label}>CITY</Text>
-        <TextInput
-          style={[styles.input, STICKER_SM]}
-          value={config.city}
-          onChangeText={(city) => setConfig((prev) => ({ ...prev, city }))}
-          placeholder="e.g. Madrid"
-          placeholderTextColor={SnitchTheme.muted}
-        />
-
-        <View style={styles.rowInputs}>
-          <View style={styles.halfInput}>
-            <Text style={styles.label}>POSTAL CODE</Text>
-            <TextInput
-              style={[styles.input, STICKER_SM]}
-              value={config.postalCode}
-              onChangeText={(postalCode) => setConfig((prev) => ({ ...prev, postalCode }))}
-              placeholder="e.g. 28015"
-              placeholderTextColor={SnitchTheme.muted}
-            />
-          </View>
-          <View style={styles.halfInput}>
-            <Text style={styles.label}>COUNTRY</Text>
-            <TextInput
-              style={[styles.input, STICKER_SM]}
-              value={config.country}
-              onChangeText={(country) => setConfig((prev) => ({ ...prev, country }))}
-              placeholder="e.g. Spain"
-              placeholderTextColor={SnitchTheme.muted}
-            />
-          </View>
+      <Pressable
+        onPress={() =>
+          setFlowModal({
+            visible: true,
+            startStep: 'frequency',
+            mode: 'frequencyOnly',
+            locked: false,
+          })
+        }
+        style={[styles.radarCtaCard, STICKER_CARD, { backgroundColor: SnitchTheme.surface }]}>
+        <View style={styles.radarCtaLeft}>
+          <Text style={styles.radarCtaTitle}>Agent drop schedule</Text>
+          <Text style={styles.radarCtaSub}>
+            {FREQUENCY_LABEL[config.frequency] ?? 'Once a week'}
+          </Text>
         </View>
-
-        <Text style={styles.label}>SEARCH RADIUS</Text>
-        <View style={styles.segmentedRow}>
-          {RADIUS_OPTIONS.map((opt) => {
-            const active = (config.radiusKm || 5) === opt.km;
-            return (
-              <Pressable
-                key={opt.km}
-                onPress={() => setConfig((prev) => ({ ...prev, radiusKm: opt.km }))}
-                style={[styles.segmentBtn, STICKER_SM, active && styles.segmentBtnActive]}>
-                <Text style={styles.segmentLabel}>{opt.label}</Text>
-              </Pressable>
-            );
-          })}
+        <View style={[styles.radarIconBox, STICKER_SM]}>
+          <Ionicons name="calendar-outline" size={20} color={SnitchTheme.ink} />
         </View>
+      </Pressable>
 
-        <Text style={styles.label}>CURRENCY</Text>
-        <View style={styles.segmentedRow}>
-          {CURRENCY_OPTIONS.map((opt) => {
-            const active = config.currency === opt.code;
-            return (
-              <Pressable
-                key={opt.code}
-                onPress={() => setConfig((prev) => ({ ...prev, currency: opt.code }))}
-                style={[styles.segmentBtn, STICKER_SM, active && styles.segmentBtnLavender]}>
-                <Text style={styles.segmentLabel}>{opt.label}</Text>
-              </Pressable>
-            );
-          })}
+      <Pressable
+        onPress={() => void handleEnablePush()}
+        style={[styles.radarCtaCard, STICKER_CARD, { backgroundColor: SnitchTheme.surface }]}>
+        <View style={styles.radarCtaLeft}>
+          <Text style={styles.radarCtaTitle}>Deal notifications</Text>
+          <Text style={styles.radarCtaSub}>
+            {config.expoPushToken
+              ? 'Enabled · Tap to refresh push token'
+              : 'Tap to enable alerts for banger discounts'}
+          </Text>
         </View>
-      </View>
-
-      <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>Selected supermarkets</Text>
-        <Text style={styles.cardSub}>
-          The cloud agent hunts weekly flyers for these stores.
-        </Text>
-
-        <View style={styles.chipsWrap}>
-          {allMarkets.map((market) => {
-            const selected = config.supermarkets.includes(market);
-            return (
-              <Pressable
-                key={market}
-                onPress={() => toggleMarket(market)}
-                style={[styles.marketChip, STICKER_SM, selected && styles.marketChipSelected]}>
-                <Ionicons
-                  name={selected ? 'checkmark-circle' : 'add-circle-outline'}
-                  size={15}
-                  color={SnitchTheme.ink}
-                />
-                <Text style={styles.marketChipText}>{market}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.addRow}>
-          <TextInput
-            style={[styles.input, styles.addInput, STICKER_SM]}
-            value={customMarket}
-            onChangeText={setCustomMarket}
-            placeholder="Add another supermarket..."
-            placeholderTextColor={SnitchTheme.muted}
+        <View
+          style={[
+            styles.radarIconBox,
+            STICKER_SM,
+            config.expoPushToken ? { backgroundColor: SnitchTheme.lime } : undefined,
+          ]}>
+          <Ionicons
+            name={config.expoPushToken ? 'notifications' : 'notifications-outline'}
+            size={20}
+            color={SnitchTheme.ink}
           />
-          <Pressable onPress={addCustomMarket} style={[styles.addBtn, STICKER_SM]}>
-            <Text style={styles.addBtnText}>Add</Text>
-          </Pressable>
         </View>
-      </View>
+      </Pressable>
 
+      {/* ACCOUNT MANAGER */}
+      <Text style={styles.sectionKicker}>ACCOUNT MANAGER</Text>
       <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>Agent schedule</Text>
-        <View style={styles.segmentedRow}>
-          {FREQUENCY_OPTIONS.map((opt) => {
-            const active = config.frequency === opt.value;
-            return (
-              <Pressable
-                key={opt.value}
-                onPress={() => setConfig((prev) => ({ ...prev, frequency: opt.value }))}
-                style={[styles.segmentBtn, STICKER_SM, active && styles.segmentBtnActive]}>
-                <Text style={styles.segmentLabel}>{opt.label}</Text>
-                <Text style={styles.segmentHint}>{opt.hint}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>Push alerts & GitHub sync</Text>
+        <Text style={styles.cardTitle}>Security & cloud account</Text>
         <Text style={styles.cardSub}>
-          Target: {GITHUB_OWNER}/{GITHUB_REPO} (data/config.json)
-        </Text>
-
-        <Pressable onPress={handleEnablePush} style={[styles.secondaryBtn, STICKER_SM]}>
-          <Ionicons name="notifications-outline" size={18} color={SnitchTheme.ink} />
-          <Text style={styles.secondaryBtnText}>
-            {config.expoPushToken ? 'Refresh Expo push token' : 'Enable push alerts'}
-          </Text>
-        </Pressable>
-        {config.expoPushToken ? (
-          <Text style={styles.tokenText} numberOfLines={1}>
-            Token: {config.expoPushToken}
-          </Text>
-        ) : null}
-
-        <Text style={[styles.label, { marginTop: 12 }]}>GITHUB TOKEN (LOCAL ONLY)</Text>
-        <TextInput
-          style={[styles.input, STICKER_SM]}
-          value={githubToken}
-          onChangeText={setGithubToken}
-          placeholder="github_pat_... (Contents & Actions: Read/Write)"
-          placeholderTextColor={SnitchTheme.muted}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-
-        <Pressable onPress={handleSave} disabled={saving} style={[styles.primaryBtn, STICKER_CARD]}>
-          {saving ? (
-            <ActivityIndicator color={SnitchTheme.ink} />
-          ) : (
-            <>
-              <Ionicons name="cloud-upload-outline" size={18} color={SnitchTheme.ink} />
-              <Text style={styles.primaryBtnText}>Save & sync to GitHub</Text>
-            </>
-          )}
-        </Pressable>
-
-        <View style={styles.actionRow}>
-          <Pressable
-            onPress={handleTriggerCloudAgent}
-            disabled={triggering}
-            style={[styles.secondaryBtn, STICKER_SM, styles.flexBtn]}>
-            {triggering ? (
-              <ActivityIndicator size="small" color={SnitchTheme.ink} />
-            ) : (
-              <>
-                <Ionicons name="play-outline" size={16} color={SnitchTheme.ink} />
-                <Text style={styles.secondaryBtnText}>Run agent</Text>
-              </>
-            )}
-          </Pressable>
-
-          <Pressable
-            onPress={handleCheckOta}
-            disabled={checkingOta}
-            style={[styles.secondaryBtn, STICKER_SM, styles.flexBtn]}>
-            {checkingOta ? (
-              <ActivityIndicator size="small" color={SnitchTheme.ink} />
-            ) : (
-              <>
-                <Ionicons name="refresh-outline" size={16} color={SnitchTheme.ink} />
-                <Text style={styles.secondaryBtnText}>OTA update</Text>
-              </>
-            )}
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={[styles.card, STICKER_CARD]}>
-        <Text style={styles.cardTitle}>Account</Text>
-        <Text style={styles.cardSub}>
-          Manage your Snatch session or wipe all local data from this device.
+          Update your password, sync your cloud backup, or manage your Snatch account.
         </Text>
 
         <View style={styles.accountActionsStack}>
+          <Pressable
+            onPress={() => setShowPasswordForm((prev) => !prev)}
+            style={[styles.accountWhiteBtn, STICKER_SM]}>
+            <Ionicons name="key-outline" size={17} color={SnitchTheme.ink} />
+            <Text style={styles.accountWhiteBtnText}>
+              {showPasswordForm ? 'Hide password editor' : 'Change / set password'}
+            </Text>
+          </Pressable>
+
+          {showPasswordForm ? (
+            <View style={[styles.passwordCard, STICKER_SM]}>
+              <Text style={styles.label}>NEW PASSWORD (6+ CHARS)</Text>
+              <TextInput
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="Enter new password"
+                placeholderTextColor={SnitchTheme.muted}
+                secureTextEntry
+                autoCapitalize="none"
+                style={[styles.input, STICKER_SM]}
+              />
+
+              <Text style={[styles.label, { marginTop: 10 }]}>CONFIRM PASSWORD</Text>
+              <TextInput
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Repeat new password"
+                placeholderTextColor={SnitchTheme.muted}
+                secureTextEntry
+                autoCapitalize="none"
+                style={[styles.input, STICKER_SM]}
+              />
+
+              <Pressable
+                onPress={() => void handleUpdatePassword()}
+                disabled={updatingPassword}
+                style={[styles.primaryBtn, STICKER_SM, { marginTop: 12 }]}>
+                {updatingPassword ? (
+                  <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Update password</Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleSendPasswordReset()}
+                disabled={updatingPassword}
+                style={styles.resetLinkBtn}>
+                <Text style={styles.resetLinkText}>Send password reset email instead</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
           <Pressable
             onPress={() => void handleCloudSync()}
             disabled={syncingCloud}
@@ -619,11 +638,6 @@ export default function SetupScreen() {
               <Ionicons name="cloud-download-outline" size={17} color={SnitchTheme.ink} />
             )}
             <Text style={styles.accountWhiteBtnText}>Sync from Supabase cloud</Text>
-          </Pressable>
-
-          <Pressable onPress={handleReplayOnboarding} style={[styles.accountWhiteBtn, STICKER_SM]}>
-            <Ionicons name="sparkles-outline" size={17} color={SnitchTheme.ink} />
-            <Text style={styles.accountWhiteBtnText}>Replay onboarding</Text>
           </Pressable>
 
           <Pressable onPress={handleLogOut} style={[styles.secondaryBtn, STICKER_SM]}>
@@ -638,39 +652,162 @@ export default function SetupScreen() {
         </View>
       </View>
 
+      {/* OWNER-ONLY ADMIN PANEL */}
+      {isAdmin ? (
+        <>
+          <View style={styles.adminHeaderRow}>
+            <Text style={styles.sectionKicker}>ADMIN PANEL</Text>
+            <View style={[styles.adminBadge, STICKER_SM]}>
+              <Text style={styles.adminBadgeText}>OWNER ONLY</Text>
+            </View>
+          </View>
+
+          <View style={[styles.card, STICKER_CARD, { backgroundColor: '#F3EEFF' }]}>
+            <Text style={styles.cardTitle}>Beta controls & diagnostics</Text>
+            <Text style={styles.cardSub}>
+              Signed in as {activeEmail}. Runtime {Updates.runtimeVersion || 'dev'} · Channel{' '}
+              {Updates.channel || 'local'}
+              {Updates.updateId ? ` · ${Updates.updateId.slice(0, 8)}` : ''}
+            </Text>
+
+            <View style={styles.accountActionsStack}>
+              <View style={styles.actionRow}>
+                <Pressable
+                  onPress={() => void handleCheckOta()}
+                  disabled={checkingOta}
+                  style={[styles.accountWhiteBtn, STICKER_SM, styles.flexBtn]}>
+                  {checkingOta ? (
+                    <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                  ) : (
+                    <>
+                      <Ionicons name="refresh-outline" size={16} color={SnitchTheme.ink} />
+                      <Text style={styles.accountWhiteBtnText}>OTA update</Text>
+                    </>
+                  )}
+                </Pressable>
+
+                <Pressable
+                  onPress={() =>
+                    setFlowModal({
+                      visible: true,
+                      startStep: 'name',
+                      mode: 'onboarding',
+                      locked: false,
+                    })
+                  }
+                  style={[styles.accountWhiteBtn, STICKER_SM, styles.flexBtn]}>
+                  <Ionicons name="sparkles-outline" size={16} color={SnitchTheme.ink} />
+                  <Text style={styles.accountWhiteBtnText}>Replay onboarding</Text>
+                </Pressable>
+              </View>
+
+              <Pressable
+                onPress={() => void handleClearFlyerCache()}
+                disabled={clearingCache}
+                style={[styles.accountWhiteBtn, STICKER_SM]}>
+                {clearingCache ? (
+                  <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                ) : (
+                  <Ionicons name="flash-outline" size={16} color={SnitchTheme.ink} />
+                )}
+                <Text style={styles.accountWhiteBtnText}>Clear flyer cache (force live pull)</Text>
+              </Pressable>
+            </View>
+
+            <Text style={[styles.label, { marginTop: 14 }]}>
+              GITHUB TOKEN ({GITHUB_OWNER}/{GITHUB_REPO})
+            </Text>
+            <TextInput
+              style={[styles.input, STICKER_SM]}
+              value={githubToken}
+              onChangeText={setGithubToken}
+              placeholder="github_pat_... (Contents & Actions: Read/Write)"
+              placeholderTextColor={SnitchTheme.muted}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <View style={[styles.actionRow, { marginTop: 10 }]}>
+              <Pressable
+                onPress={() => void handleSaveGitHub()}
+                disabled={saving}
+                style={[styles.primaryBtn, STICKER_SM, styles.flexBtn, { marginTop: 0 }]}>
+                {saving ? (
+                  <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                ) : (
+                  <>
+                    <Ionicons name="cloud-upload-outline" size={16} color={SnitchTheme.ink} />
+                    <Text style={styles.primaryBtnText}>Sync config</Text>
+                  </>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleTriggerCloudAgent()}
+                disabled={triggering}
+                style={[styles.secondaryBtn, STICKER_SM, styles.flexBtn]}>
+                {triggering ? (
+                  <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                ) : (
+                  <>
+                    <Ionicons name="play-outline" size={16} color={SnitchTheme.ink} />
+                    <Text style={styles.secondaryBtnText}>Run agent</Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+
+            {config.expoPushToken ? (
+              <Text style={styles.tokenText} numberOfLines={1}>
+                Push token: {config.expoPushToken}
+              </Text>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+
       <AuthOnboardingFlow
         visible={flowModal.visible}
         initialProfile={profile}
         initialConfig={config}
         startStep={flowModal.startStep}
-        mode={
-          flowModal.startStep === 'radarMap'
-            ? 'radarOnly'
-            : flowModal.startStep === 'foodLikes'
-              ? 'foodLikesOnly'
-              : 'onboarding'
-        }
+        mode={flowModal.mode}
         onComplete={(prof, cfg) => {
-          const prevStep = flowModal.startStep;
+          const prevMode = flowModal.mode;
           setProfile(prof);
           setConfig(cfg);
-          setFlowModal({ visible: false, startStep: 'radarMap', locked: false });
+          setFlowModal({
+            visible: false,
+            startStep: 'radarMap',
+            mode: 'radarOnly',
+            locked: false,
+          });
           void supabase.auth
             .getSession()
             .then(({ data }) => setCloudSessionEmail(data.session?.user?.email ?? null))
             .catch(() => {});
-          setStatusBanner({
-            type: 'success',
-            text:
-              prevStep === 'foodLikes'
-                ? `Saved ${prof.foodLikes.length} cooking styles to your meal engine!`
-                : `Updated ${cfg.city} (${cfg.radiusKm} km) & ${cfg.supermarkets.length} supermarkets!`,
-          });
+
+          const msg =
+            prevMode === 'foodLikesOnly'
+              ? `Saved ${prof.foodLikes.length} cooking styles to your meal engine!`
+              : prevMode === 'countryOnly'
+                ? `Updated country to ${cfg.country} (${cfg.currency})!`
+                : prevMode === 'frequencyOnly'
+                  ? `Drop schedule set to ${FREQUENCY_LABEL[cfg.frequency]}!`
+                  : `Updated ${cfg.city} (${cfg.radiusKm} km) & ${cfg.supermarkets.length} supermarkets!`;
+          setStatusBanner({ type: 'success', text: msg });
         }}
         onDismiss={
           flowModal.locked
             ? undefined
-            : () => setFlowModal({ visible: false, startStep: 'radarMap', locked: false })
+            : () =>
+                setFlowModal({
+                  visible: false,
+                  startStep: 'radarMap',
+                  mode: 'radarOnly',
+                  locked: false,
+                })
         }
       />
     </ScrollView>
@@ -712,11 +849,20 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
     lineHeight: 18,
   },
+  sectionKicker: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+    color: SnitchTheme.muted,
+    marginTop: 4,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
   profileCard: {
     backgroundColor: SnitchTheme.surface,
     borderRadius: 26,
     padding: 14,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   profileRow: {
     flexDirection: 'row',
@@ -780,19 +926,19 @@ const styles = StyleSheet.create({
   },
   radarCtaCard: {
     backgroundColor: SnitchTheme.lime,
-    borderRadius: 26,
-    padding: 16,
-    marginBottom: 14,
+    borderRadius: 24,
+    padding: 15,
+    marginBottom: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   radarCtaLeft: {
     flex: 1,
-    paddingRight: 10,
   },
   radarCtaTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
     color: SnitchTheme.ink,
     marginBottom: 2,
@@ -803,9 +949,9 @@ const styles = StyleSheet.create({
     color: SnitchTheme.muted,
   },
   radarIconBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 999,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
     backgroundColor: SnitchTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -824,112 +970,53 @@ const styles = StyleSheet.create({
   },
   cardSub: {
     fontSize: 12,
-    fontWeight: '600',
     color: SnitchTheme.muted,
     marginBottom: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
   label: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.8,
     color: SnitchTheme.muted,
     marginBottom: 6,
-    marginTop: 8,
   },
   input: {
     backgroundColor: SnitchTheme.bg,
     borderRadius: 999,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     height: 46,
     fontSize: 14,
     fontWeight: '700',
     color: SnitchTheme.ink,
   },
-  rowInputs: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  halfInput: {
-    flex: 1,
-  },
-  segmentedRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginTop: 4,
-  },
-  segmentBtn: {
-    flex: 1,
+  passwordCard: {
     backgroundColor: SnitchTheme.bg,
-    borderRadius: 999,
-    paddingVertical: 10,
+    borderRadius: 22,
+    padding: 14,
+  },
+  resetLinkBtn: {
     alignItems: 'center',
+    paddingTop: 10,
   },
-  segmentBtnActive: {
-    backgroundColor: SnitchTheme.lime,
-  },
-  segmentBtnLavender: {
-    backgroundColor: SnitchTheme.lavender,
-  },
-  segmentLabel: {
+  resetLinkText: {
     fontSize: 12,
-    fontWeight: '900',
-    color: SnitchTheme.ink,
-  },
-  segmentHint: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: SnitchTheme.muted,
-    marginTop: 1,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  marketChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    backgroundColor: SnitchTheme.bg,
-  },
-  marketChipSelected: {
-    backgroundColor: SnitchTheme.lime,
-  },
-  marketChipText: {
-    fontSize: 13,
     fontWeight: '800',
     color: SnitchTheme.ink,
+    textDecorationLine: 'underline',
   },
-  addRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  addInput: {
-    flex: 1,
-  },
-  addBtn: {
-    backgroundColor: SnitchTheme.lavender,
-    paddingHorizontal: 18,
-    height: 46,
-    borderRadius: 999,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addBtnText: {
-    color: SnitchTheme.ink,
-    fontWeight: '900',
-    fontSize: 13,
+  tokenText: {
+    fontSize: 11,
+    color: SnitchTheme.muted,
+    marginTop: 8,
+    fontWeight: '700',
   },
   primaryBtn: {
     flexDirection: 'row',
     backgroundColor: SnitchTheme.lime,
     borderRadius: 999,
-    height: 52,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
@@ -938,7 +1025,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     color: SnitchTheme.ink,
     fontWeight: '900',
-    fontSize: 15,
+    fontSize: 14,
   },
   secondaryBtn: {
     flexDirection: 'row',
@@ -948,22 +1035,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
   },
   secondaryBtnText: {
     color: SnitchTheme.ink,
     fontWeight: '900',
     fontSize: 13,
   },
-  tokenText: {
-    fontSize: 11,
-    color: SnitchTheme.muted,
-    marginTop: 6,
-  },
   actionRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
+    gap: 10,
   },
   flexBtn: {
     flex: 1,
@@ -1000,5 +1081,24 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '900',
     fontSize: 14,
+  },
+  adminHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  adminBadge: {
+    backgroundColor: SnitchTheme.ink,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  adminBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    color: SnitchTheme.lime,
   },
 });
