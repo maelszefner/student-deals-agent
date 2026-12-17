@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -231,68 +232,83 @@ export default function SetupScreen() {
     }
   };
 
+  const executeLogOut = async () => {
+    await signOutUser();
+    setCloudSessionEmail(null);
+    setProfile((prev) => ({ ...prev, isSignedIn: false }));
+    setStatusBanner(null);
+    setFlowModal({
+      visible: true,
+      startStep: 'splash',
+      mode: 'onboarding',
+      locked: true,
+    });
+  };
+
   const handleLogOut = () => {
-    Alert.alert(
-      'Log out of Snatch?',
-      'Your Supabase cloud profile, recipes, and supermarkets stay safely backed up for when you sign back in.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log out',
-          onPress: () => {
-            void (async () => {
-              await signOutUser();
-              setCloudSessionEmail(null);
-              setProfile((prev) => ({ ...prev, isSignedIn: false }));
-              setStatusBanner(null);
-              setFlowModal({
-                visible: true,
-                startStep: 'splash',
-                mode: 'onboarding',
-                locked: true,
-              });
-            })();
-          },
+    const message =
+      'Your Supabase cloud profile, recipes, and supermarkets stay safely backed up for when you sign back in.';
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm(`Log out of Snatch?\n\n${message}`)) {
+        void executeLogOut();
+      }
+      return;
+    }
+    Alert.alert('Log out of Snatch?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log out',
+        onPress: () => {
+          void executeLogOut();
         },
-      ]
-    );
+      },
+    ]);
+  };
+
+  const executeDeleteAccount = async () => {
+    try {
+      await deleteUserAccount();
+      setCloudSessionEmail(null);
+      setProfile(DEFAULT_USER_PROFILE);
+      setConfig(DEFAULT_CONFIG);
+      setGithubToken('');
+      setStatusBanner(null);
+      setFlowModal({
+        visible: true,
+        startStep: 'splash',
+        mode: 'onboarding',
+        locked: true,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Could not delete cloud account.',
+      });
+    }
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete account permanently?',
-      'This permanently deletes your Snatch Supabase user, cloud profile, saved recipes, taste history, and local settings. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete account',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              try {
-                await deleteUserAccount();
-                setCloudSessionEmail(null);
-                setProfile(DEFAULT_USER_PROFILE);
-                setConfig(DEFAULT_CONFIG);
-                setGithubToken('');
-                setStatusBanner(null);
-                setFlowModal({
-                  visible: true,
-                  startStep: 'splash',
-                  mode: 'onboarding',
-                  locked: true,
-                });
-              } catch (err) {
-                setStatusBanner({
-                  type: 'error',
-                  text: err instanceof Error ? err.message : 'Could not delete cloud account.',
-                });
-              }
-            })();
-          },
+    const message =
+      'This permanently deletes your Snatch Supabase user, cloud profile, saved recipes, taste history, and local settings. This cannot be undone.';
+    if (Platform.OS === 'web') {
+      if (
+        typeof window !== 'undefined' &&
+        window.confirm(`Delete account permanently?\n\n${message}`)
+      ) {
+        void executeDeleteAccount();
+      }
+      return;
+    }
+    Alert.alert('Delete account permanently?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete account',
+        style: 'destructive',
+        onPress: () => {
+          void executeDeleteAccount();
         },
-      ]
-    );
+      },
+    ]);
   };
 
   // Admin-only actions

@@ -401,6 +401,35 @@ export async function reverseGeocodeCoords(lat: number, lon: number): Promise<Ge
   }
 
   try {
+    const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`;
+    const resp = await fetchWithTimeout(bdcUrl, { headers: { Accept: 'application/json' } }, 5000);
+    if (resp.ok) {
+      const data = (await resp.json()) as {
+        city?: string;
+        locality?: string;
+        principalSubdivision?: string;
+        postcode?: string;
+        countryName?: string;
+        countryCode?: string;
+      };
+      const city = data.city || data.locality || data.principalSubdivision || 'Current Area';
+      if (data.countryCode || data.countryName) {
+        return {
+          lat,
+          lon,
+          city,
+          postalCode: data.postcode || '',
+          country: data.countryName || '',
+          countryCode: data.countryCode || '',
+          displayName: [city, data.postcode, data.countryName].filter(Boolean).join(', '),
+        };
+      }
+    }
+  } catch {
+    // Fall back to Photon reverse.
+  }
+
+  try {
     const url = `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}`;
     const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 5000);
     if (resp.ok) {
