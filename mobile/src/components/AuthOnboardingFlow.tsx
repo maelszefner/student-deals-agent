@@ -187,6 +187,7 @@ export function AuthOnboardingFlow({
   const [emailInput, setEmailInput] = useState(seedProfile.email);
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(false);
   const [authProvider, setAuthProvider] = useState<UserProfile['authProvider']>(
     seedProfile.authProvider || 'google'
   );
@@ -282,6 +283,7 @@ export function AuthOnboardingFlow({
       setOtpCode('');
       setPasswordInput('');
       setShowPassword(false);
+      setShowEmailForm(false);
       setGoogleLoading(false);
       setAuthBusy(false);
       setReceiptRevealed(false);
@@ -1441,68 +1443,112 @@ export function AuthOnboardingFlow({
                     </View>
                   ) : (
                     <>
-                      <Pressable
-                        onPress={() => void handleGoogleOAuthPress()}
-                        disabled={googleLoading || authBusy}
-                        style={[styles.googleBtn, STICKER_CARD]}>
-                        <View style={styles.googleBadge}>
-                          <Text style={styles.googleG}>G</Text>
+                      <View style={[styles.googleHeroCard, STICKER_CARD]}>
+                        <View style={styles.googleHeroBadgeRow}>
+                          <View style={[styles.googleHeroTag, STICKER_SM]}>
+                            <Text style={styles.googleHeroTagText}>⚡ RECOMMENDED · 1-TAP</Text>
+                          </View>
                         </View>
-                        <Text style={styles.googleBtnText}>
-                          {googleLoading ? 'Connecting Google...' : 'Continue with Google'}
-                        </Text>
-                        {googleLoading ? (
-                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                        ) : (
-                          <Ionicons name="arrow-forward" size={18} color={SnitchTheme.ink} />
-                        )}
-                      </Pressable>
 
-                      <View style={styles.orRow}>
-                        <View style={styles.orLine} />
-                        <Text style={styles.orText}>OR USE EMAIL & PASSWORD</Text>
-                        <View style={styles.orLine} />
-                      </View>
-
-                      <TextInput
-                        value={emailInput}
-                        onChangeText={(txt) => {
-                          setErrorMsg(null);
-                          setEmailInput(txt);
-                        }}
-                        placeholder="yourmail@mail.com"
-                        placeholderTextColor={SnitchTheme.muted}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        style={[styles.lavenderInput, STICKER_CARD]}
-                      />
-
-                      <View style={[styles.passwordRow, STICKER_CARD]}>
-                        <TextInput
-                          value={passwordInput}
-                          onChangeText={(txt) => {
-                            setErrorMsg(null);
-                            setPasswordInput(txt);
-                          }}
-                          placeholder="Password (6+ chars)"
-                          placeholderTextColor={SnitchTheme.muted}
-                          secureTextEntry={!showPassword}
-                          autoCapitalize="none"
-                          autoCorrect={false}
-                          style={styles.passwordInput}
-                        />
                         <Pressable
-                          onPress={() => setShowPassword((prev) => !prev)}
-                          hitSlop={10}
-                          style={styles.eyeBtn}>
-                          <Ionicons
-                            name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                            size={20}
-                            color={SnitchTheme.ink}
-                          />
+                          onPress={() => void handleGoogleOAuthPress()}
+                          disabled={googleLoading || authBusy}
+                          style={[styles.googleHeroBtn, STICKER_CARD]}>
+                          <View style={[styles.googleBadge, STICKER_SM]}>
+                            <Text style={styles.googleG}>G</Text>
+                          </View>
+                          <Text style={styles.googleHeroBtnText}>
+                            {googleLoading ? 'Connecting Google...' : 'Continue with Google'}
+                          </Text>
+                          {googleLoading ? (
+                            <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                          ) : (
+                            <Ionicons name="arrow-forward" size={20} color={SnitchTheme.ink} />
+                          )}
                         </Pressable>
+
+                        <Text style={styles.googleHeroHint}>
+                          Instant sync across Android & Safari — no password needed.
+                        </Text>
                       </View>
+
+                      {!showEmailForm ? (
+                        <Pressable
+                          onPress={() => {
+                            setErrorMsg(null);
+                            setInfoMsg(null);
+                            setShowEmailForm(true);
+                          }}
+                          style={[styles.emailSecondaryBtn, STICKER_SM]}>
+                          <Ionicons name="mail-outline" size={18} color={SnitchTheme.ink} />
+                          <Text style={styles.emailSecondaryBtnText}>
+                            Use email & password instead
+                          </Text>
+                        </Pressable>
+                      ) : (
+                        <View style={styles.emailSecondaryWrap}>
+                          <View style={styles.orRow}>
+                            <View style={styles.orLine} />
+                            <Text style={styles.orText}>OR USE EMAIL & PASSWORD</Text>
+                            <View style={styles.orLine} />
+                          </View>
+
+                          <TextInput
+                            value={emailInput}
+                            onChangeText={(txt) => {
+                              setErrorMsg(null);
+                              setEmailInput(txt);
+                            }}
+                            placeholder="yourmail@mail.com"
+                            placeholderTextColor={SnitchTheme.muted}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            style={[styles.lavenderInput, STICKER_CARD]}
+                          />
+
+                          <View style={[styles.passwordRow, STICKER_CARD]}>
+                            <TextInput
+                              value={passwordInput}
+                              onChangeText={(txt) => {
+                                setErrorMsg(null);
+                                setPasswordInput(txt);
+                              }}
+                              placeholder="Password (6+ chars)"
+                              placeholderTextColor={SnitchTheme.muted}
+                              secureTextEntry={!showPassword}
+                              autoCapitalize="none"
+                              autoCorrect={false}
+                              style={styles.passwordInput}
+                            />
+                            <Pressable
+                              onPress={() => setShowPassword((prev) => !prev)}
+                              hitSlop={10}
+                              style={styles.eyeBtn}>
+                              <Ionicons
+                                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                                size={20}
+                                color={SnitchTheme.ink}
+                              />
+                            </Pressable>
+                          </View>
+
+                          <Pressable
+                            onPress={() => void handleEmailAuthSubmit()}
+                            disabled={authBusy || googleLoading}
+                            style={[styles.emailSubmitSecondaryBtn, STICKER_CARD]}>
+                            {authBusy ? (
+                              <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                            ) : (
+                              <Text style={styles.emailSubmitSecondaryText}>
+                                {loginIntent === 'signin'
+                                  ? 'Sign in with email'
+                                  : 'Create account with email'}
+                              </Text>
+                            )}
+                          </Pressable>
+                        </View>
+                      )}
 
                       <View style={styles.authLinksRow}>
                         <Pressable
@@ -1523,7 +1569,7 @@ export function AuthOnboardingFlow({
                           </Text>
                         </Pressable>
 
-                        {loginIntent === 'signin' ? (
+                        {loginIntent === 'signin' && showEmailForm ? (
                           <Pressable onPress={() => void handleForgotPassword()} disabled={authBusy}>
                             <Text style={styles.authSwitchText}>Forgot password?</Text>
                           </Pressable>
@@ -1533,24 +1579,18 @@ export function AuthOnboardingFlow({
                   )}
                 </ScrollView>
 
-                <Pressable
-                  onPress={() =>
-                    void (pendingOtpVerification ? handleVerifyOtpSubmit() : handleEmailAuthSubmit())
-                  }
-                  disabled={authBusy || googleLoading}
-                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
-                  {authBusy ? (
-                    <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                  ) : (
-                    <Text style={styles.btnPillText}>
-                      {pendingOtpVerification
-                        ? 'Verify code & continue'
-                        : loginIntent === 'signin'
-                          ? 'Sign in with email'
-                          : 'Create Snatch account'}
-                    </Text>
-                  )}
-                </Pressable>
+                {pendingOtpVerification ? (
+                  <Pressable
+                    onPress={() => void handleVerifyOtpSubmit()}
+                    disabled={authBusy || googleLoading}
+                    style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
+                    {authBusy ? (
+                      <ActivityIndicator size="small" color={SnitchTheme.ink} />
+                    ) : (
+                      <Text style={styles.btnPillText}>Verify code & continue</Text>
+                    )}
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
 
@@ -3044,6 +3084,86 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 10,
     paddingHorizontal: 12,
+  },
+  googleHeroCard: {
+    width: '100%',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 26,
+    padding: 14,
+    marginTop: 20,
+    gap: 10,
+  },
+  googleHeroBadgeRow: {
+    alignItems: 'center',
+  },
+  googleHeroTag: {
+    backgroundColor: SnitchTheme.yellow,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  googleHeroTagText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    color: SnitchTheme.ink,
+  },
+  googleHeroBtn: {
+    width: '100%',
+    backgroundColor: SnitchTheme.lime,
+    borderRadius: 999,
+    height: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+  },
+  googleHeroBtnText: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    flex: 1,
+    textAlign: 'center',
+  },
+  googleHeroHint: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+    textAlign: 'center',
+  },
+  emailSecondaryBtn: {
+    width: '100%',
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  emailSecondaryBtnText: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+  },
+  emailSecondaryWrap: {
+    width: '100%',
+  },
+  emailSubmitSecondaryBtn: {
+    width: '100%',
+    height: 50,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  emailSubmitSecondaryText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   googleBtn: {
     width: '100%',
