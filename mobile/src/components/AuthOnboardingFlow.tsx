@@ -1378,10 +1378,10 @@ export function AuthOnboardingFlow({
                         style={[
                           styles.hubNumBadge,
                           STICKER_SM,
-                          { backgroundColor: storesDone ? SnitchTheme.lime : SnitchTheme.surface },
+                          { backgroundColor: storesDone ? SnitchTheme.ink : SnitchTheme.surface },
                         ]}>
                         {storesDone ? (
-                          <Ionicons name="checkmark" size={22} color={SnitchTheme.ink} />
+                          <Ionicons name="checkmark" size={22} color={SnitchTheme.surface} />
                         ) : (
                           <Text style={styles.hubNumText}>1</Text>
                         )}
@@ -1431,14 +1431,14 @@ export function AuthOnboardingFlow({
                           STICKER_SM,
                           {
                             backgroundColor: tasteDone
-                              ? SnitchTheme.lime
+                              ? SnitchTheme.ink
                               : storesDone
                                 ? SnitchTheme.surface
                                 : SnitchTheme.bg,
                           },
                         ]}>
                         {tasteDone ? (
-                          <Ionicons name="checkmark" size={22} color={SnitchTheme.ink} />
+                          <Ionicons name="checkmark" size={22} color={SnitchTheme.surface} />
                         ) : !storesDone ? (
                           <Ionicons name="lock-closed" size={20} color={SnitchTheme.muted} />
                         ) : (
@@ -4041,7 +4041,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surface,
   },
   hubStatusDone: {
-    backgroundColor: SnitchTheme.lime,
+    backgroundColor: SnitchTheme.surface,
   },
   hubStatusMuted: {
     backgroundColor: SnitchTheme.bg,
