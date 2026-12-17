@@ -41,7 +41,12 @@ import {
   signUpWithEmail,
   verifyEmailSignupCode,
 } from '@/services/auth';
-import { hydrateAllFromCloud } from '@/services/cloudSync';
+import {
+  clearOnboardingDraft,
+  hydrateAllFromCloud,
+  loadOnboardingDraft,
+  saveOnboardingDraft,
+} from '@/services/cloudSync';
 import {
   fetchAreaSupermarkets15km,
   filterSupermarketsByRadius,
@@ -312,6 +317,57 @@ export function AuthOnboardingFlow({
         country: seedConfig.country,
       });
       setSelectedStores(seedConfig.supermarkets);
+
+      if (!isSettingsSubflow) {
+        let active = true;
+        void (async () => {
+          const draft = await loadOnboardingDraft();
+          if (!active || !draft) return;
+          if (!draft.storesDone && !draft.tasteDone && draft.foodLikes.length === 0) return;
+
+          if (draft.name.trim().length >= 2) setName(draft.name);
+          if (draft.city) {
+            setResolvedLocation({
+              city: draft.city,
+              postalCode: draft.postalCode,
+              country: draft.country || seedConfig.country,
+            });
+          }
+          if (draft.country) setCountryInput(draft.country);
+          if (draft.currency) setCurrency(draft.currency);
+          if (draft.radiusKm > 0) setRadiusKm(draft.radiusKm);
+          if (Number.isFinite(draft.latitude) && Number.isFinite(draft.longitude)) {
+            setCenter({ lat: draft.latitude, lon: draft.longitude });
+          }
+          if (draft.supermarkets.length > 0) setSelectedStores(draft.supermarkets);
+          if (draft.frequency) setFrequency(draft.frequency);
+          if (draft.weeklySpend > 0) setWeeklySpend(draft.weeklySpend);
+          if (draft.selectedRewardId) setSelectedRewardId(draft.selectedRewardId);
+          if (draft.goals.length > 0) setGoals(draft.goals);
+          if (draft.foodLikes.length > 0) setFoodLikes(draft.foodLikes);
+          setStoresDone(draft.storesDone);
+          setTasteDone(draft.tasteDone);
+
+          // If user just returned from a web OAuth redirect after completing Step 1 & Step 2,
+          // seamlessly finish onboarding and save the full profile to Supabase.
+          if (
+            draft.storesDone &&
+            draft.tasteDone &&
+            seedProfile.isSignedIn &&
+            seedProfile.email
+          ) {
+            pendingAuthRef.current = {
+              authProvider: seedProfile.authProvider || 'google',
+              email: seedProfile.email,
+            };
+            setLoginIntent('signup');
+            setStep('handoff');
+          }
+        })();
+        return () => {
+          active = false;
+        };
+      }
     }
   }, [visible, startStep]);
 
@@ -558,12 +614,40 @@ export function AuthOnboardingFlow({
     navigateStep('handoff', 1);
   };
 
+  const persistDraftNow = async (overrides?: {
+    storesDone?: boolean;
+    tasteDone?: boolean;
+  }) => {
+    if (isSettingsSubflow) return;
+    await saveOnboardingDraft({
+      name: name.trim(),
+      weeklySpend,
+      selectedRewardId,
+      goals: goals.length > 0 ? goals : [activeReward.label],
+      foodLikes,
+      city: resolvedLocation.city || seedConfig.city,
+      postalCode: resolvedLocation.postalCode || '',
+      country: resolvedLocation.country || countryInput || seedConfig.country,
+      currency,
+      radiusKm,
+      latitude: center.lat,
+      longitude: center.lon,
+      supermarkets: selectedStores,
+      frequency,
+      storesDone: overrides?.storesDone ?? storesDone,
+      tasteDone: overrides?.tasteDone ?? tasteDone,
+    });
+  };
+
   const handleGoogleOAuthPress = async () => {
     Keyboard.dismiss();
     setErrorMsg(null);
     setInfoMsg(null);
     setGoogleLoading(true);
     try {
+      if (loginIntent === 'signup' || storesDone || tasteDone) {
+        await persistDraftNow();
+      }
       const outcome = await signInWithGoogle();
       if (outcome.cancelled) return;
       const cleanEmail = outcome.user?.email?.trim() || '';
@@ -1055,7 +1139,10 @@ export function AuthOnboardingFlow({
             updatedAt: new Date().toISOString(),
           };
 
-      await saveUserProfile(nextProfile, true);
+      let profileSynced = await saveUserProfile(nextProfile, true);
+      if (!profileSynced) {
+        profileSynced = await saveUserProfile(nextProfile, true);
+      }
       const updatedSignals =
         !isRadarOnly && !isFrequencyOnly
           ? await reconcileDeselectedFoodLikes(seedProfile.foodLikes, nextProfile.foodLikes)
@@ -1070,7 +1157,18 @@ export function AuthOnboardingFlow({
         );
         await saveUserPreferencesSnapshot(prefsPayload, pat);
       }
-      await setOnboardingCompleted(true);
+      if (profileSynced) {
+        await setOnboardingCompleted(true);
+        await clearOnboardingDraft();
+      } else {
+        // Keep local completion working if offline, without flipping cloud onboarding_completed
+        // on a profile whose goals/food_likes didn't finish syncing yet.
+        setErrorMsg('Cloud profile sync failed — please retry once connected.');
+        if (!isSettingsSubflow) {
+          navigateStep('intro', -1);
+          return;
+        }
+      }
       onComplete(nextProfile, nextConfig);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save your setup.');
@@ -2183,6 +2281,7 @@ export function AuthOnboardingFlow({
                       void handleFinishAll();
                     } else {
                       setTasteDone(true);
+                      void persistDraftNow({ tasteDone: true });
                       navigateStep('intro', -1);
                     }
                   }}
@@ -2463,6 +2562,7 @@ export function AuthOnboardingFlow({
                       void handleFinishAll();
                     } else {
                       setStoresDone(true);
+                      void persistDraftNow({ storesDone: true });
                       navigateStep('intro', -1);
                     }
                   }}

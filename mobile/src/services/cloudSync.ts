@@ -10,6 +10,82 @@ const ONBOARDED_STORAGE_KEY = 'student_deals_onboarded_v1';
 const CUSTOM_RECIPES_KEY = 'student_deals_custom_recipes_v1';
 const LOVED_RECIPES_KEY = 'student_deals_loved_recipes_v1';
 const SWIPE_SIGNALS_KEY = 'student_deals_swipe_signals_v1';
+const ONBOARDING_DRAFT_KEY = 'student_deals_onboarding_draft_v1';
+
+export interface OnboardingDraft {
+  name: string;
+  weeklySpend: number;
+  selectedRewardId: string;
+  goals: string[];
+  foodLikes: string[];
+  city: string;
+  postalCode: string;
+  country: string;
+  currency: UserConfig['currency'];
+  radiusKm: number;
+  latitude: number;
+  longitude: number;
+  supermarkets: string[];
+  frequency: UserConfig['frequency'];
+  storesDone: boolean;
+  tasteDone: boolean;
+  savedAt: string;
+}
+
+export async function saveOnboardingDraft(draft: Omit<OnboardingDraft, 'savedAt'>): Promise<void> {
+  try {
+    const payload: OnboardingDraft = {
+      ...draft,
+      savedAt: new Date().toISOString(),
+    };
+    await AsyncStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export async function loadOnboardingDraft(maxAgeMs = 45 * 60 * 1000): Promise<OnboardingDraft | null> {
+  try {
+    const raw = await AsyncStorage.getItem(ONBOARDING_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<OnboardingDraft>;
+    if (!parsed.savedAt) return null;
+    const ageMs = Date.now() - new Date(parsed.savedAt).getTime();
+    if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > maxAgeMs) {
+      await AsyncStorage.removeItem(ONBOARDING_DRAFT_KEY).catch(() => {});
+      return null;
+    }
+    return {
+      name: typeof parsed.name === 'string' ? parsed.name : '',
+      weeklySpend: typeof parsed.weeklySpend === 'number' ? parsed.weeklySpend : 65,
+      selectedRewardId: typeof parsed.selectedRewardId === 'string' ? parsed.selectedRewardId : 'gym_protein',
+      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+      foodLikes: Array.isArray(parsed.foodLikes) ? parsed.foodLikes : [],
+      city: typeof parsed.city === 'string' ? parsed.city : '',
+      postalCode: typeof parsed.postalCode === 'string' ? parsed.postalCode : '',
+      country: typeof parsed.country === 'string' ? parsed.country : '',
+      currency: (parsed.currency as UserConfig['currency']) || 'EUR',
+      radiusKm: typeof parsed.radiusKm === 'number' ? parsed.radiusKm : 5,
+      latitude: typeof parsed.latitude === 'number' ? parsed.latitude : 40.4289,
+      longitude: typeof parsed.longitude === 'number' ? parsed.longitude : -3.7089,
+      supermarkets: Array.isArray(parsed.supermarkets) ? parsed.supermarkets : [],
+      frequency: parsed.frequency || 'twice_weekly',
+      storesDone: Boolean(parsed.storesDone),
+      tasteDone: Boolean(parsed.tasteDone),
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearOnboardingDraft(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(ONBOARDING_DRAFT_KEY);
+  } catch {
+    // Ignore
+  }
+}
 
 interface CloudProfileRow {
   id: string;
@@ -86,9 +162,9 @@ async function getSignedInUserId(): Promise<{
 export async function syncProfileToCloud(
   profile: UserProfile,
   onboardingCompleted?: boolean
-): Promise<void> {
+): Promise<boolean> {
   const authUser = await getSignedInUserId();
-  if (!authUser) return;
+  if (!authUser) return true;
 
   try {
     const payload: Record<string, unknown> = {
@@ -105,18 +181,24 @@ export async function syncProfileToCloud(
       payload.onboarding_completed = onboardingCompleted;
     }
 
-    await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
+    const { error } = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
+    if (error) {
+      console.warn('[Snatch] syncProfileToCloud failed:', error.message);
+      return false;
+    }
+    return true;
   } catch {
     // Keep local save resilient if offline
+    return false;
   }
 }
 
-export async function syncOnboardingFlagToCloud(completed: boolean): Promise<void> {
+export async function syncOnboardingFlagToCloud(completed: boolean): Promise<boolean> {
   const authUser = await getSignedInUserId();
-  if (!authUser) return;
+  if (!authUser) return true;
 
   try {
-    await supabase
+    const { error } = await supabase
       .from('profiles')
       .upsert(
         {
@@ -126,8 +208,14 @@ export async function syncOnboardingFlagToCloud(completed: boolean): Promise<voi
         },
         { onConflict: 'id' }
       );
+    if (error) {
+      console.warn('[Snatch] syncOnboardingFlagToCloud failed:', error.message);
+      return false;
+    }
+    return true;
   } catch {
     // Ignore offline errors
+    return false;
   }
 }
 
