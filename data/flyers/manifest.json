@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-16T21:00:47Z",
+  "generatedAt": "2026-12-17T11:58:38Z",
   "totalChains": 61,
-  "totalFlyers": 131,
-  "totalDeals": 575,
-  "liveScrapedDeals": 143,
+  "totalFlyers": 129,
+  "totalDeals": 569,
+  "liveScrapedDeals": 137,
   "regions": {
     "ch": {
       "country": "Switzerland",
       "currency": "CHF",
       "chains": 9,
-      "flyers": 23,
-      "deals": 159,
-      "liveScrapedDeals": 143,
+      "flyers": 22,
+      "deals": 153,
+      "liveScrapedDeals": 137,
       "file": "ch.json"
     },
     "fr": {
@@ -27,7 +27,7 @@
       "country": "Spain",
       "currency": "EUR",
       "chains": 17,
-      "flyers": 39,
+      "flyers": 38,
       "deals": 136,
       "liveScrapedDeals": 0,
       "file": "es.json"
