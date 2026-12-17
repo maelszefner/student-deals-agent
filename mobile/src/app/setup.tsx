@@ -458,7 +458,7 @@ export default function SetupScreen() {
                 color={SnitchTheme.ink}
               />
               <Text style={styles.cloudPillText}>
-                {cloudSessionEmail ? 'Supabase cloud synced' : 'Local device mode'}
+                {cloudSessionEmail ? 'Cloud synced' : 'Saved on this device only'}
               </Text>
             </View>
           </View>

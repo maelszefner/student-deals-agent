@@ -1448,7 +1448,7 @@ export function AuthOnboardingFlow({
                       <Text style={styles.headlineHighlight}>3 easy taps</Text>
                     </View>
                     <Text style={styles.hubSubtitle}>
-                      Tap each step below in order — we’ll tailor your nearby discounts & budget meals automatically.
+                      Three quick steps and we’ll pull your local supermarket deals.
                     </Text>
                   </View>
 
@@ -1478,12 +1478,12 @@ export function AuthOnboardingFlow({
                           STICKER_SM,
                           {
                             backgroundColor: storesDone
-                              ? SnitchTheme.lavender
+                              ? '#E5E8DD'
                               : SnitchTheme.surface,
                           },
                         ]}>
                         {storesDone ? (
-                          <Ionicons name="checkmark" size={22} color={SnitchTheme.ink} />
+                          <Ionicons name="checkmark" size={22} color={SnitchTheme.muted} />
                         ) : (
                           <Text style={styles.hubNumText}>1</Text>
                         )}
@@ -1533,14 +1533,14 @@ export function AuthOnboardingFlow({
                           STICKER_SM,
                           {
                             backgroundColor: tasteDone
-                              ? SnitchTheme.lavender
+                              ? '#E5E8DD'
                               : storesDone
                                 ? SnitchTheme.surface
                                 : SnitchTheme.bg,
                           },
                         ]}>
                         {tasteDone ? (
-                          <Ionicons name="checkmark" size={22} color={SnitchTheme.ink} />
+                          <Ionicons name="checkmark" size={22} color={SnitchTheme.muted} />
                         ) : !storesDone ? (
                           <Ionicons name="lock-closed" size={20} color={SnitchTheme.muted} />
                         ) : (
@@ -1649,7 +1649,7 @@ export function AuthOnboardingFlow({
                           ]}>
                           {pendingAuthRef.current?.email
                             ? `Signed in as ${pendingAuthRef.current.email} — tap to open your deals.`
-                            : 'Save your setup with 1-tap Google or email and jump straight into live offers.'}
+                            : 'Save your setup with Google or email and see your deals.'}
                         </Text>
                       </View>
                     </Pressable>
@@ -1754,7 +1754,7 @@ export function AuthOnboardingFlow({
                         </Pressable>
 
                         <Text style={styles.googleHeroHint}>
-                          Instant sync across Android & Safari — no password needed.
+                          One-tap sign in. No password to remember.
                         </Text>
                       </View>
 
@@ -2247,7 +2247,7 @@ export function AuthOnboardingFlow({
                   <View style={styles.watchTitleBlock}>
                     <Text style={styles.watchHeadline}>Pick your cooking styles</Text>
                     <Text style={styles.watchSub}>
-                      Center enlarges what you focus on — tap 1+ styles for your recipe deck.
+                      Tap the styles you like — we’ll build your recipe deck around them.
                     </Text>
                   </View>
 
@@ -4091,7 +4091,8 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lime,
   },
   hubCardBtnDone: {
-    backgroundColor: SnitchTheme.lavender,
+    backgroundColor: '#E5E8DD',
+    opacity: 0.72,
   },
   hubCardBtnLocked: {
     backgroundColor: SnitchTheme.bg,
@@ -4145,7 +4146,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surface,
   },
   hubStatusDone: {
-    backgroundColor: SnitchTheme.surface,
+    backgroundColor: '#E5E8DD',
   },
   hubStatusMuted: {
     backgroundColor: SnitchTheme.bg,

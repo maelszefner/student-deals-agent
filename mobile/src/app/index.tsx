@@ -35,7 +35,6 @@ export default function DealsScreen() {
   const [flyers, setFlyers] = useState<Flyer[]>([]);
   const [userConfig, setUserConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
-  const [sourceLabel, setSourceLabel] = useState<'remote' | 'cache' | 'bundled'>('bundled');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedStore, setSelectedStore] = useState<string>('All');
@@ -75,7 +74,6 @@ export default function DealsScreen() {
         recipes: flyersRes.recipes,
       });
       setFlyers(flyersRes.flyers);
-      setSourceLabel(flyersRes.source);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -312,16 +310,6 @@ export default function DealsScreen() {
                   </Text>
                   <Ionicons name="chevron-down" size={14} color={SnitchTheme.ink} />
                 </Pressable>
-
-                <View style={[styles.sourceBadge, STICKER_SM]}>
-                  <Text style={styles.sourceBadgeText}>
-                    {sourceLabel === 'remote'
-                      ? 'LIVE REPO'
-                      : sourceLabel === 'cache'
-                        ? 'CACHED'
-                        : 'STARTER'}
-                  </Text>
-                </View>
               </View>
 
               <Text style={styles.heroTitle}>
