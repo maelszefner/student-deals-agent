@@ -1752,10 +1752,6 @@ export function AuthOnboardingFlow({
                             <Ionicons name="arrow-forward" size={20} color={SnitchTheme.ink} />
                           )}
                         </Pressable>
-
-                        <Text style={styles.googleHeroHint}>
-                          One-tap sign in. No password to remember.
-                        </Text>
                       </View>
 
                       {!showEmailForm ? (

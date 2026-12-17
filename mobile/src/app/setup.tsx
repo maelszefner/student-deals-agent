@@ -451,16 +451,6 @@ export default function SetupScreen() {
               {cloudSessionEmail || profile.email || 'Signed in'} ·{' '}
               {profile.authProvider.toUpperCase()}
             </Text>
-            <View style={styles.cloudPill}>
-              <Ionicons
-                name={cloudSessionEmail ? 'cloud-done' : 'phone-portrait-outline'}
-                size={11}
-                color={SnitchTheme.ink}
-              />
-              <Text style={styles.cloudPillText}>
-                {cloudSessionEmail ? 'Cloud synced' : 'Saved on this device only'}
-              </Text>
-            </View>
           </View>
           <Pressable onPress={handleLogOut} style={[styles.replayBtn, STICKER_SM]}>
             <Ionicons name="log-out-outline" size={13} color={SnitchTheme.ink} />
