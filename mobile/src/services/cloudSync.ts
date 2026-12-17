@@ -277,6 +277,8 @@ export async function hydrateAllFromCloud(): Promise<{
       await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(resolvedProfile));
       if (onboardingCompleted) {
         await AsyncStorage.setItem(ONBOARDED_STORAGE_KEY, 'true');
+      } else {
+        await AsyncStorage.removeItem(ONBOARDED_STORAGE_KEY);
       }
     }
 

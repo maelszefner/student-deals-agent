@@ -227,12 +227,12 @@ export function ThermalReceipt({
   const savingsRows = useMemo<ReceiptRowSpec[]>(
     () => [
       {
-        left: 'SNATCH (-30%)',
-        right: `-${formatReceiptMoney(withSnitchTotal, currencySymbol, isCompactMoney)}`,
+        left: 'EST. WITH SNATCH',
+        right: formatReceiptMoney(withSnitchTotal, currencySymbol, isCompactMoney),
       },
       {
-        left: 'YOU SAVED',
-        right: formatReceiptMoney(totalSaved, currencySymbol, isCompactMoney),
+        left: 'SAVE UP TO (-30%)',
+        right: `-${formatReceiptMoney(totalSaved, currencySymbol, isCompactMoney)}`,
       },
     ],
     [withSnitchTotal, totalSaved, currencySymbol, isCompactMoney]
@@ -827,16 +827,17 @@ export function ThermalReceipt({
                               },
                             ]}
                           />
+                          <Text style={styles.savedStampKicker}>YOU CAN SAVE UP TO</Text>
                           <Text
                             style={styles.savedStampAmount}
                             numberOfLines={1}
                             adjustsFontSizeToFit
                             minimumFontScale={0.52}>
-                            +{currencySymbol}
+                            {currencySymbol}
                             {displaySaved.toLocaleString()}
                           </Text>
                           <View style={styles.savedStampBadge}>
-                            <Text style={styles.savedStampBadgeText}>SAVED WITH SNATCH</Text>
+                            <Text style={styles.savedStampBadgeText}>WITH SNATCH</Text>
                           </View>
                         </View>
                       </Animated.View>
@@ -1111,6 +1112,14 @@ const styles = StyleSheet.create({
     left: 0,
     width: 54,
     backgroundColor: 'rgba(255,255,255,0.52)',
+  },
+  savedStampKicker: {
+    fontFamily: MONO,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1.4,
+    color: SnitchTheme.ink,
+    marginBottom: 2,
   },
   savedStampAmount: {
     fontFamily: MONO,

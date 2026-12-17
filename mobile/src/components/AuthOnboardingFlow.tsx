@@ -82,6 +82,7 @@ export type FlowStep =
   | 'dob'
   | 'spend'
   | 'receipt'
+  | 'mission'
   | 'goals'
   | 'foodLikes'
   | 'radarMap'
@@ -96,6 +97,7 @@ const ONBOARDING_STEPS: FlowStep[] = [
   'dob',
   'spend',
   'receipt',
+  'mission',
   'goals',
   'foodLikes',
   'radarMap',
@@ -286,7 +288,15 @@ export function AuthOnboardingFlow({
       setReceiptDeployed(false);
       hasAutoScannedMapRef.current = false;
       setHandoffStage(0);
-      pendingAuthRef.current = null;
+      if (startStep === 'name' && seedProfile.isSignedIn && seedProfile.email) {
+        pendingAuthRef.current = {
+          authProvider: seedProfile.authProvider || 'google',
+          email: seedProfile.email,
+        };
+        setLoginIntent('signup');
+      } else {
+        pendingAuthRef.current = null;
+      }
 
       setAuthProvider(seedProfile.authProvider || 'google');
       setEmailInput(seedProfile.email);
@@ -492,6 +502,7 @@ export function AuthOnboardingFlow({
       'dob',
       'spend',
       'receipt',
+      'mission',
       'goals',
       'foodLikes',
       'radarMap',
@@ -526,13 +537,9 @@ export function AuthOnboardingFlow({
         return;
       }
 
-      // If this device already completed onboarding locally before signing in, push it up cleanly
-      if (name.trim().length >= 2 && selectedStores.length > 0) {
-        pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
-        navigateStep('handoff', 1);
-        return;
-      }
-
+      // Brand-new account (or incomplete onboarding in Supabase): keep their auth session
+      // attached and walk them through full onboarding instead of skipping to the app.
+      pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
       setLoginIntent('signup');
       navigateStep('name', 1);
       return;
@@ -1463,7 +1470,7 @@ export function AuthOnboardingFlow({
                           setErrorMsg(null);
                           setEmailInput(txt);
                         }}
-                        placeholder={`${name.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'you'}@university.edu`}
+                        placeholder="yourmail@mail.com"
                         placeholderTextColor={SnitchTheme.muted}
                         keyboardType="email-address"
                         autoCapitalize="none"
@@ -1856,11 +1863,11 @@ export function AuthOnboardingFlow({
                     }}>
                     <Text style={styles.kicker}>Here’s your 3-year grocery bill...</Text>
                     <Text style={styles.headline}>
-                      {receiptRevealed ? 'Look what Snatch' : 'Your uni'}
+                      {receiptRevealed ? 'You can save up to' : 'Your uni'}
                     </Text>
                     <View style={styles.lavenderPillTitle}>
                       <Text style={styles.headlineHighlight}>
-                        {receiptRevealed ? 'puts back!' : 'receipt check'}
+                        {receiptRevealed ? '30% on groceries!' : 'receipt check'}
                       </Text>
                     </View>
                   </Animated.View>
@@ -1915,15 +1922,79 @@ export function AuthOnboardingFlow({
                       if (!receiptRevealed) {
                         setReceiptRevealed(true);
                       } else {
-                        navigateStep('goals', 1);
+                        navigateStep('mission', 1);
                       }
                     }}
                     style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
                     <Text style={styles.btnPillText}>
-                      {receiptRevealed ? 'Let’s get it back →' : 'What can I do?'}
+                      {receiptRevealed ? 'See how Snatch helps →' : 'What can I do?'}
                     </Text>
                   </Pressable>
                 </Animated.View>
+              </View>
+            ) : null}
+
+            {/* STEP 5.5: MISSION BRIDGE — WE WANT TO HELP YOU PAY LESS ON GROCERIES */}
+            {step === 'mission' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <View style={styles.centeredStepBody}>
+                  <Text style={styles.kicker}>OUR MISSION</Text>
+                  <Text style={styles.headline}>We want to help you</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>pay less on groceries</Text>
+                  </View>
+                  <Text style={styles.subExplain}>
+                    Same food you love, without checking 6 supermarket apps every week.
+                  </Text>
+
+                  <View style={styles.missionList}>
+                    <View style={[styles.missionCard, STICKER_CARD]}>
+                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lime }]}>
+                        <Ionicons name="pricetag" size={20} color={SnitchTheme.ink} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.missionCardTitle}>Live local supermarket flyers</Text>
+                        <Text style={styles.missionCardSub}>
+                          We track every real food & drink discount around you automatically.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.missionCard, STICKER_CARD]}>
+                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lavender }]}>
+                        <Ionicons name="restaurant" size={20} color={SnitchTheme.ink} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.missionCardTitle}>Student meals built from deals</Text>
+                        <Text style={styles.missionCardSub}>
+                          Swipe quick recipes matched to your taste using what’s on sale today.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.missionCard, STICKER_CARD]}>
+                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.yellow }]}>
+                        <Ionicons name="wallet" size={20} color={SnitchTheme.ink} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.missionCardTitle}>
+                          Save up to {currencySymbol}
+                          {savedThreeYear.toLocaleString()} across uni
+                        </Text>
+                        <Text style={styles.missionCardSub}>
+                          Keep up to 30% of your grocery bill for the things you actually care about.
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => navigateStep('goals', 1)}
+                  style={[styles.btnLimeFull, STICKER_CARD]}>
+                  <Text style={styles.btnPillText}>What would you spend it on? →</Text>
+                </Pressable>
               </View>
             ) : null}
 
@@ -3683,6 +3754,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginTop: 18,
+  },
+  missionList: {
+    width: '100%',
+    gap: 12,
+    marginTop: 20,
+  },
+  missionCard: {
+    width: '100%',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  missionIconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  missionCardTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  missionCardSub: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: SnitchTheme.muted,
+    marginTop: 2,
+    lineHeight: 17,
   },
   rewardTaglineText: {
     fontSize: 13,

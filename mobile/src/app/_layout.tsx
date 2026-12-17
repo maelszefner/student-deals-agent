@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 type SnitchTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-import { AuthOnboardingFlow } from '@/components/AuthOnboardingFlow';
+import { AuthOnboardingFlow, type FlowStep } from '@/components/AuthOnboardingFlow';
 import { DEFAULT_CONFIG } from '@/config';
 import { TabBarVisibilityProvider, useTabBarVisibility } from '@/context/TabBarVisibilityContext';
 import { supabase } from '@/lib/supabase';
@@ -105,6 +105,7 @@ function SnitchFloatingTabBar({ state, emitter, navigateToTab, insets }: SnitchT
 
 function AppNavigator() {
   const [showFlow, setShowFlow] = useState(false);
+  const [flowStartStep, setFlowStartStep] = useState<FlowStep>('splash');
   const [initialConfig, setInitialConfig] = useState<UserConfig>(DEFAULT_CONFIG);
   const [initialProfile, setInitialProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
 
@@ -129,8 +130,10 @@ function AppNavigator() {
       }
 
       const { data: sessionRes } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      let cloudOnboarded = false;
       if (sessionRes.session) {
-        await hydrateAllFromCloud();
+        const hydrated = await hydrateAllFromCloud();
+        cloudOnboarded = hydrated.onboardingCompleted;
       }
 
       const [done, cfg, prof] = await Promise.all([
@@ -142,7 +145,13 @@ function AppNavigator() {
       if (!active) return;
       setInitialConfig(cfg);
       setInitialProfile(prof);
-      if (!prof.isSignedIn || !done) {
+      if (sessionRes.session && !cloudOnboarded && !done) {
+        // Brand-new Google/Email user returned from OAuth redirect without completing onboarding:
+        // start directly at 'name' with their authenticated profile attached.
+        setFlowStartStep('name');
+        setShowFlow(true);
+      } else if (!prof.isSignedIn || !done) {
+        setFlowStartStep('splash');
         setShowFlow(true);
       }
     };
@@ -216,7 +225,7 @@ function AppNavigator() {
         visible={showFlow}
         initialProfile={initialProfile}
         initialConfig={initialConfig}
-        startStep="splash"
+        startStep={flowStartStep}
         onComplete={(prof, cfg) => {
           setInitialProfile(prof);
           setInitialConfig(cfg);
