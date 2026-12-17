@@ -147,8 +147,8 @@ function AppNavigator() {
       setInitialProfile(prof);
       if (sessionRes.session && !cloudOnboarded && !done) {
         // Brand-new Google/Email user returned from OAuth redirect without completing onboarding:
-        // start directly at 'name' with their authenticated profile attached.
-        setFlowStartStep('name');
+        // start at 'intro' with their authenticated profile attached.
+        setFlowStartStep('intro');
         setShowFlow(true);
       } else if (!prof.isSignedIn || !done) {
         setFlowStartStep('splash');

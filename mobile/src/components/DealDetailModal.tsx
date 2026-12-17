@@ -21,6 +21,8 @@ interface DealDetailModalProps {
   deal: Deal | null;
   currency: string;
   matchingFlyer?: Flyer | null;
+  isSaved?: boolean;
+  onToggleSave?: (deal: Deal) => void;
   onOpenInAppFlyer?: (flyer: Flyer) => void;
   onClose: () => void;
 }
@@ -54,6 +56,8 @@ export function DealDetailModal({
   deal,
   currency,
   matchingFlyer,
+  isSaved = false,
+  onToggleSave,
   onOpenInAppFlyer,
   onClose,
 }: DealDetailModalProps) {
@@ -126,9 +130,35 @@ export function DealDetailModal({
               </View>
             </View>
 
-            <Pressable onPress={onClose} style={[styles.closeBtn, STICKER_SM]} hitSlop={10}>
-              <Ionicons name="close" size={20} color={SnitchTheme.ink} />
-            </Pressable>
+            <View style={styles.topActionsRow}>
+              {onToggleSave ? (
+                <Pressable
+                  onPress={() => onToggleSave(deal)}
+                  style={[
+                    styles.savePillBtn,
+                    STICKER_SM,
+                    isSaved && { backgroundColor: SnitchTheme.pink },
+                  ]}
+                  hitSlop={8}>
+                  <Ionicons
+                    name={isSaved ? 'heart' : 'heart-outline'}
+                    size={16}
+                    color={isSaved ? '#FFFFFF' : SnitchTheme.ink}
+                  />
+                  <Text
+                    style={[
+                      styles.savePillBtnText,
+                      isSaved && { color: '#FFFFFF' },
+                    ]}>
+                    {isSaved ? 'Saved' : 'Save'}
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Pressable onPress={onClose} style={[styles.closeBtn, STICKER_SM]} hitSlop={10}>
+                <Ionicons name="close" size={20} color={SnitchTheme.ink} />
+              </Pressable>
+            </View>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
@@ -322,6 +352,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.4,
+  },
+  topActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  savePillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.surface,
+  },
+  savePillBtnText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
   },
   closeBtn: {
     width: 42,

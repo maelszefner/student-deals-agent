@@ -1,6 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import type { WebView as WebViewType, WebViewMessageEvent } from 'react-native-webview';
 
 const NativeWebView =
@@ -16,9 +24,12 @@ interface InteractiveMapPickerProps {
   radiusKm: number;
   pins: MapSupermarketPin[];
   selectedNames: string[];
+  userGps?: { lat: number; lon: number; accuracyM?: number } | null;
+  locatingGps?: boolean;
   height?: number;
   style?: ViewStyle;
   onToggleStore: (name: string) => void;
+  onPressLocate?: () => void;
 }
 
 export function InteractiveMapPicker({
@@ -26,9 +37,12 @@ export function InteractiveMapPicker({
   radiusKm,
   pins,
   selectedNames,
+  userGps = null,
+  locatingGps = false,
   height,
   style,
   onToggleStore,
+  onPressLocate,
 }: InteractiveMapPickerProps) {
   const webViewRef = useRef<WebViewType<Record<string, unknown>>>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -92,6 +106,57 @@ export function InteractiveMapPicker({
       background: #9B6BFF;
       color: #FFFFFF;
     }
+    @keyframes snatch-gps-pulse {
+      0% { transform: scale(0.7); opacity: 0.9; }
+      70% { transform: scale(2.15); opacity: 0; }
+      100% { transform: scale(2.15); opacity: 0; }
+    }
+    .snitch-you-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .snitch-you-pulse {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.35);
+      border: 2px solid rgba(37, 99, 235, 0.75);
+      animation: snatch-gps-pulse 1.9s ease-out infinite;
+    }
+    .snitch-you-core {
+      position: relative;
+      z-index: 2;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #2563EB;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 2.5px #070924, 0 3px 6px rgba(7, 9, 36, 0.35);
+    }
+    .snitch-you-tag {
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      background: #070924;
+      color: #D2FF00;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1.5px solid #D2FF00;
+      white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
   </style>
 </head>
 <body>
@@ -133,6 +198,7 @@ export function InteractiveMapPicker({
     attachProvider(0);
 
     let centerMarker = null;
+    let accuracyCircle = null;
     let radiusCircle = null;
     let pinsLayer = L.layerGroup().addTo(map);
     let lastPinSignature = '';
@@ -180,16 +246,56 @@ export function InteractiveMapPicker({
         radiusCircle.setRadius(radiusMeters);
       }
 
+      const youLat = state.userGps ? state.userGps.lat : lat;
+      const youLon = state.userGps ? state.userGps.lon : lon;
+      const youLabel = state.userGps ? 'YOU' : 'AREA';
+      const youIconHtml =
+        '<div class="snitch-you-wrap">' +
+          '<div class="snitch-you-tag">' + youLabel + '</div>' +
+          '<div class="snitch-you-pulse"></div>' +
+          '<div class="snitch-you-core"></div>' +
+        '</div>';
+
       if (!centerMarker) {
-        centerMarker = L.circleMarker([lat, lon], {
-          radius: 9,
-          color: '#070924',
-          weight: 3,
-          fillColor: '#FFE500',
-          fillOpacity: 1,
+        centerMarker = L.marker([youLat, youLon], {
+          zIndexOffset: 2500,
+          interactive: false,
+          icon: L.divIcon({
+            className: '',
+            html: youIconHtml,
+            iconSize: [58, 58],
+            iconAnchor: [29, 29],
+          }),
         }).addTo(map);
       } else {
-        centerMarker.setLatLng([lat, lon]);
+        centerMarker.setLatLng([youLat, youLon]);
+        centerMarker.setIcon(L.divIcon({
+          className: '',
+          html: youIconHtml,
+          iconSize: [58, 58],
+          iconAnchor: [29, 29],
+        }));
+      }
+
+      if (state.userGps && state.userGps.accuracyM && state.userGps.accuracyM > 0) {
+        const accRadius = Math.min(250, Math.max(18, state.userGps.accuracyM));
+        if (!accuracyCircle) {
+          accuracyCircle = L.circle([youLat, youLon], {
+            radius: accRadius,
+            color: '#2563EB',
+            weight: 1.5,
+            dashArray: '4 4',
+            fillColor: '#3B82F6',
+            fillOpacity: 0.14,
+            interactive: false,
+          }).addTo(map);
+        } else {
+          accuracyCircle.setLatLng([youLat, youLon]);
+          accuracyCircle.setRadius(accRadius);
+        }
+      } else if (accuracyCircle) {
+        map.removeLayer(accuracyCircle);
+        accuracyCircle = null;
       }
 
       const pinSig = (state.pins || []).map(p => p.id).join(',') + '|' + (state.selectedNames || []).join(',');
@@ -283,14 +389,15 @@ export function InteractiveMapPicker({
 </html>`;
   }, []);
 
-  const latestStateRef = useRef({ center, radiusKm, pins, selectedNames });
-  latestStateRef.current = { center, radiusKm, pins, selectedNames };
+  const latestStateRef = useRef({ center, radiusKm, pins, selectedNames, userGps });
+  latestStateRef.current = { center, radiusKm, pins, selectedNames, userGps };
 
   const pushStateToMap = (state: {
     center: { lat: number; lon: number };
     radiusKm: number;
     pins: MapSupermarketPin[];
     selectedNames: string[];
+    userGps?: { lat: number; lon: number; accuracyM?: number } | null;
     refit: boolean;
   }) => {
     if (Platform.OS === 'web') {
@@ -308,9 +415,10 @@ export function InteractiveMapPicker({
       radiusKm: cur.radiusKm,
       pins,
       selectedNames,
+      userGps: cur.userGps,
       refit: false,
     });
-  }, [pins, selectedNames]);
+  }, [pins, selectedNames, userGps]);
 
   useEffect(() => {
     const cur = latestStateRef.current;
@@ -319,6 +427,7 @@ export function InteractiveMapPicker({
       radiusKm,
       pins: cur.pins,
       selectedNames: cur.selectedNames,
+      userGps: cur.userGps,
       refit: true,
     });
 
@@ -329,6 +438,7 @@ export function InteractiveMapPicker({
         radiusKm: latest.radiusKm,
         pins: latest.pins,
         selectedNames: latest.selectedNames,
+        userGps: latest.userGps,
         refit: true,
       });
     }, 280);
@@ -342,6 +452,7 @@ export function InteractiveMapPicker({
       radiusKm: latest.radiusKm,
       pins: latest.pins,
       selectedNames: latest.selectedNames,
+      userGps: latest.userGps,
       refit: true,
     });
   };
@@ -441,10 +552,26 @@ export function InteractiveMapPicker({
         </View>
       ) : null}
 
+      {onPressLocate ? (
+        <Pressable
+          onPress={onPressLocate}
+          disabled={locatingGps}
+          style={[styles.locateFab, STICKER_SM]}
+          hitSlop={8}>
+          {locatingGps ? (
+            <ActivityIndicator size="small" color={SnitchTheme.ink} />
+          ) : (
+            <Ionicons name="locate" size={20} color="#2563EB" />
+          )}
+        </Pressable>
+      ) : null}
+
       <View style={styles.legendBar}>
         <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: SnitchTheme.yellow }]} />
-          <Text style={styles.legendText}>You</Text>
+          <View style={[styles.dot, { backgroundColor: '#2563EB' }]} />
+          <Text style={styles.legendText}>
+            {userGps?.accuracyM ? `You (±${userGps.accuracyM}m)` : 'You'}
+          </Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.dot, { backgroundColor: SnitchTheme.lime }]} />
@@ -506,6 +633,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     color: SnitchTheme.ink,
+  },
+  locateFab: {
+    position: 'absolute',
+    right: 12,
+    bottom: 42,
+    width: 42,
+    height: 42,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   legendBar: {
     flexDirection: 'row',

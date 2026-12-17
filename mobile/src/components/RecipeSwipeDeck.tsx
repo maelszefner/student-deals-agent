@@ -14,15 +14,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { RecipeDetailModal } from '@/components/RecipeDetailModal';
 import { formatMoney } from '@/config';
 import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
-import type { Recipe, SwipeSignals } from '@/types';
+import type { Deal, Recipe, SwipeSignals } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.23;
 
 interface RecipeSwipeDeckProps {
   recipes: Recipe[];
+  deals?: Deal[];
   currency: string;
   lovedIds: Set<string>;
   signals: SwipeSignals;
@@ -31,6 +33,7 @@ interface RecipeSwipeDeckProps {
   onUndoLast: (recipe: Recipe, direction: 'left' | 'right') => void;
   onLoadMore: () => void;
   onOpenGenerator: () => void;
+  onInspectDeal?: (deal: Deal) => void;
 }
 
 function MacroTile({
@@ -57,6 +60,7 @@ function MacroTile({
 
 export function RecipeSwipeDeck({
   recipes,
+  deals = [],
   currency,
   lovedIds,
   signals,
@@ -65,6 +69,7 @@ export function RecipeSwipeDeck({
   onUndoLast,
   onLoadMore,
   onOpenGenerator,
+  onInspectDeal,
 }: RecipeSwipeDeckProps) {
   const insets = useSafeAreaInsets();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -495,95 +500,22 @@ export function RecipeSwipeDeck({
         </Pressable>
       </View>
 
-      <Modal
-        visible={Boolean(inspectingRecipe)}
-        animationType="slide"
-        transparent
-        statusBarTranslucent
-        onRequestClose={() => setInspectingRecipe(null)}>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalSheet,
-              {
-                paddingTop: Math.max(insets.top, 20) + 8,
-                paddingBottom: Math.max(insets.bottom, 20) + 12,
-              },
-            ]}>
-            <View style={styles.modalTopBar}>
-              <View style={[styles.pillBadge, STICKER_SM, { backgroundColor: SnitchTheme.lime }]}>
-                <Text style={styles.pillBadgeText}>Full Recipe</Text>
-              </View>
-              <Pressable
-                onPress={() => setInspectingRecipe(null)}
-                style={[styles.modalCloseBtn, STICKER_SM]}>
-                <Ionicons name="close" size={20} color={SnitchTheme.ink} />
-              </Pressable>
-            </View>
-
-            {inspectingRecipe ? (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={styles.modalTitle}>{inspectingRecipe.title}</Text>
-                <Text style={styles.modalSub}>
-                  {inspectingRecipe.prepTimeMinutes} min · {inspectingRecipe.servings} servings ·{' '}
-                  {formatMoney(inspectingRecipe.totalEstimatedCost, currency)} total
-                </Text>
-
-                <Text style={styles.modalHeading}>INGREDIENTS</Text>
-                <View style={[styles.modalBox, STICKER_SM]}>
-                  {inspectingRecipe.ingredients.map((ing, idx) => (
-                    <View key={`m-ing-${idx}`} style={styles.modalIngRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.ingName}>{ing.name}</Text>
-                        <Text style={styles.ingAmt}>{ing.amount}</Text>
-                      </View>
-                      {ing.onSale ? (
-                        <View style={styles.saleBadgeGroup}>
-                          {typeof ing.discountPercent === 'number' && ing.discountPercent > 0 ? (
-                            <View style={styles.discountPctPill}>
-                              <Text style={styles.discountPctPillText}>-{ing.discountPercent}%</Text>
-                            </View>
-                          ) : null}
-                          {ing.supermarket ? (
-                            <View style={styles.salePill}>
-                              <Text style={styles.salePillText}>
-                                {ing.supermarket.toUpperCase()}
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                      ) : (
-                        <View style={styles.regularPill}>
-                          <Text style={styles.regularPillText}>Regular</Text>
-                        </View>
-                      )}
-                    </View>
-                  ))}
-                </View>
-
-                <Text style={styles.modalHeading}>STEPS</Text>
-                <View style={styles.modalStepsList}>
-                  {inspectingRecipe.steps.map((step, sIdx) => (
-                    <View key={`m-step-${sIdx}`} style={[styles.modalStepRow, STICKER_SM]}>
-                      <View style={styles.stepNum}>
-                        <Text style={styles.stepNumText}>{sIdx + 1}</Text>
-                      </View>
-                      <Text style={styles.modalStepText}>{step}</Text>
-                    </View>
-                  ))}
-                </View>
-              </ScrollView>
-            ) : null}
-
-            <Pressable
-              onPress={() => setInspectingRecipe(null)}
-              style={[styles.modalBackPill, STICKER_CARD]}>
-              <Ionicons name="arrow-back" size={18} color={SnitchTheme.ink} />
-              <Text style={styles.modalBackPillText}>Back to recipes</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      <RecipeDetailModal
+        recipe={inspectingRecipe}
+        currency={currency}
+        deals={deals}
+        isLoved={inspectingRecipe ? lovedIds.has(inspectingRecipe.id) : false}
+        onInspectDeal={
+          onInspectDeal
+            ? (deal) => {
+                setInspectingRecipe(null);
+                onInspectDeal(deal);
+              }
+            : undefined
+        }
+        onClose={() => setInspectingRecipe(null)}
+        backLabel="Back to swipe deck"
+      />
     </View>
   );
 }

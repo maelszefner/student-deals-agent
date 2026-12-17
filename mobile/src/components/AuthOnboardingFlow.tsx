@@ -76,13 +76,13 @@ import type { NearbySupermarket, ScheduleFrequency, UserConfig, UserProfile } fr
 
 export type FlowStep =
   | 'splash'
+  | 'intro'
   | 'login'
   | 'name'
   | 'country'
   | 'dob'
   | 'spend'
   | 'receipt'
-  | 'mission'
   | 'goals'
   | 'foodLikes'
   | 'radarMap'
@@ -92,12 +92,12 @@ export type FlowStep =
   | 'handoff';
 
 const ONBOARDING_STEPS: FlowStep[] = [
+  'intro',
   'name',
   'country',
   'dob',
   'spend',
   'receipt',
-  'mission',
   'goals',
   'foodLikes',
   'radarMap',
@@ -236,6 +236,9 @@ export function AuthOnboardingFlow({
     lat: seedConfig.latitude ?? 40.4289,
     lon: seedConfig.longitude ?? -3.7089,
   });
+  const [userGps, setUserGps] = useState<{ lat: number; lon: number; accuracyM?: number } | null>(
+    null
+  );
   const [resolvedLocation, setResolvedLocation] = useState({
     city: seedConfig.city,
     postalCode: seedConfig.postalCode,
@@ -290,7 +293,7 @@ export function AuthOnboardingFlow({
       setReceiptDeployed(false);
       hasAutoScannedMapRef.current = false;
       setHandoffStage(0);
-      if (startStep === 'name' && seedProfile.isSignedIn && seedProfile.email) {
+      if ((startStep === 'intro' || startStep === 'name') && seedProfile.isSignedIn && seedProfile.email) {
         pendingAuthRef.current = {
           authProvider: seedProfile.authProvider || 'google',
           email: seedProfile.email,
@@ -499,12 +502,12 @@ export function AuthOnboardingFlow({
     }
     const order: FlowStep[] = [
       'splash',
+      'intro',
       'name',
       'country',
       'dob',
       'spend',
       'receipt',
-      'mission',
       'goals',
       'foodLikes',
       'radarMap',
@@ -540,10 +543,10 @@ export function AuthOnboardingFlow({
       }
 
       // Brand-new account (or incomplete onboarding in Supabase): keep their auth session
-      // attached and walk them through full onboarding instead of skipping to the app.
+      // attached and walk them through full onboarding starting with the plain-English intro.
       pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
       setLoginIntent('signup');
-      navigateStep('name', 1);
+      navigateStep('intro', 1);
       return;
     }
 
@@ -864,17 +867,55 @@ export function AuthOnboardingFlow({
     setLocatingGps(true);
     setErrorMsg(null);
     try {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.geolocation) {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 12000,
+            maximumAge: 0,
+          });
+        });
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const acc =
+          typeof pos.coords.accuracy === 'number' && Number.isFinite(pos.coords.accuracy)
+            ? Math.round(pos.coords.accuracy)
+            : undefined;
+        setUserGps({ lat, lon, accuracyM: acc });
+        await load15kmAtCoords(lat, lon, true);
+        return;
+      }
+
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         setErrorMsg('Location permission denied. Type your city instead.');
         return;
       }
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      await load15kmAtCoords(pos.coords.latitude, pos.coords.longitude, true);
+
+      let pos: Location.LocationObject;
+      try {
+        pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Highest,
+        });
+      } catch {
+        pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+        });
+      }
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      const acc =
+        typeof pos.coords.accuracy === 'number' && Number.isFinite(pos.coords.accuracy)
+          ? Math.round(pos.coords.accuracy)
+          : undefined;
+      setUserGps({ lat, lon, accuracyM: acc });
+      await load15kmAtCoords(lat, lon, true);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not read GPS location.');
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not read exact GPS location. Check location permissions or type your city.'
+      );
     } finally {
       setLocatingGps(false);
     }
@@ -1352,7 +1393,7 @@ export function AuthOnboardingFlow({
                   <Pressable
                     onPress={() => {
                       setLoginIntent('signup');
-                      navigateStep('name', 1);
+                      navigateStep('intro', 1);
                     }}
                     style={[styles.splashPrimaryCta, STICKER_CARD]}>
                     <Text style={styles.splashPrimaryCtaText}>Get started — it’s free</Text>
@@ -1369,6 +1410,76 @@ export function AuthOnboardingFlow({
                     <Text style={styles.splashSecondaryCtaText}>Sign in to my account</Text>
                   </Pressable>
                 </View>
+              </View>
+            ) : null}
+
+            {/* STEP 1: CLEAR PLAIN-ENGLISH EXPLANATION BEFORE ANY QUESTIONS */}
+            {step === 'intro' ? (
+              <View style={styles.stepWrap}>
+                {topHeader(true)}
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.introScrollBody}>
+                  <Text style={styles.kicker}>HOW SNATCH WORKS</Text>
+                  <Text style={styles.headline}>Pay less on your</Text>
+                  <View style={styles.lavenderPillTitle}>
+                    <Text style={styles.headlineHighlight}>weekly groceries</Text>
+                  </View>
+                  <Text style={styles.introLead}>
+                    Snatch checks the supermarkets near your home and puts every food discount and easy meal idea in one simple place.
+                  </Text>
+
+                  <View style={styles.missionList}>
+                    <View style={[styles.missionCard, STICKER_CARD]}>
+                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lime }]}>
+                        <Text style={styles.introStepNum}>1</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.missionCardTitle}>Pick your nearby stores</Text>
+                        <Text style={styles.missionCardSub}>
+                          Tell us your area and which supermarkets you already shop at.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.missionCard, STICKER_CARD]}>
+                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lavender }]}>
+                        <Text style={styles.introStepNum}>2</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.missionCardTitle}>Browse & save real deals</Text>
+                        <Text style={styles.missionCardSub}>
+                          See this week’s food discounts without checking 6 different apps or paper flyers.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.missionCard, STICKER_CARD]}>
+                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.yellow }]}>
+                        <Text style={styles.introStepNum}>3</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.missionCardTitle}>Get cheap meal ideas</Text>
+                        <Text style={styles.missionCardSub}>
+                          Swipe easy recipes built around the ingredients on sale near you today.
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={[styles.introTimeBadge, STICKER_SM]}>
+                    <Ionicons name="time-outline" size={16} color={SnitchTheme.ink} />
+                    <Text style={styles.introTimeText}>
+                      Takes 1 minute to personalize · 100% free
+                    </Text>
+                  </View>
+                </ScrollView>
+
+                <Pressable
+                  onPress={() => navigateStep('name', 1)}
+                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
+                  <Text style={styles.btnPillText}>Got it, let’s set up my area →</Text>
+                </Pressable>
               </View>
             ) : null}
 
@@ -1962,79 +2073,15 @@ export function AuthOnboardingFlow({
                       if (!receiptRevealed) {
                         setReceiptRevealed(true);
                       } else {
-                        navigateStep('mission', 1);
+                        navigateStep('goals', 1);
                       }
                     }}
                     style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
                     <Text style={styles.btnPillText}>
-                      {receiptRevealed ? 'See how Snatch helps →' : 'What can I do?'}
+                      {receiptRevealed ? 'Pick what you’re saving for →' : 'What can I do?'}
                     </Text>
                   </Pressable>
                 </Animated.View>
-              </View>
-            ) : null}
-
-            {/* STEP 5.5: MISSION BRIDGE — WE WANT TO HELP YOU PAY LESS ON GROCERIES */}
-            {step === 'mission' ? (
-              <View style={styles.stepWrap}>
-                {topHeader(true)}
-                <View style={styles.centeredStepBody}>
-                  <Text style={styles.kicker}>OUR MISSION</Text>
-                  <Text style={styles.headline}>We want to help you</Text>
-                  <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>pay less on groceries</Text>
-                  </View>
-                  <Text style={styles.subExplain}>
-                    Same food you love, without checking 6 supermarket apps every week.
-                  </Text>
-
-                  <View style={styles.missionList}>
-                    <View style={[styles.missionCard, STICKER_CARD]}>
-                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lime }]}>
-                        <Ionicons name="pricetag" size={20} color={SnitchTheme.ink} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.missionCardTitle}>Live local supermarket flyers</Text>
-                        <Text style={styles.missionCardSub}>
-                          We track every real food & drink discount around you automatically.
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={[styles.missionCard, STICKER_CARD]}>
-                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lavender }]}>
-                        <Ionicons name="restaurant" size={20} color={SnitchTheme.ink} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.missionCardTitle}>Student meals built from deals</Text>
-                        <Text style={styles.missionCardSub}>
-                          Swipe quick recipes matched to your taste using what’s on sale today.
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={[styles.missionCard, STICKER_CARD]}>
-                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.yellow }]}>
-                        <Ionicons name="wallet" size={20} color={SnitchTheme.ink} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.missionCardTitle}>
-                          Save up to {currencySymbol}
-                          {savedThreeYear.toLocaleString()} across uni
-                        </Text>
-                        <Text style={styles.missionCardSub}>
-                          Keep up to 30% of your grocery bill for the things you actually care about.
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                <Pressable
-                  onPress={() => navigateStep('goals', 1)}
-                  style={[styles.btnLimeFull, STICKER_CARD]}>
-                  <Text style={styles.btnPillText}>What would you spend it on? →</Text>
-                </Pressable>
               </View>
             ) : null}
 
@@ -2328,8 +2375,11 @@ export function AuthOnboardingFlow({
                       radiusKm={radiusKm}
                       pins={mapPins}
                       selectedNames={selectedStores}
+                      userGps={userGps}
+                      locatingGps={locatingGps}
                       style={{ flex: 1 }}
                       onToggleStore={toggleStore}
+                      onPressLocate={() => void handleUseMyLocation()}
                     />
                   </View>
 
@@ -3903,11 +3953,46 @@ const styles = StyleSheet.create({
     color: SnitchTheme.ink,
   },
   missionCardSub: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '600',
     color: SnitchTheme.muted,
-    marginTop: 2,
-    lineHeight: 17,
+    marginTop: 3,
+    lineHeight: 19,
+  },
+  introScrollBody: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+  },
+  introLead: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+    textAlign: 'center',
+    lineHeight: 21,
+    marginTop: 10,
+    paddingHorizontal: 6,
+  },
+  introStepNum: {
+    fontSize: 19,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  introTimeBadge: {
+    marginTop: 18,
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  introTimeText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
   },
   rewardTaglineText: {
     fontSize: 13,

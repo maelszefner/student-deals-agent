@@ -23,6 +23,7 @@ import { DEFAULT_CONFIG, DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
 import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
 import { fetchFlyersAndDeals, storesMatch } from '@/services/flyers';
 import { DEFAULT_USER_PROFILE, getUserProfile } from '@/services/profile';
+import { getFavoriteDeals, toggleFavoriteDeal } from '@/services/savedDeals';
 import { fetchConfig } from '@/storage';
 import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
 import type { Deal, DealsPayload, Flyer, UserConfig, UserProfile } from '@/types';
@@ -41,16 +42,24 @@ export default function DealsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [selectedFlyer, setSelectedFlyer] = useState<Flyer | null>(null);
+  const [favoriteDeals, setFavoriteDeals] = useState<Deal[]>([]);
   const [showRadarModal, setShowRadarModal] = useState(false);
+
+  const SAVED_FILTER_KEY = '__SAVED__';
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
       setRefreshing(true);
     }
     try {
-      const [cfg, prof] = await Promise.all([fetchConfig(), getUserProfile()]);
+      const [cfg, prof, favs] = await Promise.all([
+        fetchConfig(),
+        getUserProfile(),
+        getFavoriteDeals(),
+      ]);
       setUserConfig(cfg);
       setUserProfile(prof);
+      setFavoriteDeals(favs);
 
       const flyersRes = await fetchFlyersAndDeals(cfg, {
         forceRefresh: isRefresh,
@@ -88,29 +97,42 @@ export default function DealsScreen() {
     );
   }, [payload.deals, userConfig.supermarkets]);
 
+  const favoriteIdSet = useMemo(
+    () => new Set(favoriteDeals.map((d) => d.id)),
+    [favoriteDeals]
+  );
+
+  const handleToggleFavoriteDeal = useCallback(async (deal: Deal) => {
+    const updated = await toggleFavoriteDeal(deal);
+    setFavoriteDeals(updated);
+  }, []);
+
   const supermarkets = useMemo(() => {
     const unique = Array.from(
       new Set(userConfig.supermarkets.map((s) => s.trim()).filter(Boolean))
     );
-    return ['All', ...unique];
+    return ['All', SAVED_FILTER_KEY, ...unique];
   }, [userConfig.supermarkets]);
 
   useEffect(() => {
-    if (selectedStore !== 'All' && !supermarkets.includes(selectedStore)) {
+    if (selectedStore !== 'All' && selectedStore !== SAVED_FILTER_KEY && !supermarkets.includes(selectedStore)) {
       setSelectedStore('All');
     }
   }, [supermarkets, selectedStore]);
 
   const filteredFlyers = useMemo(() => {
-    if (selectedStore === 'All') return flyers;
+    if (selectedStore === 'All' || selectedStore === SAVED_FILTER_KEY) return flyers;
     return flyers.filter((f) => storesMatch(f.supermarket, selectedStore));
   }, [flyers, selectedStore]);
 
   const filteredDeals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return selectedStoreDeals.filter((deal) => {
+    const pool = selectedStore === SAVED_FILTER_KEY ? favoriteDeals : selectedStoreDeals;
+    return pool.filter((deal) => {
       const matchesStore =
-        selectedStore === 'All' || storesMatch(deal.supermarket, selectedStore);
+        selectedStore === 'All' ||
+        selectedStore === SAVED_FILTER_KEY ||
+        storesMatch(deal.supermarket, selectedStore);
       const matchesQuery =
         !q ||
         deal.item.toLowerCase().includes(q) ||
@@ -118,7 +140,7 @@ export default function DealsScreen() {
         deal.category.toLowerCase().includes(q);
       return matchesStore && matchesQuery;
     });
-  }, [selectedStoreDeals, selectedStore, searchQuery]);
+  }, [favoriteDeals, selectedStoreDeals, selectedStore, searchQuery]);
 
   const matchingFlyerForSelectedDeal = useMemo(() => {
     if (!selectedDeal) return null;
@@ -151,6 +173,7 @@ export default function DealsScreen() {
   const renderDeal = ({ item }: { item: Deal }) => {
     const storeSticker = getStoreStickerStyle(item.supermarket);
     const isHot = item.discountPercent >= 40;
+    const isSaved = favoriteIdSet.has(item.id);
 
     return (
       <Pressable
@@ -174,19 +197,39 @@ export default function DealsScreen() {
             ) : null}
           </View>
 
-          <View
-            style={[
-              styles.discountStamp,
-              STICKER_SM,
-              { backgroundColor: isHot ? SnitchTheme.pink : SnitchTheme.lime },
-            ]}>
-            <Text
+          <View style={styles.cardBadgesRight}>
+            <View
               style={[
-                styles.discountStampText,
-                { color: isHot ? '#FFFFFF' : SnitchTheme.ink },
+                styles.discountStamp,
+                STICKER_SM,
+                { backgroundColor: isHot ? SnitchTheme.pink : SnitchTheme.lime },
               ]}>
-              -{item.discountPercent}% OFF
-            </Text>
+              <Text
+                style={[
+                  styles.discountStampText,
+                  { color: isHot ? '#FFFFFF' : SnitchTheme.ink },
+                ]}>
+                -{item.discountPercent}% OFF
+              </Text>
+            </View>
+
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                void handleToggleFavoriteDeal(item);
+              }}
+              hitSlop={8}
+              style={[
+                styles.favHeartBtn,
+                STICKER_SM,
+                isSaved && styles.favHeartBtnActive,
+              ]}>
+              <Ionicons
+                name={isSaved ? 'heart' : 'heart-outline'}
+                size={16}
+                color={isSaved ? '#FFFFFF' : SnitchTheme.ink}
+              />
+            </Pressable>
           </View>
         </View>
 
@@ -328,6 +371,7 @@ export default function DealsScreen() {
               contentContainerStyle={styles.filterRow}>
               {supermarkets.map((store) => {
                 const active = selectedStore === store;
+                const isSavedTab = store === SAVED_FILTER_KEY;
                 return (
                   <Pressable
                     key={store}
@@ -335,9 +379,23 @@ export default function DealsScreen() {
                     style={[
                       styles.filterPill,
                       STICKER_SM,
-                      active && styles.filterPillActive,
+                      isSavedTab && styles.filterPillSaved,
+                      active && (isSavedTab ? styles.filterPillSavedActive : styles.filterPillActive),
                     ]}>
-                    <Text style={styles.filterPillText}>{store}</Text>
+                    {isSavedTab ? (
+                      <Ionicons
+                        name={active ? 'heart' : 'heart-outline'}
+                        size={14}
+                        color={active ? '#FFFFFF' : SnitchTheme.pink}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        isSavedTab && active && { color: '#FFFFFF' },
+                      ]}>
+                      {isSavedTab ? `Saved (${favoriteDeals.length})` : store}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -423,18 +481,32 @@ export default function DealsScreen() {
         }
         ListEmptyComponent={
           <View style={[styles.emptyBox, STICKER_CARD]}>
-            <Ionicons name="basket-outline" size={38} color={SnitchTheme.muted} />
+            <Ionicons
+              name={selectedStore === SAVED_FILTER_KEY ? 'heart-outline' : 'basket-outline'}
+              size={38}
+              color={selectedStore === SAVED_FILTER_KEY ? SnitchTheme.pink : SnitchTheme.muted}
+            />
             <Text style={styles.emptyTitle}>
-              {selectedStoreDeals.length === 0
-                ? 'No deals for your picked supermarkets'
-                : 'No matching deals'}
+              {selectedStore === SAVED_FILTER_KEY
+                ? 'No saved deals yet'
+                : selectedStoreDeals.length === 0
+                  ? 'No deals for your picked supermarkets'
+                  : 'No matching deals'}
             </Text>
             <Text style={styles.emptySub}>
-              {selectedStoreDeals.length === 0
-                ? 'Add Lidl, Aldi, Mercadona, or Carrefour — or adjust your stores.'
-                : 'Clear your search or switch to All stores.'}
+              {selectedStore === SAVED_FILTER_KEY
+                ? 'Tap the heart on any deal card to save it here for your next grocery run.'
+                : selectedStoreDeals.length === 0
+                  ? 'Add Lidl, Aldi, Mercadona, or Carrefour — or adjust your stores.'
+                  : 'Clear your search or switch to All stores.'}
             </Text>
-            {selectedStoreDeals.length === 0 ? (
+            {selectedStore === SAVED_FILTER_KEY ? (
+              <Pressable
+                onPress={() => setSelectedStore('All')}
+                style={[styles.emptyPickBtn, STICKER_SM]}>
+                <Text style={styles.emptyPickBtnText}>Browse all deals</Text>
+              </Pressable>
+            ) : selectedStoreDeals.length === 0 ? (
               <Pressable
                 onPress={() => setShowRadarModal(true)}
                 style={[styles.emptyPickBtn, STICKER_SM]}>
@@ -449,6 +521,8 @@ export default function DealsScreen() {
         deal={selectedDeal}
         currency={activeCurrency}
         matchingFlyer={matchingFlyerForSelectedDeal}
+        isSaved={selectedDeal ? favoriteIdSet.has(selectedDeal.id) : false}
+        onToggleSave={(deal) => void handleToggleFavoriteDeal(deal)}
         onOpenInAppFlyer={(flyer) => setSelectedFlyer(flyer)}
         onClose={() => setSelectedDeal(null)}
       />
@@ -676,6 +750,9 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   filterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 999,
@@ -683,6 +760,28 @@ const styles = StyleSheet.create({
   },
   filterPillActive: {
     backgroundColor: SnitchTheme.lime,
+  },
+  filterPillSaved: {
+    backgroundColor: SnitchTheme.surface,
+  },
+  filterPillSavedActive: {
+    backgroundColor: SnitchTheme.pink,
+  },
+  cardBadgesRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  favHeartBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  favHeartBtnActive: {
+    backgroundColor: SnitchTheme.pink,
   },
   filterPillText: {
     fontSize: 12,

@@ -12,6 +12,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CustomRecipeModal } from '@/components/CustomRecipeModal';
+import { DealDetailModal } from '@/components/DealDetailModal';
+import { RecipeDetailModal } from '@/components/RecipeDetailModal';
 import { RecipeSwipeDeck } from '@/components/RecipeSwipeDeck';
 import { DEFAULT_DEALS_PAYLOAD, formatMoney } from '@/config';
 import { useTabBarVisibility } from '@/context/TabBarVisibilityContext';
@@ -32,13 +34,14 @@ import {
 } from '@/services/mealEngine';
 import { fetchFlyersAndDeals } from '@/services/flyers';
 import { DEFAULT_USER_PROFILE, getUserProfile, saveUserProfile } from '@/services/profile';
+import { getFavoriteDeals, toggleFavoriteDeal } from '@/services/savedDeals';
 import {
   fetchConfig,
   getSavedGitHubToken,
   saveUserPreferencesSnapshot,
 } from '@/storage';
-import { SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
-import type { DealsPayload, Recipe, SwipeSignals, UserProfile } from '@/types';
+import { getStoreStickerStyle, SnitchTheme, STICKER_CARD, STICKER_SM } from '@/theme';
+import type { Deal, DealsPayload, Recipe, SwipeSignals, UserProfile } from '@/types';
 
 interface AggregatedGroceryItem {
   key: string;
@@ -78,20 +81,24 @@ export default function RecipesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [showGenerator, setShowGenerator] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
-  const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
+  const [inspectingCookbookRecipe, setInspectingCookbookRecipe] = useState<Recipe | null>(null);
+  const [inspectingDeal, setInspectingDeal] = useState<Deal | null>(null);
+  const [favoriteDeals, setFavoriteDeals] = useState<Deal[]>([]);
 
   const loadRecipes = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
       setRefreshing(true);
     }
     try {
-      const [cfg, savedCustom, savedLoved, userProf, swipeSig] = await Promise.all([
+      const [cfg, savedCustom, savedLoved, userProf, swipeSig, favDeals] = await Promise.all([
         fetchConfig(),
         getSavedCustomRecipes(),
         getLovedRecipes(),
         getUserProfile(),
         getSwipeSignals(),
+        getFavoriteDeals(),
       ]);
+      setFavoriteDeals(favDeals);
       const flyersRes = await fetchFlyersAndDeals(cfg, {
         forceRefresh: isRefresh,
         includeAlcohol: userProf.alcoholOffersUnlocked,
@@ -238,10 +245,6 @@ export default function RecipesScreen() {
     await saveLovedRecipes(updated);
   };
 
-  const toggleSteps = (id: string) => {
-    setExpandedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
   const groceryGroups = useMemo(() => {
     const map = new Map<string, AggregatedGroceryItem>();
 
@@ -292,12 +295,19 @@ export default function RecipesScreen() {
   };
 
   const renderLovedCard = (recipe: Recipe) => {
-    const isExpanded = Boolean(expandedSteps[recipe.id]);
     const macros = recipe.macros;
-    const dealCount = recipe.ingredients.filter((i) => i.onSale).length;
+    const saleItems = recipe.ingredients.filter((i) => i.onSale);
+    const dealCount = saleItems.length;
 
     return (
-      <View key={recipe.id} style={[styles.lovedCard, STICKER_CARD]}>
+      <Pressable
+        key={recipe.id}
+        onPress={() => setInspectingCookbookRecipe(recipe)}
+        style={({ pressed }) => [
+          styles.lovedCard,
+          STICKER_CARD,
+          pressed && { opacity: 0.92 },
+        ]}>
         <View style={styles.lovedHeaderRow}>
           <View style={styles.lovedBadgesRow}>
             <View style={[styles.costBadge, STICKER_SM]}>
@@ -319,7 +329,10 @@ export default function RecipesScreen() {
             ) : null}
           </View>
           <Pressable
-            onPress={() => void handleRemoveLoved(recipe.id)}
+            onPress={(e) => {
+              e.stopPropagation();
+              void handleRemoveLoved(recipe.id);
+            }}
             style={styles.removeBtn}
             hitSlop={8}>
             <Ionicons name="heart-dislike-outline" size={18} color={SnitchTheme.pink} />
@@ -333,37 +346,38 @@ export default function RecipesScreen() {
           {macros ? ` · ${macros.caloriesPerServing} kcal · ${macros.proteinG}g P` : ''}
         </Text>
 
-        <Pressable onPress={() => toggleSteps(recipe.id)} style={styles.stepsToggle}>
-          <Text style={styles.sectionLabel}>
-            Ingredients & steps ({recipe.steps.length})
-          </Text>
-          <Ionicons
-            name={isExpanded ? 'chevron-up' : 'chevron-down'}
-            size={18}
-            color={SnitchTheme.ink}
-          />
-        </Pressable>
-
-        {isExpanded ? (
-          <View style={styles.expandedWrap}>
-            {recipe.ingredients.map((ing, idx) => (
-              <Text key={`${recipe.id}-ing-${idx}`} style={styles.ingText}>
-                • {ing.name} ({ing.amount})
-                {ing.onSale && ing.supermarket ? ` · ${ing.supermarket}` : ''}
-                {ing.onSale && typeof ing.discountPercent === 'number' && ing.discountPercent > 0
-                  ? ` (-${ing.discountPercent}%)`
-                  : ''}
-              </Text>
-            ))}
-            <View style={styles.stepsDivider} />
-            {recipe.steps.map((step, sIdx) => (
-              <Text key={`${recipe.id}-step-${sIdx}`} style={styles.stepText}>
-                {sIdx + 1}. {step}
-              </Text>
-            ))}
+        {saleItems.length > 0 ? (
+          <View style={styles.cookbookDealsPreview}>
+            {saleItems.slice(0, 3).map((ing, idx) => {
+              const stStyle = ing.supermarket ? getStoreStickerStyle(ing.supermarket) : null;
+              return (
+                <View key={`${recipe.id}-deal-${idx}`} style={styles.cookbookDealChip}>
+                  <Text style={styles.cookbookDealChipText} numberOfLines={1}>
+                    {ing.name}
+                  </Text>
+                  {typeof ing.discountPercent === 'number' && ing.discountPercent > 0 ? (
+                    <View style={styles.cookbookPctPill}>
+                      <Text style={styles.cookbookPctText}>-{ing.discountPercent}%</Text>
+                    </View>
+                  ) : null}
+                  {ing.supermarket && stStyle ? (
+                    <View style={[styles.cookbookStorePill, { backgroundColor: stStyle.bg }]}>
+                      <Text style={[styles.cookbookStoreText, { color: stStyle.text }]}>
+                        {ing.supermarket.toUpperCase()}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ) : null}
-      </View>
+
+        <View style={styles.stepsToggle}>
+          <Text style={styles.sectionLabel}>View deals, macros & steps ({recipe.steps.length})</Text>
+          <Ionicons name="arrow-forward" size={16} color={SnitchTheme.ink} />
+        </View>
+      </Pressable>
     );
   };
 
@@ -389,6 +403,7 @@ export default function RecipesScreen() {
 
           <RecipeSwipeDeck
             recipes={activeDeck}
+            deals={payload.deals}
             currency={payload.currency}
             lovedIds={lovedIds}
             signals={signals}
@@ -397,6 +412,7 @@ export default function RecipesScreen() {
             onUndoLast={(r, dir) => void handleUndoLast(r, dir)}
             onLoadMore={handleLoadMoreBatch}
             onOpenGenerator={() => setShowGenerator(true)}
+            onInspectDeal={(deal) => setInspectingDeal(deal)}
           />
 
           <View style={styles.bottomDock}>
@@ -579,6 +595,37 @@ export default function RecipesScreen() {
         variantCount={customRecipes.length}
         onCreated={(r) => void handleCreatedCustom(r)}
         onClose={() => setShowGenerator(false)}
+      />
+
+      <RecipeDetailModal
+        recipe={inspectingCookbookRecipe}
+        currency={payload.currency}
+        deals={payload.deals}
+        isLoved={Boolean(
+          inspectingCookbookRecipe && lovedIds.has(inspectingCookbookRecipe.id)
+        )}
+        onToggleLove={(r) => {
+          void handleRemoveLoved(r.id);
+          setInspectingCookbookRecipe(null);
+        }}
+        onInspectDeal={(deal) => {
+          setInspectingCookbookRecipe(null);
+          setInspectingDeal(deal);
+        }}
+        onClose={() => setInspectingCookbookRecipe(null)}
+        backLabel="Back to Cookbook"
+      />
+
+      <DealDetailModal
+        deal={inspectingDeal}
+        currency={payload.currency}
+        isSaved={Boolean(
+          inspectingDeal && favoriteDeals.some((d) => d.id === inspectingDeal.id)
+        )}
+        onToggleSave={(deal) => {
+          void toggleFavoriteDeal(deal).then(setFavoriteDeals);
+        }}
+        onClose={() => setInspectingDeal(null)}
       />
     </View>
   );
@@ -885,5 +932,49 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
     color: SnitchTheme.ink,
+  },
+  cookbookDealsPreview: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  cookbookDealChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: SnitchTheme.bg,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: SnitchTheme.ink,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    maxWidth: '100%',
+  },
+  cookbookDealChipText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: SnitchTheme.ink,
+    flexShrink: 1,
+  },
+  cookbookPctPill: {
+    backgroundColor: SnitchTheme.pink,
+    borderRadius: 999,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  cookbookPctText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  cookbookStorePill: {
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  cookbookStoreText: {
+    fontSize: 9,
+    fontWeight: '900',
   },
 });
