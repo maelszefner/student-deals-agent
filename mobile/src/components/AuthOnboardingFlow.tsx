@@ -1478,7 +1478,7 @@ export function AuthOnboardingFlow({
                           STICKER_SM,
                           {
                             backgroundColor: storesDone
-                              ? '#E5E8DD'
+                              ? SnitchTheme.bg
                               : SnitchTheme.surface,
                           },
                         ]}>
@@ -1490,7 +1490,13 @@ export function AuthOnboardingFlow({
                       </View>
                       <View style={{ flex: 1 }}>
                         <View style={styles.hubCardTopRow}>
-                          <Text style={styles.hubCardTitle}>Pick your nearby stores</Text>
+                          <Text
+                            style={[
+                              styles.hubCardTitle,
+                              storesDone && styles.hubCardTextLocked,
+                            ]}>
+                            Pick your nearby stores
+                          </Text>
                           <View
                             style={[
                               styles.hubStatusPill,
@@ -1501,7 +1507,11 @@ export function AuthOnboardingFlow({
                             </Text>
                           </View>
                         </View>
-                        <Text style={styles.hubCardSub}>
+                        <Text
+                          style={[
+                            styles.hubCardSub,
+                            storesDone && styles.hubCardTextLocked,
+                          ]}>
                           {storesDone
                             ? `${resolvedLocation.city} · ${selectedStores.length} ${
                                 selectedStores.length === 1 ? 'store' : 'stores'
@@ -1533,7 +1543,7 @@ export function AuthOnboardingFlow({
                           STICKER_SM,
                           {
                             backgroundColor: tasteDone
-                              ? '#E5E8DD'
+                              ? SnitchTheme.bg
                               : storesDone
                                 ? SnitchTheme.surface
                                 : SnitchTheme.bg,
@@ -1552,7 +1562,7 @@ export function AuthOnboardingFlow({
                           <Text
                             style={[
                               styles.hubCardTitle,
-                              !storesDone && styles.hubCardTextLocked,
+                              (!storesDone || tasteDone) && styles.hubCardTextLocked,
                             ]}>
                             Tune your budget & taste
                           </Text>
@@ -1573,7 +1583,7 @@ export function AuthOnboardingFlow({
                         <Text
                           style={[
                             styles.hubCardSub,
-                            !storesDone && styles.hubCardTextLocked,
+                            (!storesDone || tasteDone) && styles.hubCardTextLocked,
                           ]}>
                           {tasteDone
                             ? `${currencySymbol}${weeklySpend}/wk · ${foodLikes.length} food styles saved (tap to edit)`
@@ -1911,7 +1921,11 @@ export function AuthOnboardingFlow({
                       Keyboard.dismiss();
                       navigateStep('intro', 1);
                     }}
-                    style={[styles.lavenderInput, STICKER_CARD, { marginTop: 22 }]}
+                    style={[
+                      styles.lavenderInput,
+                      STICKER_CARD,
+                      { backgroundColor: SnitchTheme.surface, marginTop: 22 },
+                    ]}
                   />
                 </View>
 
@@ -4087,8 +4101,8 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.lime,
   },
   hubCardBtnDone: {
-    backgroundColor: '#E5E8DD',
-    opacity: 0.72,
+    backgroundColor: SnitchTheme.bg,
+    opacity: 0.52,
   },
   hubCardBtnLocked: {
     backgroundColor: SnitchTheme.bg,
@@ -4142,7 +4156,7 @@ const styles = StyleSheet.create({
     backgroundColor: SnitchTheme.surface,
   },
   hubStatusDone: {
-    backgroundColor: '#E5E8DD',
+    backgroundColor: SnitchTheme.bg,
   },
   hubStatusMuted: {
     backgroundColor: SnitchTheme.bg,
