@@ -15,6 +15,7 @@ export interface GeocodedLocation {
   city: string;
   postalCode: string;
   country: string;
+  countryCode?: string;
   displayName: string;
 }
 
@@ -391,6 +392,7 @@ export async function reverseGeocodeCoords(lat: number, lon: number): Promise<Ge
         city,
         postalCode: first.postalCode || '',
         country: first.country || '',
+        countryCode: first.isoCountryCode || '',
         displayName: [city, first.postalCode, first.country].filter(Boolean).join(', '),
       };
     }
@@ -411,6 +413,7 @@ export async function reverseGeocodeCoords(lat: number, lon: number): Promise<Ge
             name?: string;
             postcode?: string;
             country?: string;
+            countrycode?: string;
           };
         }>;
       };
@@ -422,6 +425,7 @@ export async function reverseGeocodeCoords(lat: number, lon: number): Promise<Ge
         city,
         postalCode: props.postcode || '',
         country: props.country || '',
+        countryCode: props.countrycode || '',
         displayName: [city, props.postcode, props.country].filter(Boolean).join(', '),
       };
     }

@@ -434,7 +434,6 @@ export default function SetupScreen() {
             <Text style={styles.profileMeta}>
               {cloudSessionEmail || profile.email || 'Signed in'} ·{' '}
               {profile.authProvider.toUpperCase()}
-              {profile.alcoholOffersUnlocked ? ' · 18+' : ''}
             </Text>
             <View style={styles.cloudPill}>
               <Ionicons

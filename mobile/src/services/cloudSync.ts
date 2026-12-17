@@ -16,9 +16,6 @@ interface CloudProfileRow {
   email: string;
   name: string;
   auth_provider: 'google' | 'email' | 'guest';
-  birth_year: number | null;
-  birth_month: number | null;
-  birth_day: number | null;
   alcohol_offers_unlocked: boolean;
   weekly_spend: number;
   goals: string[];
@@ -99,9 +96,6 @@ export async function syncProfileToCloud(
       email: profile.email || authUser.email,
       name: profile.name || authUser.fullName,
       auth_provider: profile.authProvider === 'guest' ? authUser.provider : profile.authProvider,
-      birth_year: profile.birthYear ?? null,
-      birth_month: profile.birthMonth ?? null,
-      birth_day: profile.birthDay ?? null,
       alcohol_offers_unlocked: profile.alcoholOffersUnlocked,
       weekly_spend: Math.round(profile.weeklySpend || 65),
       goals: profile.goals ?? [],
@@ -265,9 +259,6 @@ export async function hydrateAllFromCloud(): Promise<{
         authProvider: authUser.provider ?? cloudProf.auth_provider,
         email: cloudProf.email || authUser.email,
         name: cloudProf.name || authUser.fullName,
-        birthYear: cloudProf.birth_year ?? 2004,
-        birthMonth: cloudProf.birth_month ?? 6,
-        birthDay: cloudProf.birth_day ?? 15,
         alcoholOffersUnlocked: cloudProf.alcohol_offers_unlocked ?? true,
         weeklySpend: cloudProf.weekly_spend ?? 65,
         goals: Array.isArray(cloudProf.goals) ? cloudProf.goals : [],

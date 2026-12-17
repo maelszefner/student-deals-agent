@@ -19,9 +19,6 @@ export interface UserProfile {
   authProvider: 'google' | 'email' | 'guest';
   email: string;
   name: string;
-  birthYear?: number | null;
-  birthMonth?: number | null;
-  birthDay?: number | null;
   alcoholOffersUnlocked: boolean;
   weeklySpend: number;
   goals: string[];

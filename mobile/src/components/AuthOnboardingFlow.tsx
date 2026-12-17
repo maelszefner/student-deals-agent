@@ -45,11 +45,8 @@ import { hydrateAllFromCloud } from '@/services/cloudSync';
 import {
   fetchAreaSupermarkets15km,
   filterSupermarketsByRadius,
-  geocodeLocation,
   getSeedPinsNear,
   reverseGeocodeCoords,
-  suggestLocations,
-  type LocationSuggestion,
   type MapSupermarketPin,
 } from '@/services/places';
 import {
@@ -58,7 +55,6 @@ import {
   reconcileDeselectedFoodLikes,
 } from '@/services/mealEngine';
 import {
-  computeAgeYears,
   DEFAULT_USER_PROFILE,
   FOOD_LIKE_OPTIONS,
   SAVINGS_REWARD_OPTIONS,
@@ -80,7 +76,6 @@ export type FlowStep =
   | 'login'
   | 'name'
   | 'country'
-  | 'dob'
   | 'spend'
   | 'receipt'
   | 'goals'
@@ -92,18 +87,14 @@ export type FlowStep =
   | 'handoff';
 
 const ONBOARDING_STEPS: FlowStep[] = [
-  'intro',
   'name',
-  'country',
-  'dob',
+  'intro',
+  'radarMap',
+  'radarStores',
   'spend',
   'receipt',
   'goals',
   'foodLikes',
-  'radarMap',
-  'radarStores',
-  'frequency',
-  'notifications',
   'login',
 ];
 
@@ -130,24 +121,6 @@ const FREQUENCY_CARDS: Array<{
     subtitle: 'One clean Monday morning roundup of deals + meals.',
   },
 ];
-
-const DAY_ITEMS: Array<WheelItem<number>> = Array.from({ length: 31 }, (_, i) => ({
-  label: String(i + 1).padStart(2, '0'),
-  value: i + 1,
-}));
-
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTH_ITEMS: Array<WheelItem<number>> = MONTH_NAMES.map((m, i) => ({
-  label: m,
-  value: i + 1,
-}));
-
-const YEAR_ITEMS: Array<WheelItem<number>> = Array.from({ length: 38 }, (_, i) => {
-  const yr = 1975 + i;
-  return { label: String(yr), value: yr };
-});
-
-const SPEND_VALUES = [15, 20, 25, 30, 35, 45, 55, 65, 75, 85, 95, 110, 130, 150, 175, 200];
 
 const SPLASH_RAMEN_IMG = require('../../assets/images/splash-meal-ramen.jpg');
 const SPLASH_PASTA_IMG = require('../../assets/images/splash-meal-pasta.jpg');
@@ -202,31 +175,19 @@ export function AuthOnboardingFlow({
     seedProfile.isSignedIn ? seedConfig.country || '' : ''
   );
   const [countryFocused, setCountryFocused] = useState(false);
-  const [birthDay, setBirthDay] = useState(seedProfile.birthDay ?? 15);
-  const [birthMonth, setBirthMonth] = useState(seedProfile.birthMonth ?? 6);
-  const [birthYear, setBirthYear] = useState(seedProfile.birthYear ?? 2004);
   const [weeklySpend, setWeeklySpend] = useState(seedProfile.weeklySpend || 65);
   const [receiptRevealed, setReceiptRevealed] = useState(false);
   const [receiptDeployed, setReceiptDeployed] = useState(false);
   const [selectedRewardId, setSelectedRewardId] = useState<string>('gym_protein');
   const [goals, setGoals] = useState<string[]>(seedProfile.goals);
   const [foodLikes, setFoodLikes] = useState<string[]>(seedProfile.foodLikes);
+  const [storesDone, setStoresDone] = useState(false);
+  const [tasteDone, setTasteDone] = useState(false);
+  const [mapRevealed, setMapRevealed] = useState(isRadarOnly);
   const [handoffStage, setHandoffStage] = useState<0 | 1 | 2 | 3>(0);
 
   // Radar / Map state
-  const [locationQuery, setLocationQuery] = useState(
-    [seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' ')
-  );
-  const [locationFocused, setLocationFocused] = useState(false);
-  const [locationGhost, setLocationGhost] = useState('');
-  const locationGhostRef = useRef('');
-  const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
-  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const suggestReqIdRef = useRef(0);
-  const pickingSuggestionRef = useRef(false);
-  const pickedSuggestionRef = useRef<LocationSuggestion | null>(null);
-  const suppressSuggestRef = useRef(false);
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
   const [currency, setCurrency] = useState<UserConfig['currency']>(seedConfig.currency || 'EUR');
   const [frequency, setFrequency] = useState<ScheduleFrequency>(
@@ -274,6 +235,9 @@ export function AuthOnboardingFlow({
   const receiptHeaderScale = useRef(new Animated.Value(1)).current;
   const receiptBodyReveal = useRef(new Animated.Value(0)).current;
 
+  const mapGpsLiftY = useRef(new Animated.Value(0)).current;
+  const mapBodyReveal = useRef(new Animated.Value(isRadarOnly ? 1 : 0)).current;
+
   const handoffPulse = useRef(new Animated.Value(1)).current;
   const pendingAuthRef = useRef<{ authProvider: UserProfile['authProvider']; email: string } | null>(
     null
@@ -293,6 +257,11 @@ export function AuthOnboardingFlow({
       setAuthBusy(false);
       setReceiptRevealed(false);
       setReceiptDeployed(false);
+      setStoresDone(false);
+      setTasteDone(false);
+      setMapRevealed(isRadarOnly);
+      mapGpsLiftY.setValue(0);
+      mapBodyReveal.setValue(isRadarOnly ? 1 : 0);
       hasAutoScannedMapRef.current = false;
       setHandoffStage(0);
       if ((startStep === 'intro' || startStep === 'name') && seedProfile.isSignedIn && seedProfile.email) {
@@ -310,9 +279,6 @@ export function AuthOnboardingFlow({
       setName(seedProfile.name);
       setCountryInput(seedProfile.isSignedIn ? seedConfig.country || '' : '');
       setCountryFocused(false);
-      setBirthDay(seedProfile.birthDay ?? 15);
-      setBirthMonth(seedProfile.birthMonth ?? 6);
-      setBirthYear(seedProfile.birthYear ?? 2004);
       const initCurrency = seedConfig.currency || 'EUR';
       const initSpendProfile = getWeeklySpendProfile(initCurrency);
       const seedSpend = seedProfile.weeklySpend || initSpendProfile.defaultValue;
@@ -326,14 +292,6 @@ export function AuthOnboardingFlow({
       setGoals(seedProfile.goals);
       setFoodLikes(seedProfile.foodLikes);
 
-      setLocationQuery([seedConfig.city, seedConfig.postalCode].filter(Boolean).join(' '));
-      setLocationFocused(false);
-      setLocationGhost('');
-      locationGhostRef.current = '';
-      setLocationSuggestions([]);
-      setLoadingSuggestions(false);
-      pickedSuggestionRef.current = null;
-      suppressSuggestRef.current = false;
       setRadiusKm(seedConfig.radiusKm || 5);
       setCurrency(seedConfig.currency || 'EUR');
       setFrequency(
@@ -347,6 +305,7 @@ export function AuthOnboardingFlow({
         lat: seedConfig.latitude ?? 40.4289,
         lon: seedConfig.longitude ?? -3.7089,
       });
+      setUserGps(null);
       setResolvedLocation({
         city: seedConfig.city,
         postalCode: seedConfig.postalCode,
@@ -362,12 +321,19 @@ export function AuthOnboardingFlow({
       setReceiptRevealed(false);
       setReceiptDeployed(false);
     }
-    if (next !== 'radarMap') {
-      setLocationFocused(false);
-      setLocationSuggestions([]);
-      setLoadingSuggestions(false);
-      pickedSuggestionRef.current = null;
-      suppressSuggestRef.current = false;
+    if (next === 'radarMap') {
+      const shouldShowImmediately = isRadarOnly || storesDone || Boolean(userGps);
+      setMapRevealed(shouldShowImmediately);
+      if (shouldShowImmediately) {
+        mapGpsLiftY.setValue(0);
+        mapBodyReveal.setValue(1);
+      } else {
+        const liftOffset = Math.round(
+          Math.min(200, Math.max(115, Dimensions.get('window').height * 0.21))
+        );
+        mapGpsLiftY.setValue(liftOffset);
+        mapBodyReveal.setValue(0);
+      }
     }
     slideDirRef.current = dir;
     setStep(next);
@@ -451,8 +417,6 @@ export function AuthOnboardingFlow({
   }, [step, slideAnim, fadeAnim]);
 
   const currencySymbol = getCurrencySymbol(currency);
-  const ageYears = computeAgeYears(birthYear, birthMonth, birthDay);
-  const isAdult = (ageYears ?? 0) >= 18;
   const isNameValid = /[a-zA-Z0-9\u00C0-\u024F]{2,}/.test(name.trim());
   const savedThreeYear = Math.round(weeklySpend * 52 * 3 * 0.3);
 
@@ -479,9 +443,27 @@ export function AuthOnboardingFlow({
     [currencySymbol, spendProfile]
   );
 
-  const progressIndex = ONBOARDING_STEPS.indexOf(step);
+  const completedHubSteps = (storesDone ? 1 : 0) + (tasteDone ? 1 : 0);
   const progressPct =
-    progressIndex >= 0 ? Math.round(((progressIndex + 1) / ONBOARDING_STEPS.length) * 100) : 0;
+    step === 'name'
+      ? 12
+      : step === 'intro'
+        ? Math.max(20, Math.round((completedHubSteps / 3) * 100))
+        : step === 'radarMap'
+          ? 30
+          : step === 'radarStores'
+            ? 42
+            : step === 'spend'
+              ? 55
+              : step === 'receipt'
+                ? 68
+                : step === 'goals'
+                  ? 78
+                  : step === 'foodLikes'
+                    ? 88
+                    : step === 'login'
+                      ? 96
+                      : 100;
 
   const goBack = () => {
     setErrorMsg(null);
@@ -498,34 +480,43 @@ export function AuthOnboardingFlow({
       return;
     }
     if (step === 'handoff') return;
+    if (step === 'name') {
+      navigateStep('splash', -1);
+      return;
+    }
+    if (step === 'intro') {
+      navigateStep('name', -1);
+      return;
+    }
+    if (step === 'radarMap' || step === 'spend') {
+      navigateStep('intro', -1);
+      return;
+    }
+    if (step === 'radarStores') {
+      navigateStep('radarMap', -1);
+      return;
+    }
+    if (step === 'receipt') {
+      navigateStep('spend', -1);
+      return;
+    }
+    if (step === 'goals') {
+      navigateStep('receipt', -1);
+      return;
+    }
+    if (step === 'foodLikes') {
+      navigateStep('goals', -1);
+      return;
+    }
     if (step === 'login') {
       if (loginIntent === 'signin') {
         navigateStep('splash', -1);
       } else {
-        navigateStep('notifications', -1);
+        navigateStep('intro', -1);
       }
       return;
     }
-    const order: FlowStep[] = [
-      'splash',
-      'intro',
-      'name',
-      'country',
-      'dob',
-      'spend',
-      'receipt',
-      'goals',
-      'foodLikes',
-      'radarMap',
-      'radarStores',
-      'frequency',
-      'notifications',
-      'login',
-    ];
-    const idx = order.indexOf(step);
-    if (idx > 0) {
-      navigateStep(order[idx - 1], -1);
-    } else if (onDismiss) {
+    if (onDismiss) {
       onDismiss();
     }
   };
@@ -537,6 +528,7 @@ export function AuthOnboardingFlow({
   ) => {
     setAuthProvider(provider);
     setEmailInput(cleanEmail);
+    const resolvedName = name.trim() || suggestedName?.trim() || '';
     if (!name.trim() && suggestedName?.trim()) {
       setName(suggestedName.trim());
     }
@@ -548,18 +540,17 @@ export function AuthOnboardingFlow({
         return;
       }
 
-      // Brand-new account (or incomplete onboarding in Supabase): keep their auth session
-      // attached and walk them through full onboarding starting with the plain-English intro.
+      // Brand-new account (or incomplete onboarding in Supabase): attach auth session
+      // and start at the 3-step Hub (or Name if Google didn't provide one).
       pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
       setLoginIntent('signup');
-      navigateStep('intro', 1);
+      navigateStep(resolvedName.length >= 2 ? 'intro' : 'name', 1);
       return;
     }
 
-    // Never allow a signup flow to skip onboarding when name or supermarkets are missing
-    if (name.trim().length < 2 || selectedStores.length === 0) {
+    if (!storesDone || !tasteDone) {
       pendingAuthRef.current = { authProvider: provider, email: cleanEmail };
-      navigateStep('name', 1);
+      navigateStep(resolvedName.length >= 2 ? 'intro' : 'name', 1);
       return;
     }
 
@@ -613,10 +604,7 @@ export function AuthOnboardingFlow({
             authProvider: 'email',
             email: clean,
             name: name.trim() || 'Student Chef',
-            birthDay,
-            birthMonth,
-            birthYear,
-            alcoholOffersUnlocked: isAdult,
+            alcoholOffersUnlocked: true,
             weeklySpend,
             goals: goals.length > 0 ? goals : [activeReward.label],
             foodLikes,
@@ -624,7 +612,7 @@ export function AuthOnboardingFlow({
           await saveUserProfile(draftProfile);
           await saveConfig({
             ...seedConfig,
-            city: resolvedLocation.city || locationQuery.trim() || seedConfig.city,
+            city: resolvedLocation.city || seedConfig.city,
             postalCode: resolvedLocation.postalCode || seedConfig.postalCode,
             country: resolvedLocation.country || seedConfig.country,
             currency,
@@ -708,30 +696,6 @@ export function AuthOnboardingFlow({
       setAuthBusy(false);
     }
   };
-
-  useEffect(() => {
-    if (suppressSuggestRef.current) return;
-    if (step !== 'radarMap' || !locationFocused || locationQuery.trim().length < 2) {
-      setLocationSuggestions([]);
-      setLoadingSuggestions(false);
-      return;
-    }
-
-    const reqId = ++suggestReqIdRef.current;
-    setLoadingSuggestions(true);
-
-    const timer = setTimeout(() => {
-      void suggestLocations(locationQuery, center).then((items) => {
-        if (suggestReqIdRef.current !== reqId) return;
-        setLocationSuggestions(items);
-        setLoadingSuggestions(false);
-      });
-    }, 150);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [step, locationFocused, locationQuery, center.lat, center.lon]);
 
   useEffect(() => {
     if (step !== 'handoff') {
@@ -820,10 +784,28 @@ export function AuthOnboardingFlow({
       country: valid.name,
     });
     setCenter({ lat: valid.defaultLat, lon: valid.defaultLon });
-    setLocationQuery(valid.defaultCity);
     setAllAreaPins([]);
     hasAutoScannedMapRef.current = false;
-    navigateStep('dob', 1);
+    navigateStep('intro', 1);
+  };
+
+  const revealMapWithAnimation = () => {
+    if (mapRevealed) return;
+    setMapRevealed(true);
+    Animated.parallel([
+      Animated.spring(mapGpsLiftY, {
+        toValue: 0,
+        friction: 9,
+        tension: 48,
+        useNativeDriver: true,
+      }),
+      Animated.spring(mapBodyReveal, {
+        toValue: 1,
+        friction: 8,
+        tension: 54,
+        useNativeDriver: true,
+      }),
+    ]).start();
   };
 
   const load15kmAtCoords = async (lat: number, lon: number, autoSelect = true) => {
@@ -840,13 +822,24 @@ export function AuthOnboardingFlow({
         reverseGeocodeCoords(lat, lon),
         fetchAreaSupermarkets15km(lat, lon),
       ]);
-      setLocationQuery([rev.city, rev.postalCode].filter(Boolean).join(' '));
       setCenter({ lat, lon });
+      const detectedCountry =
+        (rev.countryCode ? findExactCountry(rev.countryCode) : undefined) ||
+        (rev.country ? findExactCountry(rev.country) : undefined);
+
       setResolvedLocation({
         city: rev.city,
         postalCode: rev.postalCode || seedConfig.postalCode,
-        country: rev.country || seedConfig.country,
+        country: detectedCountry?.name || rev.country || seedConfig.country,
       });
+
+      if (detectedCountry) {
+        setCountryInput(detectedCountry.name);
+        setCurrency(detectedCountry.currency);
+        const autoSpend = getWeeklySpendProfile(detectedCountry.currency).defaultValue;
+        setWeeklySpend(autoSpend);
+      }
+
       setAllAreaPins(pins15km);
 
       if (autoSelect) {
@@ -863,11 +856,11 @@ export function AuthOnboardingFlow({
   };
 
   useEffect(() => {
-    if (visible && step === 'radarMap' && !hasAutoScannedMapRef.current) {
+    if (visible && step === 'radarMap' && mapRevealed && !hasAutoScannedMapRef.current) {
       hasAutoScannedMapRef.current = true;
       void load15kmAtCoords(center.lat, center.lon, allAreaPins.length === 0);
     }
-  }, [visible, step]);
+  }, [visible, step, mapRevealed]);
 
   const handleUseMyLocation = async () => {
     setLocatingGps(true);
@@ -888,13 +881,15 @@ export function AuthOnboardingFlow({
             ? Math.round(pos.coords.accuracy)
             : undefined;
         setUserGps({ lat, lon, accuracyM: acc });
+        hasAutoScannedMapRef.current = true;
+        revealMapWithAnimation();
         await load15kmAtCoords(lat, lon, true);
         return;
       }
 
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setErrorMsg('Location permission denied. Type your city instead.');
+        setErrorMsg('Location permission denied. Enable GPS to find your nearby stores.');
         return;
       }
 
@@ -915,100 +910,25 @@ export function AuthOnboardingFlow({
           ? Math.round(pos.coords.accuracy)
           : undefined;
       setUserGps({ lat, lon, accuracyM: acc });
+      hasAutoScannedMapRef.current = true;
+      revealMapWithAnimation();
       await load15kmAtCoords(lat, lon, true);
     } catch (err) {
       setErrorMsg(
         err instanceof Error && err.message
           ? err.message
-          : 'Could not read exact GPS location. Check location permissions or type your city.'
+          : 'Could not read exact GPS location. Check location permissions and try again.'
       );
     } finally {
       setLocatingGps(false);
     }
   };
 
-  const handleSearchAddress = async () => {
-    const activeQuery = locationQuery.trim() || locationGhostRef.current.trim();
-    if (!activeQuery) {
-      setErrorMsg('Type your city, neighborhood, or postal code first.');
-      return;
-    }
-    Keyboard.dismiss();
-    setLocationFocused(false);
-    setLocationSuggestions([]);
-    setLoadingSuggestions(false);
-    setScanning(true);
+  const handleUseDefaultAreaFallback = () => {
     setErrorMsg(null);
-    try {
-      const cachedPicked = pickedSuggestionRef.current;
-      pickedSuggestionRef.current = null;
-
-      let targetLat: number;
-      let targetLon: number;
-      let targetCity: string;
-      let targetPostal: string;
-      let targetCountry: string;
-
-      if (cachedPicked && locationQuery.trim().length > 0) {
-        targetLat = cachedPicked.lat;
-        targetLon = cachedPicked.lon;
-        targetCity = cachedPicked.city;
-        targetPostal = cachedPicked.postalCode || seedConfig.postalCode;
-        targetCountry = cachedPicked.country || seedConfig.country;
-      } else {
-        const geo = await geocodeLocation(activeQuery);
-        targetLat = geo.lat;
-        targetLon = geo.lon;
-        targetCity = geo.city;
-        targetPostal = geo.postalCode || seedConfig.postalCode;
-        targetCountry = geo.country || seedConfig.country;
-      }
-
-      const displayQuery = [targetCity, targetPostal].filter(Boolean).join(' ') || targetCity;
-      suppressSuggestRef.current = true;
-      setLocationQuery(displayQuery);
-      setLocationGhost('');
-      locationGhostRef.current = '';
-      setCenter({ lat: targetLat, lon: targetLon });
-      setResolvedLocation({
-        city: targetCity,
-        postalCode: targetPostal,
-        country: targetCountry,
-      });
-
-      const instantSeed = getSeedPinsNear(targetLat, targetLon, 15.5);
-      setAllAreaPins(instantSeed);
-
-      const pins15km = await fetchAreaSupermarkets15km(targetLat, targetLon);
-      setAllAreaPins(pins15km);
-
-      const filtered = filterSupermarketsByRadius(pins15km, radiusKm);
-      if (filtered.supermarkets.length > 0 && !filtered.fallbackUsed) {
-        setSelectedStores(filtered.supermarkets.slice(0, 4).map((s) => s.name));
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Location search failed.');
-    } finally {
-      setScanning(false);
-    }
-  };
-
-  const handleSelectSuggestion = (item: LocationSuggestion) => {
-    suggestReqIdRef.current += 1;
-    suppressSuggestRef.current = true;
-    pickedSuggestionRef.current = item;
-    const filled = item.postalCode
-      ? `${item.city} ${item.postalCode}`
-      : [
-          item.primaryText,
-          item.secondaryText ? item.secondaryText.split(',')[0]?.trim() : '',
-        ]
-          .filter((part, idx, arr) => Boolean(part) && arr.indexOf(part) === idx)
-          .join(', ');
-    setLocationQuery(filled);
-    locationGhostRef.current = filled;
-    setLocationSuggestions([]);
-    setLoadingSuggestions(false);
+    hasAutoScannedMapRef.current = true;
+    revealMapWithAnimation();
+    void load15kmAtCoords(center.lat, center.lon, true);
   };
 
   const toggleStore = (storeName: string) => {
@@ -1108,10 +1028,7 @@ export function AuthOnboardingFlow({
                 authProvider: authOverride?.authProvider ?? authProvider,
                 email: authOverride?.email ?? emailInput.trim(),
                 name: name.trim() || 'Student Chef',
-                birthDay,
-                birthMonth,
-                birthYear,
-                alcoholOffersUnlocked: isAdult,
+                alcoholOffersUnlocked: true,
                 weeklySpend,
                 goals: resolvedGoals,
                 foodLikes,
@@ -1125,7 +1042,7 @@ export function AuthOnboardingFlow({
           }
         : {
             ...seedConfig,
-            city: resolvedLocation.city || locationQuery.trim() || seedConfig.city,
+            city: resolvedLocation.city || seedConfig.city,
             postalCode: resolvedLocation.postalCode || seedConfig.postalCode,
             country: resolvedLocation.country || seedConfig.country,
             currency,
@@ -1399,7 +1316,7 @@ export function AuthOnboardingFlow({
                   <Pressable
                     onPress={() => {
                       setLoginIntent('signup');
-                      navigateStep('intro', 1);
+                      navigateStep('name', 1);
                     }}
                     style={[styles.splashPrimaryCta, STICKER_CARD]}>
                     <Text style={styles.splashPrimaryCtaText}>Get started — it’s free</Text>
@@ -1419,73 +1336,198 @@ export function AuthOnboardingFlow({
               </View>
             ) : null}
 
-            {/* STEP 1: CLEAR PLAIN-ENGLISH EXPLANATION BEFORE ANY QUESTIONS */}
+            {/* STEP 2: INTERACTIVE 3-BUTTON "HOW SNATCH WORKS" HUB (NO BOTTOM BUTTON) */}
             {step === 'intro' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.introScrollBody}>
-                  <Text style={styles.kicker}>HOW SNATCH WORKS</Text>
-                  <Text style={styles.headline}>Pay less on your</Text>
-                  <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>weekly groceries</Text>
-                  </View>
-                  <Text style={styles.introLead}>
-                    Snatch checks the supermarkets near your home and puts every food discount and easy meal idea in one simple place.
-                  </Text>
-
-                  <View style={styles.missionList}>
-                    <View style={[styles.missionCard, STICKER_CARD]}>
-                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lime }]}>
-                        <Text style={styles.introStepNum}>1</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.missionCardTitle}>Pick your nearby stores</Text>
-                        <Text style={styles.missionCardSub}>
-                          Tell us your area and which supermarkets you already shop at.
-                        </Text>
-                      </View>
+                <View style={styles.hubContainer}>
+                  <View style={styles.hubHeaderBlock}>
+                    <Text style={styles.kicker}>
+                      {name.trim() ? `HEY ${name.trim().toUpperCase()} · 3 QUICK STEPS` : 'HOW SNATCH WORKS'}
+                    </Text>
+                    <Text style={styles.headline}>Set up Snatch in</Text>
+                    <View style={styles.lavenderPillTitle}>
+                      <Text style={styles.headlineHighlight}>3 easy taps</Text>
                     </View>
-
-                    <View style={[styles.missionCard, STICKER_CARD]}>
-                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.lavender }]}>
-                        <Text style={styles.introStepNum}>2</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.missionCardTitle}>Browse & save real deals</Text>
-                        <Text style={styles.missionCardSub}>
-                          See this week’s food discounts without checking 6 different apps or paper flyers.
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={[styles.missionCard, STICKER_CARD]}>
-                      <View style={[styles.missionIconBadge, STICKER_SM, { backgroundColor: SnitchTheme.yellow }]}>
-                        <Text style={styles.introStepNum}>3</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.missionCardTitle}>Get cheap meal ideas</Text>
-                        <Text style={styles.missionCardSub}>
-                          Swipe easy recipes built around the ingredients on sale near you today.
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={[styles.introTimeBadge, STICKER_SM]}>
-                    <Ionicons name="time-outline" size={16} color={SnitchTheme.ink} />
-                    <Text style={styles.introTimeText}>
-                      Takes 1 minute to personalize · 100% free
+                    <Text style={styles.hubSubtitle}>
+                      Tap each step below in order — we’ll tailor your nearby discounts & budget meals automatically.
                     </Text>
                   </View>
-                </ScrollView>
 
-                <Pressable
-                  onPress={() => navigateStep('name', 1)}
-                  style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
-                  <Text style={styles.btnPillText}>Got it, let’s set up my area →</Text>
-                </Pressable>
+                  {errorMsg ? (
+                    <View style={[styles.errorPill, STICKER_SM, { marginBottom: 4 }]}>
+                      <Text style={styles.errorPillText}>{errorMsg}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.hubCardsStack}>
+                    {/* CARD 1: NEARBY STORES & GPS */}
+                    <Pressable
+                      onPress={() => {
+                        setErrorMsg(null);
+                        navigateStep('radarMap', 1);
+                      }}
+                      style={({ pressed }) => [
+                        styles.hubCardBtn,
+                        STICKER_CARD,
+                        !storesDone && styles.hubCardBtnActive,
+                        pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
+                      ]}>
+                      <View
+                        style={[
+                          styles.hubNumBadge,
+                          STICKER_SM,
+                          { backgroundColor: storesDone ? SnitchTheme.lime : SnitchTheme.surface },
+                        ]}>
+                        {storesDone ? (
+                          <Ionicons name="checkmark" size={22} color={SnitchTheme.ink} />
+                        ) : (
+                          <Text style={styles.hubNumText}>1</Text>
+                        )}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.hubCardTopRow}>
+                          <Text style={styles.hubCardTitle}>Pick your nearby stores</Text>
+                          <View
+                            style={[
+                              styles.hubStatusPill,
+                              storesDone ? styles.hubStatusDone : styles.hubStatusNext,
+                            ]}>
+                            <Text style={styles.hubStatusText}>
+                              {storesDone ? 'DONE' : 'START →'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.hubCardSub}>
+                          {storesDone
+                            ? `${resolvedLocation.city} · ${selectedStores.length} ${
+                                selectedStores.length === 1 ? 'store' : 'stores'
+                              } · ${currency} (tap to edit)`
+                            : 'Use GPS to detect your area, currency & nearby supermarkets.'}
+                        </Text>
+                      </View>
+                    </Pressable>
+
+                    {/* CARD 2: BUDGET, SAVINGS BILL & TASTE BUDS */}
+                    <Pressable
+                      onPress={() => {
+                        setErrorMsg(null);
+                        navigateStep('spend', 1);
+                      }}
+                      style={({ pressed }) => [
+                        styles.hubCardBtn,
+                        STICKER_CARD,
+                        storesDone && !tasteDone && styles.hubCardBtnActive,
+                        pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
+                      ]}>
+                      <View
+                        style={[
+                          styles.hubNumBadge,
+                          STICKER_SM,
+                          {
+                            backgroundColor: tasteDone
+                              ? SnitchTheme.lime
+                              : storesDone
+                                ? SnitchTheme.surface
+                                : SnitchTheme.lavender,
+                          },
+                        ]}>
+                        {tasteDone ? (
+                          <Ionicons name="checkmark" size={22} color={SnitchTheme.ink} />
+                        ) : (
+                          <Text style={styles.hubNumText}>2</Text>
+                        )}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.hubCardTopRow}>
+                          <Text style={styles.hubCardTitle}>Tune your budget & taste</Text>
+                          <View
+                            style={[
+                              styles.hubStatusPill,
+                              tasteDone
+                                ? styles.hubStatusDone
+                                : storesDone
+                                  ? styles.hubStatusNext
+                                  : styles.hubStatusMuted,
+                            ]}>
+                            <Text style={styles.hubStatusText}>
+                              {tasteDone ? 'DONE' : storesDone ? 'UP NEXT →' : 'STEP 2'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.hubCardSub}>
+                          {tasteDone
+                            ? `${currencySymbol}${weeklySpend}/wk · ${foodLikes.length} food styles saved (tap to edit)`
+                            : 'Set your weekly spend, see your 3-year savings & pick what you crave.'}
+                        </Text>
+                      </View>
+                    </Pressable>
+
+                    {/* CARD 3: SAVE ACCOUNT & LAUNCH */}
+                    <Pressable
+                      onPress={() => {
+                        setErrorMsg(null);
+                        if (!storesDone || !tasteDone) {
+                          setErrorMsg(
+                            !storesDone
+                              ? 'Tap Step 1 first so we can find your nearby supermarkets!'
+                              : 'Tap Step 2 first so we can tune your budget & food tastes!'
+                          );
+                          return;
+                        }
+                        if (pendingAuthRef.current?.email) {
+                          navigateStep('handoff', 1);
+                        } else {
+                          setLoginIntent('signup');
+                          navigateStep('login', 1);
+                        }
+                      }}
+                      style={({ pressed }) => [
+                        styles.hubCardBtn,
+                        STICKER_CARD,
+                        storesDone && tasteDone && styles.hubCardBtnActive,
+                        (!storesDone || !tasteDone) && styles.hubCardBtnLocked,
+                        pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
+                      ]}>
+                      <View
+                        style={[
+                          styles.hubNumBadge,
+                          STICKER_SM,
+                          {
+                            backgroundColor:
+                              storesDone && tasteDone ? SnitchTheme.surface : SnitchTheme.yellow,
+                          },
+                        ]}>
+                        <Text style={styles.hubNumText}>3</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.hubCardTopRow}>
+                          <Text style={styles.hubCardTitle}>
+                            {pendingAuthRef.current?.email
+                              ? 'Launch Snatch'
+                              : 'Sign in & unlock deals'}
+                          </Text>
+                          <View
+                            style={[
+                              styles.hubStatusPill,
+                              storesDone && tasteDone
+                                ? styles.hubStatusNext
+                                : styles.hubStatusMuted,
+                            ]}>
+                            <Text style={styles.hubStatusText}>
+                              {storesDone && tasteDone ? 'LAUNCH →' : 'FINAL'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.hubCardSub}>
+                          {pendingAuthRef.current?.email
+                            ? `Signed in as ${pendingAuthRef.current.email} — tap to open your deals.`
+                            : 'Save your setup with 1-tap Google or email and jump straight into live offers.'}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </View>
+                </View>
               </View>
             ) : null}
 
@@ -1744,7 +1786,7 @@ export function AuthOnboardingFlow({
                         return;
                       }
                       Keyboard.dismiss();
-                      navigateStep('country', 1);
+                      navigateStep('intro', 1);
                     }}
                     style={[styles.lavenderInput, STICKER_CARD, { marginTop: 22 }]}
                   />
@@ -1757,7 +1799,7 @@ export function AuthOnboardingFlow({
                       return;
                     }
                     Keyboard.dismiss();
-                    navigateStep('country', 1);
+                    navigateStep('intro', 1);
                   }}
                   style={[
                     styles.btnLimeFull,
@@ -1907,71 +1949,6 @@ export function AuthOnboardingFlow({
                     </Text>
                   )}
                 </Pressable>
-              </View>
-            ) : null}
-
-            {/* STEP 3: BIRTHDAY */}
-            {step === 'dob' ? (
-              <View style={styles.stepWrap}>
-                {topHeader(true)}
-                <View style={styles.centeredStepBody}>
-                  <Text style={styles.kicker}>Quick age check</Text>
-                  <Text style={styles.headline}>When’s your</Text>
-                  <View style={styles.lavenderPillTitle}>
-                    <Text style={styles.headlineHighlight}>birthday?</Text>
-                  </View>
-                  <Text style={styles.subExplain}>
-                    Scroll to set your date — confirms 18+ for exclusive drink & party offers.
-                  </Text>
-
-                  <View style={styles.wheelsRow}>
-                    <WheelPicker
-                      loop
-                      items={DAY_ITEMS}
-                      selectedValue={birthDay}
-                      onValueChange={setBirthDay}
-                      width="26%"
-                    />
-                    <WheelPicker
-                      loop
-                      items={MONTH_ITEMS}
-                      selectedValue={birthMonth}
-                      onValueChange={setBirthMonth}
-                      width="36%"
-                    />
-                    <WheelPicker
-                      loop
-                      items={YEAR_ITEMS}
-                      selectedValue={birthYear}
-                      onValueChange={setBirthYear}
-                      width="34%"
-                    />
-                  </View>
-
-                  <View
-                    style={[
-                      styles.ageBadge,
-                      STICKER_SM,
-                      { backgroundColor: isAdult ? SnitchTheme.lime : SnitchTheme.surface },
-                    ]}>
-                    <Text style={styles.ageBadgeText}>
-                      {isAdult
-                        ? `Age ${ageYears} · 18+ drink & party offers unlocked`
-                        : `Age ${ageYears} · Food & snack deals only`}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ gap: 10 }}>
-                  <Pressable
-                    onPress={() => navigateStep('spend', 1)}
-                    style={[styles.btnLimeFull, STICKER_CARD]}>
-                    <Text style={styles.btnPillText}>Continue</Text>
-                  </Pressable>
-                  <Pressable onPress={() => navigateStep('spend', 1)} style={styles.skipLink}>
-                    <Text style={styles.skipLinkText}>Skip birthday for now</Text>
-                  </Pressable>
-                </View>
               </View>
             ) : null}
 
@@ -2176,7 +2153,8 @@ export function AuthOnboardingFlow({
                     if (isFoodLikesOnly) {
                       void handleFinishAll();
                     } else {
-                      navigateStep('radarMap', 1);
+                      setTasteDone(true);
+                      navigateStep('intro', -1);
                     }
                   }}
                   disabled={saving}
@@ -2192,190 +2170,115 @@ export function AuthOnboardingFlow({
                     <Text style={styles.btnPillText}>
                       {isFoodLikesOnly
                         ? `Save preferences (${foodLikes.length})`
-                        : `Next: Set my area (${foodLikes.length})`}
+                        : `Done · Save taste (${foodLikes.length}) ✓`}
                     </Text>
                   )}
                 </Pressable>
               </View>
             ) : null}
 
-            {/* STEP 8A: NON-SCROLLING MAP + RADIUS SLIDER */}
+            {/* STEP 1A: GPS-FIRST ANIMATED MAP + RADIUS SLIDER (NO SEARCH BAR) */}
             {step === 'radarMap' ? (
               <View style={styles.stepWrap}>
                 {topHeader(true)}
                 <View style={styles.mapFixedBody}>
-                  <View style={styles.mapTitleRow}>
-                    <Text style={styles.mapHeadline}>Where do you live?</Text>
-                    <View style={styles.mapTitleRight}>
-                      {resolvedLocation.city ? (
-                        <View style={styles.mapCityPill}>
-                          <Text style={styles.mapCityPillText} numberOfLines={1}>
-                            {resolvedLocation.city}
-                          </Text>
+                  <Animated.View
+                    style={[
+                      styles.gpsStageHeader,
+                      {
+                        transform: [{ translateY: mapGpsLiftY }],
+                      },
+                    ]}>
+                    {!mapRevealed ? (
+                      <View style={styles.gpsIntroTextBlock}>
+                        <Text style={styles.kicker}>STEP 1 · YOUR AREA</Text>
+                        <Text style={styles.headline}>Find supermarkets</Text>
+                        <View style={styles.lavenderPillTitle}>
+                          <Text style={styles.headlineHighlight}>near you</Text>
                         </View>
-                      ) : null}
-                      {scanning ? <ActivityIndicator size="small" color={SnitchTheme.ink} /> : null}
-                    </View>
-                  </View>
+                        <Text style={styles.subExplain}>
+                          Tap below to locate your exact area, currency & local stores.
+                        </Text>
+                      </View>
+                    ) : null}
 
-                  {errorMsg ? (
-                    <View style={[styles.errorPill, STICKER_SM, { marginTop: 4, marginBottom: 4 }]}>
-                      <Text style={styles.errorPillText}>{errorMsg}</Text>
-                    </View>
-                  ) : null}
-
-                  <View style={styles.mapActionsRow}>
                     <Pressable
                       onPress={() => void handleUseMyLocation()}
                       disabled={locatingGps || scanning}
-                      style={[styles.gpsCompactBtn, STICKER_SM]}>
-                      {locatingGps ? (
+                      style={[
+                        mapRevealed ? styles.gpsTopPillBtn : styles.gpsHeroBtn,
+                        STICKER_CARD,
+                      ]}>
+                      {locatingGps || scanning ? (
                         <ActivityIndicator size="small" color={SnitchTheme.ink} />
                       ) : (
-                        <>
-                          <Ionicons name="locate" size={16} color={SnitchTheme.ink} />
-                          <Text style={styles.gpsCompactText}>GPS</Text>
-                        </>
+                        <Ionicons
+                          name="locate"
+                          size={mapRevealed ? 18 : 22}
+                          color={SnitchTheme.ink}
+                        />
                       )}
-                    </Pressable>
-
-                    <View style={[styles.mapInputWrap, STICKER_SM]}>
-                      <TextInput
-                        value={locationQuery}
-                        onChangeText={(txt) => {
-                          pickedSuggestionRef.current = null;
-                          suppressSuggestRef.current = false;
-                          setLocationQuery(txt);
-                        }}
-                        placeholder={
-                          locationFocused && locationGhost
-                            ? locationGhost
-                            : 'City or postal code...'
+                      <Text
+                        style={
+                          mapRevealed ? styles.gpsTopPillText : styles.gpsHeroBtnText
                         }
-                        placeholderTextColor={
-                          locationFocused && locationGhost
-                            ? 'rgba(7, 9, 36, 0.34)'
-                            : SnitchTheme.muted
-                        }
-                        autoCorrect={false}
-                        returnKeyType="search"
-                        onSubmitEditing={() => void handleSearchAddress()}
-                        onFocus={() => {
-                          if (locationQuery.trim()) {
-                            locationGhostRef.current = locationQuery;
-                            setLocationGhost(locationQuery);
-                            setLocationQuery('');
-                          } else if (!locationGhostRef.current && resolvedLocation.city) {
-                            locationGhostRef.current = resolvedLocation.city;
-                            setLocationGhost(resolvedLocation.city);
-                          }
-                          setLocationFocused(true);
-                        }}
-                        onBlur={() => {
-                          if (pickingSuggestionRef.current) return;
-                          setTimeout(() => {
-                            if (pickingSuggestionRef.current) return;
-                            setLocationFocused(false);
-                            setLocationSuggestions([]);
-                            setLoadingSuggestions(false);
-                            setLocationQuery((cur) =>
-                              cur.trim() ? cur : locationGhostRef.current
-                            );
-                          }, 220);
-                        }}
-                        style={styles.mapInputField}
-                      />
-                      {locationQuery.length > 0 ? (
-                        <Pressable
-                          onPress={() => {
-                            pickedSuggestionRef.current = null;
-                            suppressSuggestRef.current = false;
-                            setLocationQuery('');
-                            setLocationSuggestions([]);
-                          }}
-                          hitSlop={8}
-                          style={styles.mapClearBtn}>
-                          <Ionicons name="close-circle" size={17} color={SnitchTheme.muted} />
-                        </Pressable>
-                      ) : null}
-                    </View>
-
-                    <Pressable
-                      onPress={() => void handleSearchAddress()}
-                      disabled={scanning}
-                      style={[styles.addChipBtn, STICKER_SM]}>
-                      <Ionicons name="search" size={18} color={SnitchTheme.ink} />
-                    </Pressable>
-                  </View>
-
-                  {locationFocused &&
-                  (locationSuggestions.length > 0 ||
-                    (loadingSuggestions && locationQuery.trim().length >= 2)) ? (
-                    <View style={[styles.suggestionsCard, STICKER_CARD]}>
-                      {loadingSuggestions && locationSuggestions.length === 0 ? (
-                        <View style={styles.suggestionLoadingRow}>
-                          <ActivityIndicator size="small" color={SnitchTheme.ink} />
-                          <Text style={styles.suggestionSecondary}>Searching places...</Text>
+                        numberOfLines={1}>
+                        {locatingGps
+                          ? 'Finding your exact location...'
+                          : mapRevealed
+                            ? `${resolvedLocation.city || 'Current Area'}${
+                                resolvedLocation.country ? ` · ${resolvedLocation.country}` : ''
+                              } (${currency})`
+                            : 'Get my current area'}
+                      </Text>
+                      {mapRevealed ? (
+                        <View style={styles.gpsRefreshTag}>
+                          <Text style={styles.gpsRefreshTagText}>GPS</Text>
                         </View>
                       ) : (
-                        <ScrollView
-                          keyboardShouldPersistTaps="always"
-                          nestedScrollEnabled
-                          showsVerticalScrollIndicator={false}>
-                          {locationSuggestions.map((item, idx) => (
-                            <Pressable
-                              key={item.id}
-                              onPressIn={() => {
-                                pickingSuggestionRef.current = true;
-                              }}
-                              onPressOut={() => {
-                                setTimeout(() => {
-                                  pickingSuggestionRef.current = false;
-                                }, 350);
-                              }}
-                              onPress={() => {
-                                handleSelectSuggestion(item);
-                              }}
-                              style={[
-                                styles.suggestionRow,
-                                idx === locationSuggestions.length - 1 && {
-                                  borderBottomWidth: 0,
-                                },
-                              ]}>
-                              <View style={styles.suggestionPinBadge}>
-                                <Ionicons name="location" size={15} color={SnitchTheme.ink} />
-                              </View>
-                              <View style={{ flex: 1 }}>
-                                <Text numberOfLines={1} style={styles.suggestionPrimary}>
-                                  {item.primaryText}
-                                </Text>
-                                {item.secondaryText ? (
-                                  <Text numberOfLines={1} style={styles.suggestionSecondary}>
-                                    {item.secondaryText}
-                                  </Text>
-                                ) : null}
-                              </View>
-                              <Ionicons
-                                name="return-up-back"
-                                size={18}
-                                color={SnitchTheme.muted}
-                              />
-                            </Pressable>
-                          ))}
-                        </ScrollView>
+                        <Ionicons name="arrow-forward" size={18} color={SnitchTheme.ink} />
                       )}
-                    </View>
-                  ) : null}
+                    </Pressable>
 
-                  <View
-                    style={{ flex: 1 }}
-                    pointerEvents={
-                      locationFocused &&
-                      (locationSuggestions.length > 0 ||
-                        (loadingSuggestions && locationQuery.trim().length >= 2))
-                        ? 'none'
-                        : 'auto'
-                    }>
+                    {errorMsg ? (
+                      <View style={[styles.errorPill, STICKER_SM, { marginTop: 10 }]}>
+                        <Text style={styles.errorPillText}>{errorMsg}</Text>
+                      </View>
+                    ) : null}
+
+                    {!mapRevealed && errorMsg ? (
+                      <Pressable
+                        onPress={handleUseDefaultAreaFallback}
+                        style={styles.gpsFallbackLink}>
+                        <Text style={styles.gpsFallbackLinkText}>
+                          GPS blocked? Continue with default map area
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </Animated.View>
+
+                  <Animated.View
+                    pointerEvents={mapRevealed ? 'auto' : 'none'}
+                    style={[
+                      styles.mapEmergingWrap,
+                      {
+                        opacity: mapBodyReveal,
+                        transform: [
+                          {
+                            translateY: mapBodyReveal.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [44, 0],
+                            }),
+                          },
+                          {
+                            scaleY: mapBodyReveal.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.92, 1],
+                            }),
+                          },
+                        ],
+                      },
+                    ]}>
                     <InteractiveMapPicker
                       center={center}
                       radiusKm={radiusKm}
@@ -2387,44 +2290,58 @@ export function AuthOnboardingFlow({
                       onToggleStore={toggleStore}
                       onPressLocate={() => void handleUseMyLocation()}
                     />
-                  </View>
 
-                  <RadiusSlider
-                    value={radiusKm}
-                    onChange={setRadiusKm}
-                  />
+                    <RadiusSlider
+                      value={radiusKm}
+                      onChange={setRadiusKm}
+                    />
+                  </Animated.View>
                 </View>
 
-                {isRadarOnly ? (
-                  <View style={[styles.splashBtnsRow, { marginTop: 10 }]}>
+                <Animated.View
+                  pointerEvents={mapRevealed ? 'auto' : 'none'}
+                  style={{
+                    opacity: mapBodyReveal,
+                    transform: [
+                      {
+                        translateY: mapBodyReveal.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [20, 0],
+                        }),
+                      },
+                    ],
+                  }}>
+                  {isRadarOnly ? (
+                    <View style={[styles.splashBtnsRow, { marginTop: 10 }]}>
+                      <Pressable
+                        onPress={() => navigateStep('radarStores', 1)}
+                        style={[styles.btnWhitePill, STICKER_CARD, { flex: 1 }]}>
+                        <Text style={styles.btnPillText}>
+                          Pick stores ({detectedStores.length || selectedStores.length})
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => void handleFinishAll()}
+                        disabled={saving}
+                        style={[styles.btnLimePill, STICKER_CARD, { flex: 1 }]}>
+                        {saving ? (
+                          <ActivityIndicator color={SnitchTheme.ink} />
+                        ) : (
+                          <Text style={styles.btnPillText}>Save map</Text>
+                        )}
+                      </Pressable>
+                    </View>
+                  ) : (
                     <Pressable
                       onPress={() => navigateStep('radarStores', 1)}
-                      style={[styles.btnWhitePill, STICKER_CARD, { flex: 1 }]}>
+                      style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
                       <Text style={styles.btnPillText}>
-                        Pick stores ({detectedStores.length || selectedStores.length})
+                        Next: Pick supermarkets ({detectedStores.length || selectedStores.length})
                       </Text>
                     </Pressable>
-
-                    <Pressable
-                      onPress={() => void handleFinishAll()}
-                      disabled={saving}
-                      style={[styles.btnLimePill, STICKER_CARD, { flex: 1 }]}>
-                      {saving ? (
-                        <ActivityIndicator color={SnitchTheme.ink} />
-                      ) : (
-                        <Text style={styles.btnPillText}>Save map</Text>
-                      )}
-                    </Pressable>
-                  </View>
-                ) : (
-                  <Pressable
-                    onPress={() => navigateStep('radarStores', 1)}
-                    style={[styles.btnLimeFull, STICKER_CARD, { marginTop: 10 }]}>
-                    <Text style={styles.btnPillText}>
-                      Next: Pick supermarkets ({detectedStores.length || selectedStores.length})
-                    </Text>
-                  </Pressable>
-                )}
+                  )}
+                </Animated.View>
               </View>
             ) : null}
 
@@ -2516,7 +2433,8 @@ export function AuthOnboardingFlow({
                     if (isRadarOnly) {
                       void handleFinishAll();
                     } else {
-                      navigateStep('frequency', 1);
+                      setStoresDone(true);
+                      navigateStep('intro', -1);
                     }
                   }}
                   disabled={saving}
@@ -2532,7 +2450,9 @@ export function AuthOnboardingFlow({
                     <Text style={styles.btnPillText}>
                       {isRadarOnly
                         ? `Save changes (${selectedStores.length})`
-                        : `Next: Drop schedule (${selectedStores.length})`}
+                        : `Done · Save ${selectedStores.length} ${
+                            selectedStores.length === 1 ? 'store' : 'stores'
+                          } ✓`}
                     </Text>
                   )}
                 </Pressable>
@@ -3999,6 +3919,176 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '800',
     color: SnitchTheme.ink,
+  },
+  hubContainer: {
+    flex: 1,
+    width: '100%',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    paddingBottom: 6,
+    gap: 14,
+  },
+  hubHeaderBlock: {
+    alignItems: 'center',
+  },
+  hubSubtitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: SnitchTheme.muted,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginTop: 8,
+    paddingHorizontal: 8,
+  },
+  hubCardsStack: {
+    flex: 1,
+    width: '100%',
+    gap: 14,
+    justifyContent: 'space-between',
+  },
+  hubCardBtn: {
+    flex: 1,
+    minHeight: 112,
+    width: '100%',
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 26,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  hubCardBtnActive: {
+    backgroundColor: SnitchTheme.lime,
+  },
+  hubCardBtnLocked: {
+    opacity: 0.78,
+  },
+  hubNumBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  hubNumText: {
+    fontSize: 21,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  hubCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  hubCardTitle: {
+    fontSize: 16.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+    flex: 1,
+  },
+  hubCardSub: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: SnitchTheme.ink,
+    opacity: 0.74,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  hubStatusPill: {
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: SnitchTheme.ink,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    flexShrink: 0,
+  },
+  hubStatusNext: {
+    backgroundColor: SnitchTheme.surface,
+  },
+  hubStatusDone: {
+    backgroundColor: SnitchTheme.lime,
+  },
+  hubStatusMuted: {
+    backgroundColor: SnitchTheme.bg,
+  },
+  hubStatusText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+    color: SnitchTheme.ink,
+  },
+  gpsStageHeader: {
+    width: '100%',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  gpsIntroTextBlock: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  gpsHeroBtn: {
+    width: '100%',
+    height: 62,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lime,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+  },
+  gpsHeroBtnText: {
+    fontSize: 17.5,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  gpsTopPillBtn: {
+    width: '100%',
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: SnitchTheme.lime,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 14,
+  },
+  gpsTopPillText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  gpsRefreshTag: {
+    backgroundColor: SnitchTheme.surface,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: SnitchTheme.ink,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  gpsRefreshTagText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: SnitchTheme.ink,
+  },
+  gpsFallbackLink: {
+    marginTop: 14,
+    paddingVertical: 6,
+  },
+  gpsFallbackLinkText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: SnitchTheme.muted,
+    textDecorationLine: 'underline',
+  },
+  mapEmergingWrap: {
+    flex: 1,
+    width: '100%',
+    marginTop: 4,
   },
   rewardTaglineText: {
     fontSize: 13,
