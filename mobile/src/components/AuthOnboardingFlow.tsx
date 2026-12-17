@@ -1371,6 +1371,7 @@ export function AuthOnboardingFlow({
                         styles.hubCardBtn,
                         STICKER_CARD,
                         !storesDone && styles.hubCardBtnActive,
+                        storesDone && styles.hubCardBtnDone,
                         pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
                       ]}>
                       <View
@@ -1410,15 +1411,19 @@ export function AuthOnboardingFlow({
 
                     {/* CARD 2: BUDGET, SAVINGS BILL & TASTE BUDS */}
                     <Pressable
+                      disabled={!storesDone}
                       onPress={() => {
+                        if (!storesDone) return;
                         setErrorMsg(null);
                         navigateStep('spend', 1);
                       }}
                       style={({ pressed }) => [
                         styles.hubCardBtn,
                         STICKER_CARD,
+                        !storesDone && styles.hubCardBtnLocked,
                         storesDone && !tasteDone && styles.hubCardBtnActive,
-                        pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
+                        tasteDone && styles.hubCardBtnDone,
+                        storesDone && pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
                       ]}>
                       <View
                         style={[
@@ -1429,18 +1434,26 @@ export function AuthOnboardingFlow({
                               ? SnitchTheme.lime
                               : storesDone
                                 ? SnitchTheme.surface
-                                : SnitchTheme.lavender,
+                                : SnitchTheme.bg,
                           },
                         ]}>
                         {tasteDone ? (
                           <Ionicons name="checkmark" size={22} color={SnitchTheme.ink} />
+                        ) : !storesDone ? (
+                          <Ionicons name="lock-closed" size={20} color={SnitchTheme.muted} />
                         ) : (
                           <Text style={styles.hubNumText}>2</Text>
                         )}
                       </View>
                       <View style={{ flex: 1 }}>
                         <View style={styles.hubCardTopRow}>
-                          <Text style={styles.hubCardTitle}>Tune your budget & taste</Text>
+                          <Text
+                            style={[
+                              styles.hubCardTitle,
+                              !storesDone && styles.hubCardTextLocked,
+                            ]}>
+                            Tune your budget & taste
+                          </Text>
                           <View
                             style={[
                               styles.hubStatusPill,
@@ -1451,11 +1464,15 @@ export function AuthOnboardingFlow({
                                   : styles.hubStatusMuted,
                             ]}>
                             <Text style={styles.hubStatusText}>
-                              {tasteDone ? 'DONE' : storesDone ? 'UP NEXT →' : 'STEP 2'}
+                              {tasteDone ? 'DONE' : storesDone ? 'UP NEXT →' : 'LOCKED'}
                             </Text>
                           </View>
                         </View>
-                        <Text style={styles.hubCardSub}>
+                        <Text
+                          style={[
+                            styles.hubCardSub,
+                            !storesDone && styles.hubCardTextLocked,
+                          ]}>
                           {tasteDone
                             ? `${currencySymbol}${weeklySpend}/wk · ${foodLikes.length} food styles saved (tap to edit)`
                             : 'Set your weekly spend, see your 3-year savings & pick what you crave.'}
@@ -1465,16 +1482,10 @@ export function AuthOnboardingFlow({
 
                     {/* CARD 3: SAVE ACCOUNT & LAUNCH */}
                     <Pressable
+                      disabled={!storesDone || !tasteDone}
                       onPress={() => {
+                        if (!storesDone || !tasteDone) return;
                         setErrorMsg(null);
-                        if (!storesDone || !tasteDone) {
-                          setErrorMsg(
-                            !storesDone
-                              ? 'Tap Step 1 first so we can find your nearby supermarkets!'
-                              : 'Tap Step 2 first so we can tune your budget & food tastes!'
-                          );
-                          return;
-                        }
                         if (pendingAuthRef.current?.email) {
                           navigateStep('handoff', 1);
                         } else {
@@ -1487,7 +1498,9 @@ export function AuthOnboardingFlow({
                         STICKER_CARD,
                         storesDone && tasteDone && styles.hubCardBtnActive,
                         (!storesDone || !tasteDone) && styles.hubCardBtnLocked,
-                        pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
+                        storesDone &&
+                          tasteDone &&
+                          pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] },
                       ]}>
                       <View
                         style={[
@@ -1495,14 +1508,22 @@ export function AuthOnboardingFlow({
                           STICKER_SM,
                           {
                             backgroundColor:
-                              storesDone && tasteDone ? SnitchTheme.surface : SnitchTheme.yellow,
+                              storesDone && tasteDone ? SnitchTheme.surface : SnitchTheme.bg,
                           },
                         ]}>
-                        <Text style={styles.hubNumText}>3</Text>
+                        {!storesDone || !tasteDone ? (
+                          <Ionicons name="lock-closed" size={20} color={SnitchTheme.muted} />
+                        ) : (
+                          <Text style={styles.hubNumText}>3</Text>
+                        )}
                       </View>
                       <View style={{ flex: 1 }}>
                         <View style={styles.hubCardTopRow}>
-                          <Text style={styles.hubCardTitle}>
+                          <Text
+                            style={[
+                              styles.hubCardTitle,
+                              (!storesDone || !tasteDone) && styles.hubCardTextLocked,
+                            ]}>
                             {pendingAuthRef.current?.email
                               ? 'Launch Snatch'
                               : 'Sign in & unlock deals'}
@@ -1515,11 +1536,15 @@ export function AuthOnboardingFlow({
                                 : styles.hubStatusMuted,
                             ]}>
                             <Text style={styles.hubStatusText}>
-                              {storesDone && tasteDone ? 'LAUNCH →' : 'FINAL'}
+                              {storesDone && tasteDone ? 'LAUNCH →' : 'LOCKED'}
                             </Text>
                           </View>
                         </View>
-                        <Text style={styles.hubCardSub}>
+                        <Text
+                          style={[
+                            styles.hubCardSub,
+                            (!storesDone || !tasteDone) && styles.hubCardTextLocked,
+                          ]}>
                           {pendingAuthRef.current?.email
                             ? `Signed in as ${pendingAuthRef.current.email} — tap to open your deals.`
                             : 'Save your setup with 1-tap Google or email and jump straight into live offers.'}
@@ -3961,8 +3986,15 @@ const styles = StyleSheet.create({
   hubCardBtnActive: {
     backgroundColor: SnitchTheme.lime,
   },
+  hubCardBtnDone: {
+    backgroundColor: SnitchTheme.lavender,
+  },
   hubCardBtnLocked: {
-    opacity: 0.78,
+    backgroundColor: SnitchTheme.bg,
+    opacity: 0.52,
+  },
+  hubCardTextLocked: {
+    color: SnitchTheme.muted,
   },
   hubNumBadge: {
     width: 48,
