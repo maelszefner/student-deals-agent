@@ -229,7 +229,9 @@ export function AuthOnboardingFlow({
   const suppressSuggestRef = useRef(false);
   const [radiusKm, setRadiusKm] = useState<number>(seedConfig.radiusKm || 5);
   const [currency, setCurrency] = useState<UserConfig['currency']>(seedConfig.currency || 'EUR');
-  const [frequency, setFrequency] = useState<ScheduleFrequency>(seedConfig.frequency || 'weekly');
+  const [frequency, setFrequency] = useState<ScheduleFrequency>(
+    isFrequencyOnly ? seedConfig.frequency || 'twice_weekly' : 'twice_weekly'
+  );
   const [expoPushToken, setExpoPushToken] = useState<string>(seedConfig.expoPushToken || '');
   const [notifBusy, setNotifBusy] = useState(false);
   const [center, setCenter] = useState<{ lat: number; lon: number }>({
@@ -334,7 +336,11 @@ export function AuthOnboardingFlow({
       suppressSuggestRef.current = false;
       setRadiusKm(seedConfig.radiusKm || 5);
       setCurrency(seedConfig.currency || 'EUR');
-      setFrequency(seedConfig.frequency || 'weekly');
+      setFrequency(
+        isFrequencyOnly || seedProfile.isSignedIn
+          ? seedConfig.frequency || 'twice_weekly'
+          : 'twice_weekly'
+      );
       setExpoPushToken(seedConfig.expoPushToken || '');
       setNotifBusy(false);
       setCenter({

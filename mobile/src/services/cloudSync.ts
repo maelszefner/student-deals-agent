@@ -295,7 +295,7 @@ export async function hydrateAllFromCloud(): Promise<{
         latitude: cloudCfg.latitude,
         longitude: cloudCfg.longitude,
         supermarkets: Array.isArray(cloudCfg.supermarkets) ? cloudCfg.supermarkets : [],
-        frequency: cloudCfg.frequency || 'weekly',
+        frequency: cloudCfg.frequency || 'twice_weekly',
         expoPushToken: cloudCfg.expo_push_token ?? '',
         updatedAt: cloudCfg.updated_at || new Date().toISOString(),
       };

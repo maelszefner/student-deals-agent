@@ -365,7 +365,7 @@ export const DEFAULT_CONFIG: UserConfig = {
   latitude: 40.4289,
   longitude: -3.7089,
   supermarkets: ['Lidl', 'Aldi', 'Mercadona', 'Carrefour'],
-  frequency: 'weekly',
+  frequency: 'twice_weekly',
   expoPushToken: '',
   updatedAt: '2026-12-15T00:00:00Z',
 };
