@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-12-28T14:56:52Z",
+  "generatedAt": "2026-12-31T13:34:42Z",
   "totalChains": 61,
-  "totalFlyers": 127,
-  "totalDeals": 533,
-  "liveScrapedDeals": 84,
+  "totalFlyers": 128,
+  "totalDeals": 540,
+  "liveScrapedDeals": 90,
   "regions": {
     "ch": {
       "country": "Switzerland",
       "currency": "CHF",
       "chains": 9,
       "flyers": 23,
-      "deals": 117,
-      "liveScrapedDeals": 84,
+      "deals": 124,
+      "liveScrapedDeals": 90,
       "file": "ch.json"
     },
     "fr": {
       "country": "France",
       "currency": "EUR",
       "chains": 15,
-      "flyers": 36,
+      "flyers": 35,
       "deals": 120,
       "liveScrapedDeals": 0,
       "file": "fr.json"
@@ -27,7 +27,7 @@
       "country": "Spain",
       "currency": "EUR",
       "chains": 17,
-      "flyers": 37,
+      "flyers": 38,
       "deals": 136,
       "liveScrapedDeals": 0,
       "file": "es.json"
@@ -36,7 +36,7 @@
       "country": "Germany",
       "currency": "EUR",
       "chains": 8,
-      "flyers": 19,
+      "flyers": 20,
       "deals": 64,
       "liveScrapedDeals": 0,
       "file": "de.json"
